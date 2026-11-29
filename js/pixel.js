@@ -67,6 +67,7 @@
   };
   P.zlook = (kind, i) => { const arr = ZLOOK[kind] || ZLOOK.walker; return arr[(i || 0) % arr.length]; };
 
+  const SIT = new Set(['study', 'write', 'flip', 'think', 'stretch', 'sip', 'yawn', 'doze']);
   function drawHuman(x, L, pose, f, Z) {
     const r = (px, py, w, h, c) => { x.fillStyle = c; x.fillRect(px + OX, py, w, h); };
     const p = (px, py, c) => r(px, py, 1, 1, c);
@@ -76,10 +77,10 @@
     const clD = U.shade(cl, -0.3), skD = U.shade(skin, -0.2);
     const kind = Z || '';
     let by = 0, hx = 0;
-    const sit = pose === 'study';
+    const sit = SIT.has(pose);
     if ((pose === 'idle' || pose === 'walk' || pose === 'read') && f % 2) by = 1;
     if (pose === 'cheer' && f % 2) by = -1;
-    if (sit) by = 2;
+    if (sit) by = pose === 'stretch' ? 1 : pose === 'doze' ? 3 : 2;
     if (pose === 'hurt') hx = -1;
     if (kind === 'runner') hx += 1;
     if (pose === 'work' && f % 2) by = 1;
@@ -102,6 +103,7 @@
     if (kind === 'riot') r(5, ay + 1, 1, 4, clD);
     else if (Z) r(10, ay + 2, 5, 1, skD);
     else if (pose === 'cheer') { r(4, ay - 3, 1, 3, clD); p(4, ay - 4, skD); }
+    else if (pose === 'stretch') { r(3, ay - 7, 1, 7, clD); p(3, ay - 8, skD); p(4, ay - 9, skD); }
     else if (pose === 'walk') { const s = f % 4 === 0 ? -1 : f % 4 === 2 ? 1 : 0; r(4 + s, ay, 1, 4, clD); p(4 + s, ay + 4, skD); }
     else { r(4, ay, 1, 4, clD); p(4, ay + 4, skD); }
 
@@ -139,9 +141,12 @@
       if (kind === 'diver') { r(H + 1, hy + 2, 5, 2, '#202830'); p(H + 3, hy + 2, '#80c0e0'); p(H + 5, hy + 2, '#80c0e0'); p(H - 1, hy + 8, '#80b0d0'); }
       if (kind === 'doctor') { r(H + 1, hy - 1, 3, 2, '#e8e8e8'); p(H + 2, hy - 1, '#a0c0e0'); r(H + 1, hy + 3, 5, 1, '#303030'); }
     } else {
-      const ey = pose === 'read' || sit ? hy + 4 : hy + 3;
-      p(H + 2, ey, '#101010'); p(H + 4, ey, '#101010');
-      p(H + 4, hy + 5, skD);
+      const up = pose === 'think' || pose === 'stretch' || pose === 'yawn';
+      const ey = (pose === 'read' || sit) && !up ? hy + 4 : hy + 3;
+      if (pose === 'doze' || (pose === 'yawn' && f % 2)) { p(H + 2, ey, skD); p(H + 4, ey, skD); }
+      else { p(H + 2, ey, '#101010'); p(H + 4, ey, '#101010'); }
+      if (pose === 'think') { p(H + 3, ey - 1, '#101010'); p(H + 5, ey - 1, '#101010'); p(H + 2, ey, skin); p(H + 4, ey, skin); }
+      if (pose === 'yawn') r(H + 3, hy + 5, 2, f % 2 ? 2 : 1, '#3a1010'); else p(H + 4, hy + 5, skD);
       if (pose === 'hurt') { p(H + 2, hy + 3, skD); r(H + 3, hy + 5, 2, 1, '#6a3030'); }
       const ac = L.accColor;
       if (L.acc === 1) { r(H + 1, hy + 3, 5, 1, '#202020'); p(H + 2, hy + 3, '#a0d0f0'); p(H + 4, hy + 3, '#a0d0f0'); }
@@ -166,6 +171,20 @@
       if (kind === 'brute') { r(15, ay - 2, 1, 3, '#7a6a5a'); r(15, ay - 4, 3, 2, '#c0c8d0'); }
     } else if (pose === 'attack') {
       r(11, ay + 1, 3, 1, cl); p(14, ay + 1, skin); weapon(r, p, L.wpn, 14, ay + 1, true);
+    } else if (pose === 'write') {
+      r(11, ay + 2, 2, 1, cl); p(13 + (f % 2), ay + 2, skin); p(14 + (f % 2), ay + 1, '#e0c040'); p(15 + (f % 2), ay + 3, '#3a3a5a');
+    } else if (pose === 'flip') {
+      r(11, ay + 1, 3, 1, cl); p(14, ay + 1 - (f % 2), skin); r(14, ay - (f % 2) * 2, 2, 2, '#f0ecd8');
+    } else if (pose === 'think') {
+      r(11, ay - 1, 1, 3, cl); p(11, hy + 7, skin);
+    } else if (pose === 'stretch') {
+      r(12, ay - 7, 1, 7, cl); p(12, ay - 8, skin); p(11, ay - 9, skin);
+    } else if (pose === 'yawn' && f % 2) {
+      r(11, ay - 4, 1, 4, cl); p(11, ay - 5, skin);
+    } else if (pose === 'sip') {
+      r(11, ay, 1, 2, cl); r(11, hy + 5 + (f % 2), 2, 2, '#e8e8e8'); p(12, hy + 5 + (f % 2), '#6a4a2a'); p(13, hy + 6 + (f % 2), '#c8c8c8');
+    } else if (pose === 'doze') {
+      r(11, ay + 2, 3, 1, cl); p(14, ay + 2, skin);
     } else if (sit) {
       r(11, ay + 2, 2, 1, cl); p(13, ay + 2 - (f % 2), skin); p(14, ay + 1 - (f % 2), '#e0c040');
     } else if (pose === 'cheer') {

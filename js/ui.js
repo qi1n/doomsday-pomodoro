@@ -93,7 +93,8 @@
       html += '<div class="pills">' + pill('🍅', Math.min(r.pomo + 1, r.length) + '/' + r.length, '远征进度：第几个番茄钟') +
         '<span class="pill hope" title="希望：战斗失败会失去 1 点，耗尽则本局结束">' + hearts + '</span>' +
         pill('💠', r.sp, '生存点 SP：在商城购买物资') + pill('🥫', r.food, '食物：每钟口粮、招募幸存者') +
-        pill('🔫', r.ammo, '子弹：战斗中消耗') + pill('🔩', r.scrap, '材料：建设营地、修补围墙') + '</div>';
+        pill('🔫', r.ammo, '子弹：战斗中消耗') + pill('🔩', r.scrap, '材料：建设营地、修补围墙') +
+        (G.Meta.combo() >= 2 ? pill('🔥', G.Meta.combo(), '今日连击：连续完成的番茄钟，越多加成越高') : '') + '</div>';
     }
     return html;
   }
@@ -211,12 +212,19 @@
       const lv = G.Meta.subjLv(s.min).lv;
       return '<button class="chip-btn' + (meta().lastSubject === s.id ? ' on' : '') + '" data-a="subject" data-v="' + s.id + '" style="--c:' + s.color + '">' + esc(s.name) + ' <small>Lv.' + lv + '</small></button>';
     }).join('');
-    const lens = [15, 25, 30, 45, 50].map(m => '<option value="' + m + '"' + (set.focus === m ? ' selected' : '') + '>' + m + ' 分钟</option>').join('');
+    const cur = ui.focusOnce || set.focus;
+    const lens = [15, 25, 30, 45, 50].map(m => '<option value="' + m + '"' + (cur === m ? ' selected' : '') + '>' + m + ' 分钟</option>').join('');
+    const rec = G.Meta.recommendLen(), combo = G.Meta.combo();
+    const tips = [];
+    if (ui.focusOnce) tips.push('<span class="tip-chip on">🌱 这一钟热身 ' + ui.focusOnce + ' 分钟</span>');
+    else if (rec) tips.push('<button class="tip-chip" data-a="useLen" data-v="' + rec.min + '"' + (rec.once ? ' data-once="1"' : '') + ' title="' + esc(rec.why) + '">💡 推荐 ' + rec.min + ' 分钟 · ' + esc(rec.why) + '</button>');
+    if (combo) tips.push('<span class="tip-chip fire" title="当天连续完成的番茄钟。放弃、暂停作废、漏掉抽查会中断">🔥 今日 ' + combo + ' 连击' + (G.Meta.comboBonus(combo + 1) ? ' · 下一钟 +' + G.Meta.comboBonus(combo + 1) + ' SP' : '') + '</span>');
     let html = '';
     if (r.recruit) html += '<section class="card">' + head('招募幸存者', 'RECRUIT') + '<p class="dim tiny">傍晚，三个人站在营地门口。你手里的食物只够留下一个人。</p><div class="cards3">' + r.recruit.map(id => heroCard(R().heroDef(id), 'recruitPick', false)).join('') + '</div></section>';
     return html + '<section class="card focus-bar"><div class="fb-row"><span class="fb-label">这一钟学什么？</span><div class="chips">' + subj + '</div></div>' +
       '<div class="fb-row"><input id="goalInput" maxlength="60" placeholder="小目标（可选），例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
-      '<select data-c="focusLen" title="专注时长">' + lens + '</select><button class="primary big" data-a="startFocus" title="' + esc(R().focusPreview()) + '">▶ 开始专注</button></div></section>';
+      '<select data-c="focusLen" title="专注时长">' + lens + '</select><button class="primary big" data-a="startFocus" title="' + esc(R().focusPreview()) + '">▶ 开始专注</button></div>' +
+      (tips.length ? '<div class="fb-row tips">' + tips.join('') + '</div>' : '') + '</section>';
   }
 
   // 营地经营（放在侧栏）
@@ -250,15 +258,18 @@
     return '<section class="card focus-card"><div class="fc-row"><span class="fc-subj">📚 ' + esc(subjName(t.subjectId)) + (t.goal ? ' · ' + esc(t.goal) : '') + (meta().settings.strict ? ' · 严格' : '') + '</span>' +
       '<div class="progress"><i class="js-progress"></i></div>' +
       (t.paused ? '<button class="primary" data-a="resume">继续</button>' : '<button data-a="pause">暂停</button>') +
+      '<button class="ghost" data-a="ambient" title="切换专注环境音">' + G.Ambient.KINDS[meta().settings.ambient || 'off'] + '</button>' +
       '<button class="ghost" data-a="abandon">放弃</button>' + (meta().settings.debug ? '<button class="ghost" data-a="skip">快进 →</button>' : '') + '</div>' +
-      '<p class="focus-line" id="focusLine">' + esc(line) + '</p></section>';
+      '<p class="focus-line" id="focusLine">' + (t.paused ? '⏸ 已暂停：暂停累计超过 30 分钟，这一钟会作废' : esc(line)) + '</p></section>';
   }
 
   function reflectView() {
     const r = run(), info = r.focusInfo || {}, q = S().ui.quality || 2;
     const qb = (v, t) => '<button class="' + (q === v ? 'on' : '') + '" data-a="quality" data-v="' + v + '">' + t + '</button>';
     return '<section class="card">' + head('✓ 专注完成', 'REFLECT') +
-      '<p class="dim">📚 ' + esc(subjName(info.subjectId)) + (info.goal ? ' · 目标：' + esc(info.goal) : '') + (info.distractions ? ' · 分心 ' + info.distractions + ' 次' : '') + '</p>' +
+      '<p class="dim">📚 ' + esc(subjName(info.subjectId)) + (info.goal ? ' · 目标：' + esc(info.goal) : '') + (info.distractions ? ' · 分心 ' + info.distractions + ' 次' : '') + (info.combo >= 2 ? ' · 🔥 今日 ' + info.combo + ' 连击' : '') + '</p>' +
+      (info.missed || info.awayMin ? '<p class="warn-line">⚠ ' + (info.missed ? '抽查 ' + info.missed + '/' + info.checks + ' 次没有应答' : '') + (info.missed && info.awayMin ? '，' : '') + (info.awayMin ? '离开页面约 ' + info.awayMin + ' 分钟' : '') +
+        '：这一钟只计入 <b>' + info.honorMinutes + '</b> / ' + info.minutes + ' 分钟学习记录' + (info.missed ? '，今日连击中断' : '') + '。</p>' : '') +
       '<label class="label">这一钟学到了什么？<small>会记进「学习日志」，写下来有额外 SP</small></label>' +
       '<textarea id="rfNote" rows="3" maxlength="1500" placeholder="一句话也行，例如：搞懂了二次函数顶点式的推导"></textarea>' +
       '<div class="ai-line"><button class="ai-btn" data-a="aiReflect">🤖 让 AI 把这段笔记变成知识卡</button><span class="tiny dim" id="aiRfInfo">' + (info.aiCards ? '已加入 ' + info.aiCards + ' 张 AI 知识卡' : G.AI.ready() ? '笔记写得越具体，卡片越好' : '还没配置 AI，会先用离线规则拆分') + '</span></div>' +
@@ -271,7 +282,8 @@
     const r = run(), rw = r.reward;
     const gains = rw.gains.map(g => '<div class="gain"><span>' + esc(g[0]) + '</span><b>+' + g[1] + '</b></div>').join('');
     const h = rw.honor;
-    let honor = h.min ? '<div class="honor-line">📚 ' + esc(h.subj) + ' +' + h.min + ' 分钟学习经验</div>' : '<div class="honor-line dim">试玩快进不计入荣誉</div>';
+    let honor = h.min ? '<div class="honor-line">📚 ' + esc(h.subj) + ' +' + h.min + ' 分钟学习经验' + (h.full && h.min < h.full ? '<span class="dim">（应得 ' + h.full + '，在岗存疑的部分不计）</span>' : '') + '</div>'
+      : '<div class="honor-line dim">' + (h.missed && h.missed >= h.checks && h.full ? '抽查全部没有应答，这一钟不计入学习记录' : '试玩快进不计入荣誉') + '</div>';
     if (h.lvUp) honor += '<div class="honor-line up">⬆ ' + esc(h.lvUp.name) + ' Lv.' + h.lvUp.lv + ' · ' + esc(h.lvUp.title) + '</div>';
     if (h.kpGain) honor += '<div class="honor-line up">⚔ 知识战力 +' + h.kpGain + '</div>';
     if (h.rankUp) honor += '<div class="honor-line up">🎖 军衔晋升：' + esc(h.rankUp.name) + '</div>';
@@ -285,7 +297,8 @@
     return '<section class="card">' + head('系统结算', 'REWARD') +
       '<div class="two"><div><h3 class="sub">生存点</h3>' + gains + '<div class="gain total"><span>合计</span><b>+' + rw.total + ' SP</b></div></div>' +
       '<div><h3 class="sub">荣誉</h3>' + honor + '<h3 class="sub">营地运转</h3>' + rw.upkeep.map(u => '<div class="tiny">' + esc(u) + '</div>').join('') + '</div></div>' +
-      '<h3 class="sub">选择一项系统奖励</h3><div class="rewards">' + opts + '</div></section>';
+      '<h3 class="sub">选择一项系统奖励</h3><div class="rewards">' + opts + '</div>' +
+      (rw.teaser ? '<div class="teaser">📖 下一钟的日记 ·《' + esc(rw.teaser.title) + '》<span>' + esc(rw.teaser.line.slice(0, 34).replace(/[。！？…，、,.!?」]+$/, '')) + '……</span></div>' : '') + '</section>';
   }
 
   function breakBar(title) {
@@ -455,9 +468,14 @@
       }).join('') + '</div></section>' +
       aiSettings() +
       '<section class="card">' + head('番茄钟', 'TIMER') +
-      '<div class="form-grid"><span>专注时长</span>' + sel('focus', [15, 25, 30, 45, 50], '分钟') + '<span>短休息</span>' + sel('short', [3, 5, 10], '分钟') + '<span>长休息（尸潮/决战前）</span>' + sel('long', [10, 15, 20, 30], '分钟') + '</div>' +
-      tog('sound', '音效') + tog('voice', '语音播报「学习结束，加点成功」') + tog('notify', '桌面通知（切到别的窗口时提醒）') +
-      tog('strict', '严格模式：专注时离开页面超过 10 秒记为分心（如果要用别的软件学习就别开）') +
+      '<div class="form-grid"><span>专注时长</span>' + sel('focus', [15, 25, 30, 45, 50], '分钟') + '<span>短休息</span>' + sel('short', [3, 5, 10], '分钟') + '<span>长休息（尸潮/决战前）</span>' + sel('long', [10, 15, 20, 30], '分钟') +
+      '<span>专注环境音</span><select data-c="setStr" data-v="ambient">' + Object.keys(G.Ambient.KINDS).map(k => '<option value="' + k + '"' + (s.ambient === k ? ' selected' : '') + '>' + G.Ambient.KINDS[k] + '</option>').join('') + '</select>' +
+      '<span>环境音音量</span><select data-c="set" data-v="ambVol">' + [[1, '小'], [2, '中'], [3, '大']].map(v => '<option value="' + v[0] + '"' + (s.ambVol === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select>' +
+      '<span>在岗抽查</span><select data-c="setStr" data-v="presence">' + [['off', '关闭'], ['soft', '温和：每 25 分钟 1 次'], ['strict', '严格：每 12 分钟 1 次']].map(v => '<option value="' + v[0] + '"' + (s.presence === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select></div>' +
+      '<p class="tiny dim">在岗抽查：专注中途会随机亮起一个「我在」按钮（有提示音和桌面通知），5 分钟内点一下就行。没应答的那部分时间不计入学习记录，今日连击也会中断。暂停累计超过 30 分钟，这一钟作废。</p>' +
+      tog('ritual', '开始前的 3 秒仪式（倒数、坐下、点灯）') + tog('calm', '专注时自动隐藏界面（动一下鼠标就会出现）') +
+      tog('sound', '音效') + tog('voice', '语音播报「学习结束，加点成功」') + tog('notify', '桌面通知（切到别的窗口时提醒，抽查时也会用到）') +
+      tog('strict', '严格模式：专注时离开页面超过 10 秒记为分心，离开的时间不计入学习记录（如果要用别的软件学习就别开）') +
       tog('debug', '试玩模式：显示「快进」按钮（快进的专注不计入荣誉）') + '</section>' +
       '<section class="card">' + head('存档', 'DATA') +
       '<p class="dim tiny">进度保存在这个浏览器里。换电脑或换浏览器之前，先导出存档备份。</p>' +
@@ -559,10 +577,23 @@
     $('side').classList.toggle('open', open);
     document.body.classList.toggle('drawer-open', open);
     document.body.classList.toggle('sheet-open', !!sh);
+    document.body.classList.toggle('calm', phase === 'focus' && !!meta().settings.calm && !sh);
     G.Scene.sync();
     UI.updateTimer();
     UI.stageHud();
+    UI.presence();
     S().save();
+  };
+
+  UI.presence = function () {
+    const el = $('presence'); if (!el) return;
+    const c = G.Timer.pendingCheck();
+    el.classList.toggle('hidden', !c);
+    if (c) el.innerHTML = '🔔 系统抽查<b>我在，继续学习</b><small>5 分钟内没有应答，这段时间不计入学习记录</small>';
+  };
+  UI.notice = function (title, text) {
+    const m = UI.modal('<h3 class="warn-t">' + esc(title) + '</h3><p class="story-text">' + esc(text) + '</p><div class="btn-row end"><button class="primary" data-m="ok">知道了</button></div>');
+    m.el.addEventListener('click', e => { if (e.target.closest('[data-m]')) m.close(); });
   };
 
   UI.stageHud = function () {
@@ -611,7 +642,48 @@
   A.zen = () => { document.body.classList.add('zen'); UI.toast('点击任意位置或按 Esc 恢复界面'); };
   A.sub = v => { S().ui.sub = v; UI.render(); };
   A.subject = v => { meta().lastSubject = v; UI.render(); };
-  A.startFocus = () => { const g = $('goalInput'); S().ui.goal = ''; G.Timer.startFocus(meta().settings.focus, g ? g.value.trim() : ''); };
+  // 进入仪式：3 秒倒数，主角走到书桌前坐下、点灯，然后才开始计时
+  let ritual = null;
+  A.startFocus = () => {
+    if (ritual) return;
+    const g = $('goalInput'), ui = S().ui, goal = g ? g.value.trim() : '';
+    const min = ui.focusOnce || meta().settings.focus;
+    ui.goal = ''; ui.focusOnce = 0;
+    G.SFX.play('click');
+    if (!meta().settings.ritual) { G.Timer.startFocus(min, goal); return; }
+    const el = $('ritual'), steps = ['3', '2', '1'];
+    const sub = '📚 ' + esc(subjName(meta().lastSubject)) + (goal ? ' · ' + esc(goal) : '') + ' · ' + min + ' 分钟';
+    const show = (n, cls) => { el.innerHTML = '<div class="rt-num ' + (cls || '') + '">' + n + '</div><div class="rt-sub">' + sub + '</div><div class="rt-tip">点击跳过</div>'; };
+    document.body.classList.add('ritual-on');
+    el.classList.remove('hidden');
+    G.Scene.ritual = performance.now(); G.Scene.litOnce = false;
+    const go = () => {
+      clearInterval(ritual.iv); ritual = null;
+      el.classList.add('hidden'); document.body.classList.remove('ritual-on');
+      G.Scene.ritual = null;
+      G.Timer.startFocus(min, goal);
+    };
+    let k = 0;
+    show(steps[0]); G.SFX.play('tick');
+    ritual = { go, iv: setInterval(() => {
+      k++;
+      if (k < 3) { show(steps[k]); G.SFX.play('tick'); }
+      else if (k === 3) { show('开始', 'go'); G.SFX.play('lamp'); }
+      else go();
+    }, 900) };
+  };
+  A.ritualSkip = () => { if (ritual) ritual.go(); };
+  A.confirm = () => G.Timer.confirm();
+  A.useLen = (v, el) => {
+    const n = Number(v);
+    if (el.dataset.once) S().ui.focusOnce = n; else { meta().settings.focus = n; S().ui.focusOnce = 0; }
+    G.SFX.play('click'); UI.render();
+  };
+  A.ambient = () => {
+    const s = meta().settings, ks = Object.keys(G.Ambient.KINDS);
+    s.ambient = ks[(ks.indexOf(s.ambient) + 1) % ks.length];
+    G.Timer.ambient(true); UI.render();
+  };
   A.pause = () => { G.Timer.pause(); UI.render(); };
   A.resume = () => { G.Timer.resume(); UI.render(); };
   A.abandon = async () => { if (await UI.confirm('放弃这一钟？', '这一钟不会有任何奖励，也不会计入学习记录。', '放弃')) G.Timer.abandon(); };
@@ -769,8 +841,9 @@
   };
 
   const C = {
-    focusLen: v => { meta().settings.focus = Number(v); S().save(); },
-    set: (v, el) => { meta().settings[el.dataset.v] = Number(v); S().save(); },
+    focusLen: v => { meta().settings.focus = Number(v); S().ui.focusOnce = 0; UI.render(); },
+    set: (v, el) => { meta().settings[el.dataset.v] = Number(v); if (el.dataset.v === 'focus') S().ui.focusOnce = 0; S().save(); },
+    setStr: (v, el) => { meta().settings[el.dataset.v] = v; S().save(); },
     tog: (v, el) => {
       const k = el.dataset.v; meta().settings[k] = el.checked;
       if (k === 'notify' && el.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
@@ -815,6 +888,15 @@
       }
     });
     document.addEventListener('fullscreenchange', () => { $('tabs').innerHTML = tabs(); });
+    // 专注时界面自动淡出；动一下鼠标或键盘就暂时显示
+    let wakeT = 0;
+    const wake = e => {
+      document.body.classList.add('wake');
+      clearTimeout(wakeT); wakeT = setTimeout(() => document.body.classList.remove('wake'), 3500);
+      // 刷新页面后浏览器不允许自动出声，等第一次点击或按键再恢复环境音
+      if (e.type !== 'mousemove' && S().timer.mode === 'focus' && !S().timer.paused && !G.Ambient.kind && meta().settings.ambient !== 'off') G.Timer.ambient(true);
+    };
+    ['mousemove', 'keydown', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
   };
 
   G.UI = UI;

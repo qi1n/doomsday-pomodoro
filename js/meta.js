@@ -56,6 +56,23 @@
     return days;
   };
 
+  // 今日连击：当天连续完成的番茄钟，放弃、作废、漏掉抽查都会中断
+  M.combo = () => { const c = m().combo; return c && c.day === U.dayKey() ? c.n : 0; };
+  M.comboBump = () => { const n = M.combo() + 1; m().combo = { day: U.dayKey(), n }; return n; };
+  M.comboReset = () => { m().combo = { day: U.dayKey(), n: 0 }; return 0; };
+  M.comboBonus = n => n >= 2 ? Math.min(15, 3 * (n - 1)) : 0;
+
+  // 时长推荐：当天第一钟热身；最近常放弃就缩短，连续完成就加长
+  const LENS = [15, 25, 30, 45, 50];
+  M.recommendLen = function () {
+    const cur = m().settings.focus, i = LENS.indexOf(cur);
+    if (!M.today().count && cur > 15) return { min: 15, once: true, why: '今天第一钟，先热身 15 分钟，更容易进入状态' };
+    const last = m().focusLog.slice(-5), fails = last.filter(x => !x.ok).length;
+    if (fails >= 2 && i > 0) return { min: LENS[i - 1], why: '最近 5 次有 ' + fails + ' 次没坚持完，短一点更容易完成' };
+    if (last.length === 5 && !fails && last.every(x => x.min >= cur) && i >= 0 && i < LENS.length - 1) return { min: LENS[i + 1], why: '最近 5 次都完成了，可以挑战更长一点' };
+    return null;
+  };
+
   M.recordSession = function (s) {
     const meta = m();
     const before = { rank: M.rank().i, kp: M.knowledgePower() };

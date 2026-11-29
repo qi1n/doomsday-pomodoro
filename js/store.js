@@ -8,7 +8,9 @@
       version: 2,
       created: Date.now(),
       profile: { name: '你', look: { skin: '#f0c8a0', hair: '#3a2a20', hs: 2, cloth: '#3a6a4a', pants: '#3a3a5a', acc: 4, wpn: 'pistol' } },
-      settings: { focus: 25, short: 5, long: 15, sound: true, voice: true, notify: false, strict: false, debug: false, speed: 1 },
+      settings: { focus: 25, short: 5, long: 15, sound: true, voice: true, notify: false, strict: false, debug: false, speed: 1,
+        ritual: true, calm: true, ambient: 'fire', ambVol: 2, presence: 'soft' },
+      focusLog: [], combo: { day: '', n: 0 },
       totalMin: 0,
       sessions: [],
       subjects: [

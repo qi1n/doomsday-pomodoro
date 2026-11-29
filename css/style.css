@@ -102,6 +102,41 @@ body.drawer-open .dock { left: calc(50% - 160px); }
 .layout.cols.masonry { display: flex; align-items: flex-start; }
 .mcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 
+/* 进入仪式 */
+.ritual { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  background: radial-gradient(ellipse at 40% 70%, transparent 25%, rgba(0,0,0,.55) 75%); animation: fade .3s; }
+.rt-num { font-size: 120px; line-height: 1; color: var(--amber); font-weight: bold; text-shadow: 6px 6px 0 #000; animation: pop .9s ease-out; }
+.rt-num.go { color: var(--green); font-size: 84px; }
+.rt-sub { margin-top: 18px; color: var(--ink); font-size: 15px; text-shadow: 2px 2px 0 #000; }
+.rt-tip { margin-top: 6px; color: var(--dim); font-size: 11px; }
+@keyframes pop { 0% { transform: scale(1.6); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: .2; } }
+body.ritual-on .hud-left, body.ritual-on .hud-right, body.ritual-on .story-wrap, body.ritual-on .dock, body.ritual-on .drawer { opacity: 0; pointer-events: none; }
+
+/* 专注时界面淡出，只剩画面和时间 */
+body.calm .hud-left, body.calm .hud-right, body.calm .dock, body.calm .story-wrap { opacity: 0; transition: opacity 1.2s; }
+body.calm.wake .hud-left, body.calm.wake .hud-right, body.calm.wake .dock { opacity: 1; transition: opacity .25s; }
+body.calm .hud-top { background: none; }
+body.calm .hud-center.focus span::after { content: " · 动一下鼠标显示控制"; color: var(--dim); font-size: 10px; letter-spacing: 0; }
+body.calm.wake .hud-center.focus span::after { content: ""; }
+
+/* 在岗抽查 */
+.presence { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 55; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 28px; font-size: 13px; color: var(--amber); background: rgba(16,24,18,.95); border: 3px solid var(--amber); box-shadow: 0 0 0 4px rgba(232,184,96,.25), 6px 6px 0 #000; animation: beacon 1.6s ease-in-out infinite; }
+.presence b { font-size: 20px; color: var(--green); }
+.presence small { color: var(--dim); font-size: 11px; }
+.presence:hover:not(:disabled) { color: var(--amber); border-color: var(--green); }
+@keyframes beacon { 50% { box-shadow: 0 0 0 10px rgba(232,184,96,.08), 6px 6px 0 #000; } }
+
+.fb-row.tips { gap: 6px; }
+.tip-chip { font-size: 11px; padding: 2px 8px; border: 1px dashed var(--line); background: transparent; box-shadow: none; color: var(--dim); }
+.tip-chip:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); }
+.tip-chip.on { color: var(--green); border-color: var(--green); }
+.tip-chip.fire { color: var(--amber); border-style: solid; border-color: #7a5a30; }
+.warn-line { background: #2a1a16; border-left: 4px solid var(--red); padding: 6px 10px; font-size: 12px; color: #f0b0a0; margin: 6px 0; }
+.warn-line b { color: var(--amber); }
+.teaser { margin-top: 12px; border-top: 2px dashed var(--line); padding-top: 8px; font-size: 12px; color: var(--amber); }
+.teaser span { display: block; color: var(--dim); font-style: italic; }
+
 /* 只看画面 */
 body.zen .hud-top, body.zen .story-wrap, body.zen .dock, body.zen .drawer, body.zen .sheet { opacity: 0; pointer-events: none !important; }
 body.zen .hud-top * { pointer-events: none !important; }

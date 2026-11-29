@@ -174,7 +174,7 @@
     const r = run(); if (!r) return;
     r.focusInfo = info;
     r.phase = 'reflect';
-    G.S.ui.quality = info.distractions > 2 ? 1 : 2;
+    G.S.ui.quality = info.distractions > 2 || info.missed ? 1 : 2;
     R.log('完成一次 ' + info.minutes + ' 分钟专注');
     ui().render();
   };
@@ -199,6 +199,7 @@
     if (R.hasRelic('notebook') && note) gains.push(['📓 学霸笔记本', 8]);
     if (R.hasRelic('coffee') && quality === 3) gains.push(['☕ 速溶咖啡', 10]);
     if (R.hasRelic('alarm') && !info.paused) gains.push(['⏰ 老式闹钟', 8]);
+    if (G.Meta.comboBonus(info.combo || 0)) gains.push(['🔥 今日 ' + info.combo + ' 连击', G.Meta.comboBonus(info.combo)]);
     const total = gains.reduce((s, g) => s + g[1], 0);
     r.sp += total;
     r.pomo++;
@@ -222,7 +223,9 @@
     const bondNews = addBond(r);
     if (bondNews.length) upkeep.push('💬 和 ' + bondNews.join('、') + ' 更熟了，今晚篝火边有新故事');
 
-    r.reward = { gains, total, honor: { min: info.honorMinutes != null ? info.honorMinutes : info.minutes, subj: honor.subj ? honor.subj.name : '', lvUp: honor.lvUp, rankUp: honor.rankUp, ach: honor.ach, kpGain: honor.kpGain }, upkeep, options: rewardOptions(quality), picked: false };
+    const nx = r.pomo < r.length ? R.diary() : null;
+    const teaser = nx ? { title: nx.title, line: R.storyText(nx.text).split('\n').find(s => s.trim()) || '' } : null;
+    r.reward = { gains, total, honor: { min: info.honorMinutes != null ? info.honorMinutes : info.minutes, full: info.minutes, missed: info.missed, checks: info.checks, awayMin: info.awayMin, subj: honor.subj ? honor.subj.name : '', lvUp: honor.lvUp, rankUp: honor.rankUp, ach: honor.ach, kpGain: honor.kpGain }, upkeep, options: rewardOptions(quality), picked: false, teaser };
     r.phase = 'reward';
     r.focusInfo = null;
     G.S.ui.quality = 2;

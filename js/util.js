@@ -80,6 +80,9 @@ window.G = window.G || {};
     die: c => { tone(c, 300, 0.3, 'square', 0.05, 0, -250); },
     boom: c => { noise(c, 0.35, 0.25, 0, 300); tone(c, 90, 0.3, 'sawtooth', 0.08, 0, -60); },
     coin: c => { tone(c, 988, 0.07, 'square', 0.05); tone(c, 1319, 0.16, 'square', 0.05, 0.07); },
+    tick: c => tone(c, 440, 0.07, 'triangle', 0.07),
+    lamp: c => { tone(c, 660, 0.12, 'triangle', 0.06); tone(c, 990, 0.3, 'triangle', 0.05, 0.1); },
+    bell: c => { tone(c, 880, 0.9, 'sine', 0.09); tone(c, 1320, 0.7, 'sine', 0.05, 0.12); },
     pick: c => { tone(c, 523, 0.08, 'square', 0.05); tone(c, 784, 0.12, 'square', 0.05, 0.08); },
     skill: c => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(c, f, 0.18, 'square', 0.06, i * 0.05)); noise(c, 0.4, 0.1, 0.25, 3000); },
     win: c => { [523, 659, 784, 1047].forEach((f, i) => tone(c, f, 0.22, 'square', 0.06, i * 0.12)); },
@@ -102,4 +105,59 @@ window.G = window.G || {};
     } catch (e) { /* 忽略 */ }
   };
   G.SFX = SFX;
+
+  // ---------- 专注环境音：全部实时合成，不需要音频文件 ----------
+  const Amb = { kind: null };
+  let ambNodes = [], ambTimer = null, master = null;
+  function loopNoise(c, color) {
+    const len = c.sampleRate * 4, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      if (color === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+    }
+    const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+    return s;
+  }
+  function chain(c, src, filters, vol) {
+    let n = src;
+    filters.forEach(([type, f, q]) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; n.connect(b); n = b; });
+    const g = c.createGain(); g.gain.value = vol; n.connect(g); g.connect(master);
+    src.start(); ambNodes.push(src);
+  }
+  function blip(c, vol, freq, dur) {
+    const t = c.currentTime, len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 2; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(master); s.start(t);
+  }
+  Amb.KINDS = { fire: '🔥 篝火', rain: '🌧 雨声', white: '〰 白噪音', off: '🔇 静音' };
+  Amb.play = function (kind, level) {
+    Amb.stop();
+    if (!kind || kind === 'off') return;
+    const c = ac(); if (!c) return;
+    master = c.createGain(); master.gain.value = [0, 0.35, 0.7, 1.1][level || 2]; master.connect(c.destination);
+    if (kind === 'fire') {
+      chain(c, loopNoise(c, 'brown'), [['lowpass', 420]], 0.5);
+      const crackle = () => { blip(c, 0.05 + Math.random() * 0.12, 1800 + Math.random() * 2600, 0.02 + Math.random() * 0.05); ambTimer = setTimeout(crackle, 60 + Math.random() * (Math.random() < 0.2 ? 900 : 260)); };
+      crackle();
+    } else if (kind === 'rain') {
+      chain(c, loopNoise(c, 'white'), [['highpass', 500], ['lowpass', 5200]], 0.13);
+      chain(c, loopNoise(c, 'brown'), [['lowpass', 300]], 0.25);
+      const drip = () => { blip(c, 0.04 + Math.random() * 0.05, 2500 + Math.random() * 3000, 0.015); ambTimer = setTimeout(drip, 30 + Math.random() * 140); };
+      drip();
+    } else if (kind === 'white') {
+      chain(c, loopNoise(c, 'white'), [['lowpass', 7000]], 0.07);
+    }
+    Amb.kind = kind;
+  };
+  Amb.stop = function () {
+    clearTimeout(ambTimer); ambTimer = null;
+    ambNodes.forEach(n => { try { n.stop(); } catch (e) { /* 已停止 */ } });
+    ambNodes = [];
+    if (master) { try { master.disconnect(); } catch (e) { /* 忽略 */ } master = null; }
+    Amb.kind = null;
+  };
+  G.Ambient = Amb;
 })(window.G);

@@ -2,7 +2,7 @@
 (function (G) {
   const U = G.U, P = G.P;
   const W = 320, H = 168, HORIZON = 118, GY = 134;
-  const S = { mode: 'camp', ctx: null, canvas: null, t: 0, last: 0, nums: [], parts: [], projs: [], shake: 0, flash: 0, bt: null, campZ: [], bg: null, sparkT: 0 };
+  const S = { mode: 'camp', ctx: null, canvas: null, t: 0, last: 0, nums: [], parts: [], projs: [], shake: 0, flash: 0, bt: null, campZ: [], bg: null, sparkT: 0, pressure: 0, ritual: null };
 
   // ---------- 像素数字 ----------
   const FONT = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111', '+': '000010111010000', '-': '000000111000000', '!': '010010010000010', 'z': '000111001010111', 'Z': '111001010100111' };
@@ -176,11 +176,14 @@
     S.ctx.save(); S.ctx.globalAlpha = 0.08 + Math.sin(t / 150) * 0.02; S.ctx.fillStyle = '#ffb040';
     S.ctx.beginPath(); S.ctx.arc(x, y - 3, big ? 34 : 26, 0, Math.PI * 2); S.ctx.fill(); S.ctx.restore();
   }
-  function desk(x, y, t) {
+  function desk(x, y, t, lamp) {
+    lamp = lamp == null ? 1 : lamp;
     rect(x, y - 9, 22, 2, '#7a5430'); rect(x + 1, y - 7, 2, 7, '#5a3a20'); rect(x + 19, y - 7, 2, 7, '#5a3a20');
     rect(x + 4, y - 11, 8, 2, '#e8dcb0'); rect(x + 8, y - 11, 1, 2, '#a09070');
     rect(x + 16, y - 20, 1, 11, '#3a3a3a'); rect(x + 13, y - 21, 5, 2, '#5a6a5a');
-    S.ctx.save(); S.ctx.globalAlpha = 0.12 + Math.sin(t / 500) * 0.02; S.ctx.fillStyle = '#ffe8a0';
+    if (lamp <= 0) return;
+    rect(x + 14, y - 19, 3, 1, '#fff0b0');
+    S.ctx.save(); S.ctx.globalAlpha = (0.12 + Math.sin(t / 500) * 0.02) * lamp; S.ctx.fillStyle = '#ffe8a0';
     S.ctx.beginPath(); S.ctx.moveTo(x + 13, y - 19); S.ctx.lineTo(x + 18, y - 19); S.ctx.lineTo(x + 24, y - 8); S.ctx.lineTo(x + 2, y - 8); S.ctx.fill(); S.ctx.restore();
   }
   function wallSprite(x, y, lv, hpPct) {
@@ -250,7 +253,10 @@
   function campScene(t, mood) {
     const run = G.S.run;
     const b = run ? run.buildings : { tent: 0, wall: 0, garden: 0, tower: 0 };
-    sky(t, mood); backdrop(0, mood); ground(0, mood);
+    const focusing = S.mode === 'focus';
+    sky(t, mood);
+    if (focusing) dawn(focusPct());
+    backdrop(0, mood); ground(0, mood);
     const list = [];
     const tents = 1 + (b.tent || 0);
     const cols = ['#5a6a3a', '#6a5a3a', '#3a5a6a', '#7a4a3a'];
@@ -261,13 +267,27 @@
     list.push({ y: GY + 1, d: () => wallSprite(262, GY + 4, b.wall || 0, hp) });
     list.push({ y: GY + 8, d: () => fire(168, GY + 8, t, mood === 'alarm') });
 
-    const focusing = S.mode === 'focus';
     const youLook = G.Run.youLook();
-    if (focusing) {
-      list.push({ y: GY + 1, d: () => desk(116, GY + 2, t) });
-      list.push({ y: GY, d: () => spr(P.char(youLook, 'study', frame(t, 420, 2)), 110, GY + 2) });
+    const rit = S.ritual ? t - S.ritual : -1;
+    if (rit >= 0 && !focusing) {
+      // 进入仪式：走到书桌前 → 坐下 → 点灯
+      const walk = Math.min(1, rit / 1300);
+      const lamp = rit < 2650 ? 0 : Math.min(1, (rit - 2650) / 400);
+      list.push({ y: GY + 1, d: () => desk(116, GY + 2, t, lamp) });
+      if (walk < 1) list.push({ y: GY + 4, d: () => spr(P.char(youLook, 'walk', frame(t, 140, 4)), 140 - 30 * walk, GY + 4 - 2 * walk, { flip: true }) });
+      else list.push({ y: GY, d: () => spr(P.char(youLook, rit < 2200 ? 'stretch' : 'study', 0), 110, GY + 2) });
+      if (rit > 2650 && !S.litOnce) { S.litOnce = true; for (let i = 0; i < 10; i++) S.parts.push({ x: 131 + U.ri(-2, 2), y: GY - 17, vx: U.rnd(-0.06, 0.06), vy: U.rnd(-0.08, -0.02), life: 700, max: 700, col: U.pick(['#fff0b0', '#ffe070']) }); }
+    } else if (focusing) {
+      const paused = G.S.timer.paused;
+      const st = paused ? { pose: (Date.now() - (G.S.timer.pausedAt || Date.now())) > 120000 ? 'doze' : 'sip' } : studyPose(t);
+      list.push({ y: GY + 1, d: () => desk(116, GY + 2, t, paused ? 0.4 : 1) });
+      list.push({ y: GY, d: () => {
+        spr(P.char(youLook, st.pose, frame(t, st.pose === 'write' ? 180 : 420, 2)), 110, GY + 2);
+        if (st.icon) bubble(116, GY - 26, st.icon, t);
+        if (st.pose === 'doze') text('z', 122, GY - 22 - frame(t, 600, 3) * 3, '#c0d0e0');
+      } });
       S.sparkT -= 16;
-      if (S.sparkT <= 0) { S.sparkT = 900; S.parts.push({ x: 124 + U.ri(0, 4), y: GY - 12, vx: U.rnd(-0.05, 0.05), vy: -0.12, life: 1400, max: 1400, col: U.pick(['#8fd46f', '#e8b860', '#6aa8d8']) }); }
+      if (!paused && S.sparkT <= 0) { S.sparkT = 900; S.parts.push({ x: 124 + U.ri(0, 4), y: GY - 12, vx: U.rnd(-0.05, 0.05), vy: -0.12, life: 1400, max: 1400, col: U.pick(['#8fd46f', '#e8b860', '#6aa8d8']) }); }
     } else {
       list.push({ y: GY + 4, d: () => spr(P.char(youLook, mood === 'alarm' ? 'attack' : 'idle', frame(t, 500, 2)), 140, GY + 4) });
     }
@@ -292,21 +312,55 @@
       list.push({ y: GY + 18, d: () => spr(P.dog(frame(t, 200, 2), 'idle'), dx, GY + 18, { flip: Math.cos(t / 2200) < 0 }) });
     }
     // 围墙外的丧尸
-    const want = mood === 'alarm' ? 7 : focusing ? 1 : 2;
+    const pr = S.pressure;
+    const want = mood === 'alarm' ? 7 : (focusing ? 1 : 2) + Math.round(pr * 5);
     const ch = G.Run.chapter && G.Run.chapter();
     const zpool = ch ? ch.pool.filter(k => k !== 'spitter') : ['walker', 'runner', 'bloater'];
     while (S.campZ.length < want) S.campZ.push({ x: U.ri(290, 340), y: GY + U.ri(-2, 16), dir: -1, kind: U.pick(['walker'].concat(zpool)), zi: U.ri(0, 2), spd: U.rnd(0.006, 0.014), ph: Math.random() * 4 });
     if (S.campZ.length > want) S.campZ.length = want;
     S.campZ.forEach(z => {
       z.x += z.dir * z.spd * 16;
-      const minX = mood === 'alarm' ? 280 : 288;
-      if (z.x < minX) { z.x = minX; z.dir = mood === 'alarm' ? 0 : 1; }
+      const press = mood === 'alarm' || pr > 0.25;
+      const minX = mood === 'alarm' ? 280 : 288 - Math.round(pr * 14);
+      if (z.x < minX) { z.x = minX; z.dir = press ? 0 : 1; }
+      if (z.dir === 0 && !press) z.dir = 1;
       if (z.x > 330) z.dir = -1;
       const pose = z.dir === 0 ? (frame(t, 300, 2, z.ph) ? 'attack' : 'idle') : 'walk';
       const fy = z.kind === 'crow' ? 26 + Math.round(Math.sin(t / 300 + z.ph) * 3) : 0;
       list.push({ y: z.y, d: () => spr(P.enemy(z.kind, pose, frame(t, 220, 4, z.ph), z.zi), z.x, z.y - fy, { flip: z.dir <= 0 }) });
     });
     list.sort((a, c) => a.y - c.y).forEach(o => o.d());
+    if (pr > 0.02) {
+      const g = S.ctx.createLinearGradient(W, 0, W * 0.55, 0);
+      g.addColorStop(0, 'rgba(150,20,20,' + (pr * 0.45) + ')'); g.addColorStop(1, 'rgba(150,20,20,0)');
+      S.ctx.fillStyle = g; S.ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // 专注进度：天色从深夜慢慢转向黎明
+  function focusPct() {
+    const tm = G.S.timer;
+    return tm.mode === 'focus' && tm.total ? Math.max(0, Math.min(1, 1 - G.Timer.remaining() / tm.total)) : 0;
+  }
+  function dawn(p) {
+    if (p <= 0) return;
+    const c = S.ctx;
+    c.save();
+    c.globalAlpha = p * 0.3; c.fillStyle = '#5a6a9a'; c.fillRect(0, 0, W, HORIZON);
+    const g = c.createLinearGradient(0, HORIZON, 0, HORIZON - 70);
+    g.addColorStop(0, 'rgba(240,150,90,' + (p * 0.55) + ')'); g.addColorStop(1, 'rgba(240,150,90,0)');
+    c.globalAlpha = 1; c.fillStyle = g; c.fillRect(0, HORIZON - 70, W, 70);
+    c.restore();
+  }
+
+  // 学习时的小动作：大部分时间在写和看，偶尔翻页、思考、喝水、伸懒腰，快结束时会打哈欠
+  const STUDY = [['study', 30], ['write', 30], ['flip', 10], ['think', 12, 'dots'], ['sip', 6], ['stretch', 5], ['think', 7, 'bulb']];
+  function studyPose(t) {
+    const seg = Math.floor(t / 3800), h = (seg * 2654435761 >>> 0) % 100;
+    if (focusPct() > 0.8 && h % 11 === 0) return { pose: 'yawn' };
+    let acc = 0;
+    for (const [pose, w, icon] of STUDY) { acc += w; if (h < acc) return { pose, icon: icon && (t % 3800) > 900 ? icon : null }; }
+    return { pose: 'study' };
   }
 
   // ---------- 队友的小表情 ----------
@@ -326,8 +380,8 @@
     rect(x - 5, y - 6, 11, 8, '#0a0f0b'); rect(x - 4, y - 5, 9, 6, '#f0ecd8'); rect(x - 1, y + 2, 2, 1, '#0a0f0b'); rect(x - 1, y + 1, 2, 1, '#f0ecd8');
     const c = S.ctx;
     const px = (a, b, col) => { c.fillStyle = col; c.fillRect(x - 3 + a, y - 4 + b, 1, 1); };
-    const shape = { heart: ['0101', '1111', '1111', '0110'], note: ['0011', '0010', '0010', '1110'], book: ['1111', '1011', '1011', '1111'], dots: ['0000', '0000', '1010', '0000'], star: ['0010', '1111', '0110', '1001'], bang: ['0010', '0010', '0000', '0010'] }[icon];
-    const col = { heart: '#e04060', note: '#3a6ad0', book: '#8a4a2a', dots: '#404040', star: '#e0a020', bang: '#d03030' }[icon];
+    const shape = { bulb: ['0110', '1111', '0110', '0110'], heart: ['0101', '1111', '1111', '0110'], note: ['0011', '0010', '0010', '1110'], book: ['1111', '1011', '1011', '1111'], dots: ['0000', '0000', '1010', '0000'], star: ['0010', '1111', '0110', '1001'], bang: ['0010', '0010', '0000', '0010'] }[icon];
+    const col = { bulb: '#e0b020', heart: '#e04060', note: '#3a6ad0', book: '#8a4a2a', dots: '#404040', star: '#e0a020', bang: '#d03030' }[icon];
     shape.forEach((row, b) => [...row].forEach((v, a) => { if (v === '1') { px(a + 1, b, col); if (icon === 'dots') px(a + 3, b, col); } }));
   }
 
@@ -553,6 +607,7 @@
   function loop(now) {
     const dt = Math.min(64, now - (S.last || now));
     S.last = now; S.t = now;
+    if (S.pressure > 0 && !document.hidden) S.pressure = Math.max(0, S.pressure - dt / 45000);
     const c = S.ctx;
     c.save();
     if (S.shake > 0.2) { c.translate(U.ri(-1, 1) * Math.ceil(S.shake / 3), U.ri(-1, 1) * Math.ceil(S.shake / 3)); S.shake *= 0.86; }
@@ -592,6 +647,9 @@
     Object.assign(c.style, { width: w + 'px', height: h + 'px', left: Math.round((vw - w) / 2) + 'px', top: -k + 'px' });
     if (fill) fill.style.top = (h - k) + 'px';
   };
+
+  // 离开、漏掉抽查时，围墙外的丧尸会逼近；人回来后慢慢退去
+  S.addPressure = v => { S.pressure = Math.min(1, S.pressure + v); };
 
   S.sync = function () {
     const r = G.S.run;
