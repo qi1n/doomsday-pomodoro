@@ -1,0 +1,605 @@
+'use strict';
+(function (G) {
+  const U = G.U, D = G.D, P = G.P;
+  const esc = U.esc;
+  const $ = id => document.getElementById(id);
+  const UI = {};
+  const A = {};
+  const S = () => G.S;
+  const run = () => G.S.run;
+  const meta = () => G.S.meta;
+  const R = () => G.Run;
+
+  // ---------- 小工具 ----------
+  UI.toast = function (msg) {
+    const el = document.createElement('div');
+    el.className = 'toast'; el.textContent = msg;
+    $('toastRoot').appendChild(el);
+    setTimeout(() => el.classList.add('out'), 2600);
+    setTimeout(() => el.remove(), 3000);
+  };
+  UI.modal = function (html, cls) {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = '<div class="modal ' + (cls || '') + '">' + html + '</div>';
+    $('modalRoot').appendChild(back);
+    return { el: back, close: () => back.remove() };
+  };
+  UI.confirm = function (title, text, okText) {
+    return new Promise(res => {
+      const m = UI.modal('<h3 class="warn-t">' + esc(title) + '</h3><p class="dim">' + esc(text) + '</p><div class="btn-row end"><button data-m="no">取消</button><button class="warn" data-m="ok">' + esc(okText || '确定') + '</button></div>');
+      m.el.addEventListener('click', e => {
+        const b = e.target.closest('[data-m]');
+        if (b) { m.close(); res(b.dataset.m === 'ok'); }
+        else if (e.target === m.el) { m.close(); res(false); }
+      });
+    });
+  };
+  const img = (src, size, cls) => '<img class="px ' + (cls || '') + '" src="' + src + '" width="' + size + '" height="' + size + '" alt="">';
+  const portrait = (look, size) => img(P.portrait(look), size || 32, 'portrait');
+  const bar = (v, max, col, label) => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, max ? v / max * 100 : 0)) + '%;background:' + (col || 'var(--green)') + '"></i>' + (label ? '<span>' + label + '</span>' : '') + '</div>';
+  const subjName = id => { const s = G.Meta.subject(id); return s ? s.name : '未分类'; };
+
+  // ---------- 答题 ----------
+  UI.quiz = function (opts) {
+    return new Promise(res => {
+      const card = G.Cards.next(opts.subjectId, opts.exclude);
+      UI.lastCard = card;
+      const subj = card.builtin ? '系统常识题（去「知识卡」页添加你自己的卡片）' : subjName(card.subj) + ' · 第 ' + card.box + ' 盒';
+      const m = UI.modal(
+        '<h3>' + esc(opts.title || '⚡ 知识技能') + '</h3>' +
+        '<div class="q-subj">' + esc(subj) + '</div>' +
+        '<div class="q-text">' + esc(card.q) + '</div>' +
+        '<div class="q-ans hidden">' + esc(card.a) + '</div>' +
+        '<div class="btn-row center q-show"><button class="primary" data-q="show">翻开答案</button>' + (opts.cancel ? '<button data-q="cancel">先不答</button>' : '') + '</div>' +
+        '<div class="btn-row center q-grade hidden"><button data-q="bad">😵 没想起来</button><button data-q="ok">🤔 有点模糊</button><button class="primary" data-q="good">💡 记得</button></div>' +
+        '<p class="tiny dim">诚实评分就好：记得越牢，效果越强。没想起来也有一点效果，这张卡会更快再出现。</p>', 'quiz');
+      m.el.addEventListener('click', e => {
+        const b = e.target.closest('[data-q]'); if (!b) return;
+        const q = b.dataset.q;
+        if (q === 'show') { m.el.querySelector('.q-ans').classList.remove('hidden'); m.el.querySelector('.q-show').classList.add('hidden'); m.el.querySelector('.q-grade').classList.remove('hidden'); G.SFX.play('click'); return; }
+        if (q === 'cancel') { m.close(); res(null); return; }
+        G.Cards.grade(card, q);
+        G.Meta.checkAch().forEach(a => UI.toast('🏆 成就解锁：' + a.name));
+        S().save();
+        m.close(); res(q);
+      });
+    });
+  };
+
+  // ---------- 荣誉庆祝 ----------
+  UI.celebrate = function (h) {
+    let html = '<div class="celebrate">';
+    if (h.rankUp) {
+      html += '<div class="medal-big">' + img(P.medal(h.rankUp.i), 96) + '</div><h2>军衔晋升 · ' + esc(h.rankUp.name) + '</h2><p>' + esc(h.rankUp.desc) + '</p>';
+      if (h.rankUp.hero) html += '<div class="unlock">' + portrait(h.rankUp.hero.look, 40) + '<div>新的幸存者愿意追随你：<b>' + esc(h.rankUp.hero.name) + '</b>（' + esc(h.rankUp.hero.title) + '）<br><small>' + esc(h.rankUp.hero.perkName + '：' + h.rankUp.hero.perkDesc) + '</small></div></div>';
+    }
+    if (h.lvUp) html += '<h3 class="lvup">📚 ' + esc(h.lvUp.name) + ' 升到 Lv.' + h.lvUp.lv + ' · ' + esc(h.lvUp.title) + '</h3><p class="dim">知识战力提升，主角变得更强了。</p>';
+    if (h.ach && h.ach.length) html += '<div class="ach-got">' + h.ach.map(a => '<div class="ach on"><span>' + a.icon + '</span><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small></div>').join('') + '</div>';
+    html += '<button class="primary" data-m="ok">继续</button></div>';
+    const m = UI.modal(html, 'cele');
+    m.el.addEventListener('click', e => { if (e.target.closest('[data-m]')) m.close(); });
+    G.SFX.play('fanfare');
+    if (h.rankUp) G.SFX.speak('军衔晋升，' + h.rankUp.name);
+  };
+
+  // ---------- 顶栏 ----------
+  function topbar() {
+    const r = run(), rk = G.Meta.rank();
+    let res = '';
+    if (r) {
+      const hearts = '❤'.repeat(Math.max(0, r.hope)) + '<span class="dim">' + '♡'.repeat(Math.max(0, R().hopeMax() - r.hope)) + '</span>';
+      res = '<span>SP <b>' + r.sp + '</b></span><span>食物 <b>' + r.food + '</b></span><span>子弹 <b>' + r.ammo + '</b></span><span>材料 <b>' + r.scrap + '</b></span><span class="hope" title="希望：战斗失败会失去 1 点，耗尽则本局结束">' + hearts + '</span><span>第 <b>' + Math.min(r.pomo + 1, r.length) + '</b>/' + r.length + ' 钟</span>';
+    }
+    return '<div class="brand">末日生存：<span>系统觉醒</span> <small>POMODORO ROGUELIKE</small></div>' +
+      '<button class="rank-chip" data-a="tab" data-v="honor" title="打开荣誉殿堂">' + img(P.medal(rk.i), 24) + '<span><b>' + esc(rk.name) + '</b><small>知识战力 ' + G.Meta.knowledgePower() + '</small></span></button>' +
+      '<div class="stats">' + res + '</div>';
+  }
+  function tabs() {
+    const t = S().ui.tab, due = G.Cards.due().length;
+    const item = (k, n) => '<button class="tab ' + (t === k ? 'on' : '') + '" data-a="tab" data-v="' + k + '">' + n + '</button>';
+    return item('camp', '🏕 营地') + item('cards', '🃏 知识卡' + (due ? ' <em>' + due + '</em>' : '')) + item('honor', '🎖 荣誉殿堂') + item('settings', '⚙ 设置');
+  }
+
+  // ---------- 侧栏 ----------
+  function side() {
+    const r = run(); if (!r) return '';
+    const team = r.team.map(h => {
+      const s = R().heroStats(h), d = R().heroDef(h.id);
+      const tip = h.id === 'you' ? '你的属性由「知识战力」决定：学得越多越强' : d.perkName + '：' + d.perkDesc;
+      return '<div class="member' + (h.injured ? ' injured' : '') + '" title="' + esc(tip) + '">' + portrait(s.look, 34) +
+        '<div class="m-info"><div><b>' + esc(s.name) + '</b> <small>' + esc(s.title) + ' · ' + D.ROLE_NAMES[s.role] + (h.id === 'you' ? '' : ' · Lv.' + h.lv) + '</small></div>' +
+        bar(h.hp, s.maxHp, h.injured ? 'var(--red)' : 'var(--green)', h.injured ? '重伤' : h.hp + '/' + s.maxHp) +
+        '<small class="dim">攻 ' + s.atk + ' · 防 ' + s.def + ' · 速 ' + s.spd + (h.id === 'you' ? '' : ' · ' + esc(d.perkName)) + '</small></div></div>';
+    }).join('');
+    const relics = r.relics.length ? r.relics.map(k => { const x = D.RELICS[k]; return '<span class="relic r-' + x.rar + '" title="' + esc(x.name + '：' + x.desc) + '">' + x.icon + '</span>'; }).join('') : '<span class="dim tiny">还没有遗物。专注完成后的系统奖励里可以拿到。</span>';
+    const b = r.buildings;
+    const builds = Object.keys(D.BUILDINGS).map(k => '<span class="bld' + (b[k] ? '' : ' off') + '" title="' + esc(D.BUILDINGS[k].name + ' Lv.' + (b[k] || 0)) + '">' + D.BUILDINGS[k].icon + (b[k] || 0) + '</span>').join('');
+    return '<section class="panel"><h3>小队 ' + (r.team.length - 1) + '/' + R().capacity() + '</h3>' + team + '</section>' +
+      '<section class="panel"><h3>遗物</h3><div class="relics">' + relics + '</div></section>' +
+      '<section class="panel"><h3>营地</h3><div class="tiny">围墙 ' + bar(r.wallHp, R().wallMax(), '#c0c0a0', r.wallHp + '/' + R().wallMax()) + '</div><div class="blds">' + builds + '</div></section>' +
+      '<section class="panel"><h3>生存记录</h3><div class="log">' + (r.log.map(x => '<div>' + esc(x) + '</div>').join('') || '<div>暂无记录</div>') + '</div></section>';
+  }
+
+  // ---------- 各阶段 ----------
+  function head(title, tag) { return '<div class="story-head"><h2>' + title + '</h2><small>' + (tag || '') + '</small></div>'; }
+
+  function setupView() {
+    const ui = S().ui;
+    if (!ui.setup) ui.setup = { length: 8, picks: R().setupPicks(), pick: null };
+    const st = ui.setup;
+    if (!st.pick) st.pick = st.picks[0];
+    const lens = [[4, '短途', '约 2 小时 · 直接决战'], [8, '标准', '约 4 小时 · 1 次尸潮'], [12, '远征', '约 6 小时 · 2 次尸潮']];
+    const first = !meta().sessions.length && !meta().runs.length;
+    return '<section class="card">' + head(first ? '序章 · 醒来' : '新的生存', 'NEW RUN') +
+      '<p class="story-text">' + esc(first ? D.STORY[0].text : '你又一次在废墟里醒来。上一次的记忆还在——你学过的一切，都还在。\n\n系统：「知识战力已继承。选择这次远征的长度和第一位同伴。」') + '</p>' +
+      '<h3 class="sub">远征长度（一次远征 = 若干个番茄钟）</h3><div class="seg">' +
+      lens.map(l => '<button class="' + (st.length === l[0] ? 'on' : '') + '" data-a="setupLen" data-v="' + l[0] + '"><b>' + l[1] + ' · ' + l[0] + ' 钟</b><small>' + l[2] + '</small></button>').join('') + '</div>' +
+      '<h3 class="sub">选择第一位同伴</h3><div class="cards3">' + st.picks.map(id => heroCard(R().heroDef(id), 'setupPick', st.pick === id)).join('') + '</div>' +
+      '<div class="btn-row"><button class="primary big" data-a="startRun">出发 →</button></div></section>' + talentsCard();
+  }
+  function heroCard(d, act, on) {
+    return '<button class="hero-card' + (on ? ' on' : '') + '" data-a="' + act + '" data-v="' + d.id + '">' +
+      '<div class="hc-top">' + portrait(d.look, 44) + img(P.charURL(d.look, 'idle', 0, 3), 66, 'body') + '</div>' +
+      '<div class="hn">' + esc(d.name) + '</div><div class="ht">' + esc(d.title) + ' · ' + D.ROLE_NAMES[d.role] + '</div>' +
+      '<div class="hp">生命 ' + d.hp + ' · 攻击 ' + d.atk + ' · 速度 ' + d.spd + '</div>' +
+      '<div class="hk">' + esc(d.perkName) + '：' + esc(d.perkDesc) + '</div><div class="hq">' + esc(d.quote) + '</div></button>';
+  }
+  function talentsCard() {
+    const rows = Object.keys(D.TALENTS).map(k => {
+      const t = D.TALENTS[k], lv = R().talent(k), max = lv >= t.max, c = max ? 0 : t.cost(lv);
+      return '<div class="row"><div>' + esc(t.name) + ' <small class="dim">Lv.' + lv + '/' + t.max + '</small><small>' + esc(t.desc) + '</small></div>' +
+        '<span class="price">' + (max ? '已满' : c + ' 碎片') + '</span><button data-a="talent" data-v="' + k + '"' + (max || meta().shards < c ? ' disabled' : '') + '>学</button></div>';
+    }).join('');
+    return '<section class="card">' + head('天赋 · 记忆碎片 <b class="amber">' + meta().shards + '</b>', 'PERMANENT') +
+      '<p class="tiny dim">每完成一次专注 +1 碎片，每局结束时按进度再结算。天赋永久生效。</p>' + rows + '</section>';
+  }
+
+  function campText(r) {
+    const st = D.STORY[Math.min(r.pomo, D.STORY.length - 1)];
+    const names = r.team.filter(h => h.id !== 'you').map(h => R().heroDef(h.id).name);
+    const fb = ['身边的人', '另一个人', '有人'];
+    return { title: st.title, text: st.text.replace(/\{队(\d)\}/g, (m, d) => names[d - 1] || fb[d - 1] || '有人') };
+  }
+
+  function campView() {
+    const r = run(), set = meta().settings, ui = S().ui;
+    const st = campText(r);
+    const subj = meta().subjects.map(s => {
+      const lv = G.Meta.subjLv(s.min).lv;
+      return '<button class="chip-btn' + (meta().lastSubject === s.id ? ' on' : '') + '" data-a="subject" data-v="' + s.id + '" style="--c:' + s.color + '">' + esc(s.name) + ' <small>Lv.' + lv + '</small></button>';
+    }).join('');
+    const lens = [15, 25, 30, 45, 50].map(m => '<option value="' + m + '"' + (set.focus === m ? ' selected' : '') + '>' + m + ' 分钟</option>').join('');
+    let html = '<section class="card">' + head(esc(st.title), '第 ' + (r.pomo + 1) + ' / ' + r.length + ' 钟') +
+      '<p class="story-text">' + esc(st.text) + '</p>' +
+      '<div class="focus-setup"><div class="label">这一钟学什么？</div><div class="chips">' + subj + '</div>' +
+      '<input id="goalInput" maxlength="60" placeholder="这一钟的小目标（可选），例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
+      '<div class="btn-row"><button class="primary big" data-a="startFocus">▶ 开始专注</button><select data-c="focusLen" title="专注时长">' + lens + '</select></div>' +
+      '<div class="preview">' + esc(R().focusPreview()) + '</div></div></section>';
+    const sub = ui.sub || 'shop';
+    const st2 = k => sub === k ? ' on' : '';
+    html += '<section class="card"><div class="subtabs"><button class="' + st2('shop') + '" data-a="sub" data-v="shop">系统商城 · SP</button><button class="' + st2('build') + '" data-a="sub" data-v="build">营地建设 · 材料</button><button class="' + st2('team') + '" data-a="sub" data-v="team">招募幸存者 · 食物</button></div>';
+    if (sub === 'shop') {
+      html += D.SHOP.map(it => {
+        const p = R().shopPrice(it), dis = r.sp < p || (it.key === 'hope' && r.hope >= R().hopeMax());
+        return '<div class="row"><div>' + esc(it.name) + '<small>' + esc(it.desc) + '</small></div><span class="price">' + p + ' SP</span><button data-a="buy" data-v="' + it.key + '"' + (dis ? ' disabled' : '') + '>买</button></div>';
+      }).join('');
+    } else if (sub === 'build') {
+      html += Object.keys(D.BUILDINGS).map(k => {
+        const b = D.BUILDINGS[k], lv = r.buildings[k] || 0, c = R().buildCost(k);
+        return '<div class="row"><div>' + b.icon + ' ' + esc(b.name) + ' <small class="dim">Lv.' + lv + '/3</small><small>' + esc(b.desc(lv + 1)) + '</small></div><span class="price">' + (c ? R().costText(c) : '已满级') + '</span><button data-a="build" data-v="' + k + '"' + (!c || !R().canPay(c) ? ' disabled' : '') + '>' + (lv ? '升' : '建') + '</button></div>';
+      }).join('');
+      html += '<div class="row"><div>🔨 修补围墙<small>围墙 ' + r.wallHp + '/' + R().wallMax() + '，回满</small></div><span class="price">10 材料</span><button data-a="repair"' + (r.scrap < 10 || r.wallHp >= R().wallMax() ? ' disabled' : '') + '>修</button></div>';
+    } else {
+      const full = r.team.length - 1 >= R().capacity();
+      html += '<div class="row"><div>招募幸存者<small>' + (full ? '营地住满了，先在建设里加帐篷' : '三个人来到营地门口，三选一') + '</small></div><span class="price">25 食物</span><button data-a="recruit"' + (r.food < 25 || full || r.recruit ? ' disabled' : '') + '>抽</button></div>';
+      if (r.recruit) html += '<p class="dim tiny">傍晚，三个人站在营地门口。他们都说自己能派上用场。你手里的食物只够留下一个人。</p><div class="cards3">' + r.recruit.map(id => heroCard(R().heroDef(id), 'recruitPick', false)).join('') + '</div>';
+      const locked = D.HEROES.filter(h => h.rank > G.Meta.rank().i);
+      if (locked.length) html += '<p class="tiny dim">还有 ' + locked.length + ' 位幸存者没出现。下一位在军衔「' + esc(D.RANKS[locked[0].rank].name) + '」时加入（多专注就能晋升）。</p>';
+    }
+    return html + '</section>';
+  }
+
+  function focusView() {
+    const t = S().timer, line = U.pick(D.FOCUS_LINES);
+    return '<section class="card focus-card">' + head('专注中', 'FOCUS') +
+      '<div class="timer big js-timer">' + U.fmt(G.Timer.remaining()) + '</div>' +
+      '<div class="progress"><i class="js-progress"></i></div>' +
+      '<div class="dim center">📚 ' + esc(subjName(t.subjectId)) + (t.goal ? ' · 目标：' + esc(t.goal) : '') + '</div>' +
+      '<p class="focus-line" id="focusLine">' + esc(line) + '</p>' +
+      '<div class="btn-row center">' + (t.paused ? '<button class="primary" data-a="resume">继续</button>' : '<button data-a="pause">暂停</button>') +
+      '<button class="ghost" data-a="abandon">放弃这一钟</button>' + (meta().settings.debug ? '<button class="ghost" data-a="skip">试玩快进 →</button>' : '') + '</div>' +
+      (meta().settings.strict ? '<p class="tiny dim center">严格模式：离开这个页面超过 10 秒会记为一次分心。</p>' : '') + '</section>';
+  }
+
+  function reflectView() {
+    const r = run(), info = r.focusInfo || {}, q = S().ui.quality || 2;
+    const qb = (v, t) => '<button class="' + (q === v ? 'on' : '') + '" data-a="quality" data-v="' + v + '">' + t + '</button>';
+    return '<section class="card">' + head('✓ 专注完成', 'REFLECT') +
+      '<p class="dim">📚 ' + esc(subjName(info.subjectId)) + (info.goal ? ' · 目标：' + esc(info.goal) : '') + (info.distractions ? ' · 分心 ' + info.distractions + ' 次' : '') + '</p>' +
+      '<label class="label">这一钟学到了什么？<small>会记进「学习日志」，写下来有额外 SP</small></label>' +
+      '<textarea id="rfNote" rows="3" maxlength="300" placeholder="一句话也行，例如：搞懂了二次函数顶点式的推导"></textarea>' +
+      '<label class="label">专注状态如何？</label><div class="seg q-seg">' + qb(1, '😵 走神较多') + qb(2, '🙂 还不错') + qb(3, '🔥 心流') + '</div>' +
+      '<details class="mk-card"><summary>＋ 顺手做一张知识卡（之后会在战斗里考你）</summary><input id="rfQ" maxlength="200" placeholder="问题，例如：persevere 是什么意思？"><input id="rfA" maxlength="200" placeholder="答案，例如：坚持不懈"></details>' +
+      '<div class="btn-row"><button class="primary big" data-a="submitReflect">领取奖励 →</button></div></section>';
+  }
+
+  function rewardView() {
+    const r = run(), rw = r.reward;
+    const gains = rw.gains.map(g => '<div class="gain"><span>' + esc(g[0]) + '</span><b>+' + g[1] + '</b></div>').join('');
+    const h = rw.honor;
+    let honor = h.min ? '<div class="honor-line">📚 ' + esc(h.subj) + ' +' + h.min + ' 分钟学习经验</div>' : '<div class="honor-line dim">试玩快进不计入荣誉</div>';
+    if (h.lvUp) honor += '<div class="honor-line up">⬆ ' + esc(h.lvUp.name) + ' Lv.' + h.lvUp.lv + ' · ' + esc(h.lvUp.title) + '</div>';
+    if (h.kpGain) honor += '<div class="honor-line up">⚔ 知识战力 +' + h.kpGain + '</div>';
+    if (h.rankUp) honor += '<div class="honor-line up">🎖 军衔晋升：' + esc(h.rankUp.name) + '</div>';
+    (h.ach || []).forEach(a => { honor += '<div class="honor-line up">🏆 ' + esc(a.name) + '</div>'; });
+    const opts = rw.options.map((o, i) => {
+      let icon, name, desc, cls = '';
+      if (o.type === 'relic') { const x = D.RELICS[o.key]; icon = x.icon; name = x.name; desc = x.desc; cls = 'r-' + x.rar; }
+      else { icon = o.icon; name = o.name; desc = o.desc; }
+      return '<button class="reward ' + cls + '" data-a="pickReward" data-v="' + i + '"><div class="rw-icon">' + icon + '</div><b>' + esc(name) + '</b><small>' + esc(desc) + '</small>' + (o.type === 'relic' ? '<em>' + D.RAR_NAMES[D.RELICS[o.key].rar] + '遗物</em>' : '') + '</button>';
+    }).join('');
+    return '<section class="card">' + head('系统结算', 'REWARD') +
+      '<div class="two"><div><h3 class="sub">生存点</h3>' + gains + '<div class="gain total"><span>合计</span><b>+' + rw.total + ' SP</b></div></div>' +
+      '<div><h3 class="sub">荣誉</h3>' + honor + '<h3 class="sub">营地运转</h3>' + rw.upkeep.map(u => '<div class="tiny">' + esc(u) + '</div>').join('') + '</div></div>' +
+      '<h3 class="sub">选择一项系统奖励</h3><div class="rewards">' + opts + '</div></section>';
+  }
+
+  function breakBar(title) {
+    const t = S().timer;
+    return '<div class="break-bar"><span>☀ ' + title + '</span>' + (t.mode === 'break' ? '<b class="js-timer">' + U.fmt(G.Timer.remaining()) + '</b>' : '<b class="dim">休息已结束</b>') + '</div>';
+  }
+
+  function mapView() {
+    const r = run();
+    const nodes = (r.map || []).map((n, i) => '<button class="node n-' + n.type + '" data-a="node" data-v="' + i + '"><div class="nd-icon">' + n.icon + '</div><b>' + esc(n.place) + '</b><small>' + esc(n.name) + ' · ' + esc(n.risk) + '</small><p>' + esc(n.desc) + '</p></button>').join('');
+    return '<section class="card">' + head('休息 · 远征', 'EXPEDITION') + breakBar('休息时间') +
+      '<p class="dim">' + esc(U.pick(D.REST_LINES)) + ' 小队可以趁这段时间出去一趟：</p>' +
+      '<div class="nodes">' + nodes + '</div>' +
+      '<div class="btn-row"><button data-a="stay">⛺ 留在营地休息（全队回复 15%）</button><button class="ghost" data-a="endBreak">提前结束休息</button></div></section>';
+  }
+
+  function nodeView() {
+    const r = run(), n = r.node;
+    let html = '<section class="card">' + head(esc(n.title), n.type === 'merchant' ? 'TRADE' : n.type === 'survivor' ? 'SURVIVOR' : 'EVENT') + breakBar('远征中');
+    html += '<p class="story-text">' + esc(n.type === 'event' ? R().eventText(n.text) : n.text) + '</p>';
+    if (n.type === 'event') {
+      const ev = R().EVENTS.find(e => e.id === n.ev);
+      html += ev.opts.map((o, i) => '<button class="choice' + (o.quiz ? ' quiz-c' : '') + '" data-a="evOpt" data-v="' + i + '"' + (o.can && !o.can(r) ? ' disabled' : '') + '>' + esc(o.t) + '</button>').join('');
+    } else if (n.type === 'survivor') {
+      html += '<div class="cards3">' + n.picks.map(id => heroCard(R().heroDef(id), 'survivor', false)).join('') + '</div><button class="choice" data-a="survivor" data-v="">各自珍重，不带人走</button>';
+    } else if (n.type === 'merchant') {
+      html += n.items.map((it, i) => '<div class="row' + (it.sold ? ' locked' : '') + '"><div>' + esc(it.name) + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + '</div><span class="price">' + R().costText(it.cost) + '</span><button data-a="mBuy" data-v="' + i + '"' + (it.sold || !R().canPay(it.cost) ? ' disabled' : '') + '>' + (it.sold ? '已售' : '换') + '</button></div>').join('') +
+        '<div class="btn-row"><button class="primary" data-a="continue">离开</button></div>';
+    } else html += '<button class="choice" data-a="continue">继续</button>';
+    return html + '</section>';
+  }
+
+  function battleView() {
+    const r = run(), b = R().battle, cfg = r.battleCfg || {};
+    const g = b ? b.gauge : 0;
+    return '<section class="card">' + head('⚔ ' + esc(cfg.title || '战斗'), cfg.type === 'boss' ? 'BOSS' : cfg.type === 'wave' ? 'DEFENSE' : 'COMBAT') +
+      '<div class="battle-hud"><span>子弹 <b id="bAmmo">' + r.ammo + '</b></span>' +
+      '<div class="gauge" title="队友每次行动都会充能"><i id="bGauge" style="width:' + g + '%"></i><span>知识技能</span></div>' +
+      '<button id="bSkill" class="primary" data-a="skill"' + (g < 100 ? ' disabled' : '') + '>⚡ 释放（答一张知识卡）</button>' +
+      '<button data-a="speed">速度 ×' + (meta().settings.speed || 1) + '</button>' +
+      (cfg.type === 'fight' ? '<button class="ghost" data-a="retreat">撤退</button>' : '') + '</div>' +
+      '<div class="blog" id="bLog"></div>' +
+      '<p class="tiny dim">战斗自动进行。技能条满了以后点「释放」：答对知识卡造成全体伤害并治疗队友。你的知识战力越高，伤害越高。</p></section>';
+  }
+
+  function restView() {
+    return '<section class="card">' + head('休息中', 'REST') + breakBar('休息时间') +
+      '<p class="story-text">小队回到了临时落脚点。火堆噼啪作响，有人已经打起了盹。\n\n' + esc(U.pick(D.REST_LINES)) + '</p>' +
+      '<div class="btn-row"><button data-a="restReview">🃏 顺便复习几张知识卡（每张 +2 SP）</button><button class="primary" data-a="endBreak">回到营地</button></div></section>';
+  }
+
+  function threatView() {
+    const r = run(), t = r.threat;
+    const kinds = [...new Set(t.enemies)];
+    return '<section class="card threat">' + head('⚠ ' + esc(t.title), t.type === 'boss' ? 'FINAL' : 'WARNING') + breakBar('长休息') +
+      '<p class="story-text">' + esc(t.text) + '</p>' +
+      '<div class="enemy-row">' + kinds.map(k => '<div class="enemy">' + img(P.zombieURL(k, 3), k === 'boss' ? 72 : 54, 'body') + '<small>' + D.ENEMIES[k].name + ' ×' + t.enemies.filter(x => x === k).length + '</small></div>').join('') + '</div>' +
+      (t.type === 'wave' ? '<p class="dim">围墙 ' + r.wallHp + '/' + R().wallMax() + ' · 子弹 ' + r.ammo + '</p>' : '<p class="dim">子弹 ' + r.ammo + ' · 希望 ' + r.hope + '</p>') +
+      '<div class="btn-row"><button class="warn big" data-a="fightThreat">' + (t.type === 'boss' ? '决战！' : '守住营地！') + '</button>' +
+      (t.type === 'wave' ? '<button data-a="fortify"' + (r.scrap < 10 || r.wallHp >= R().wallMax() ? ' disabled' : '') + '>加固围墙（10 材料，回满）</button>' : '') + '</div>' +
+      '<p class="tiny dim">战前也可以先去侧栏看看队伍状态。商城和建设要等这一战结束后才能用。</p></section>';
+  }
+
+  function overView() {
+    const r = run(), res = r.result;
+    return '<section class="card">' + head(res.win ? '终章 · 黎明' : '这次生存结束了', res.win ? 'VICTORY' : 'GAME OVER') +
+      '<p class="story-text">' + (res.win ? '母体倒下了。\n\n它的身体在燃烧，黑色的血顺着墙面流下来。天边泛白，幸存者们站在废墟上，第一次看见真正的晨光。\n\n系统最后一行字：「学习结束。你已经把这局游戏通关了。」' : '希望耗尽了。小队散落在城市各处。\n\n但系统没有关闭。你学过的每一分钟都被记录了下来——下一次醒来，你会更强。') + '</p>' +
+      '<div class="stat-grid"><div><b>' + r.pomo + '</b><small>完成番茄钟</small></div><div><b>' + r.stats.focusMin + '</b><small>专注分钟</small></div><div><b>' + r.stats.kills + '</b><small>击杀</small></div><div><b>+' + res.shards + '</b><small>记忆碎片</small></div></div>' +
+      '<div class="btn-row"><button class="primary big" data-a="newRun">开始新的生存</button><button data-a="tab" data-v="honor">去荣誉殿堂看看</button></div></section>';
+  }
+
+  function campTab() {
+    const r = run();
+    if (!r) return '<div class="layout one">' + setupView() + '</div>';
+    const views = { camp: campView, focus: focusView, reflect: reflectView, reward: rewardView, map: mapView, node: nodeView, battle: battleView, resting: restView, threat: threatView, over: overView };
+    return '<div class="layout"><div class="col-main">' + (views[r.phase] || campView)() + '</div><aside class="col-side">' + side() + '</aside></div>';
+  }
+
+  // ---------- 知识卡 ----------
+  function cardsTab() {
+    const ui = S().ui, st = G.Cards.stats();
+    const sid = ui.cardSubj || meta().lastSubject;
+    const opts = meta().subjects.map(s => '<option value="' + s.id + '"' + (s.id === sid ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
+    const filter = ui.cardFilter || '';
+    const list = G.Cards.list(filter).slice().reverse();
+    const stars = n => '★'.repeat(n) + '<span class="dim">' + '☆'.repeat(5 - n) + '</span>';
+    return '<div class="layout one"><section class="card">' + head('🃏 知识卡 · 边学边打', 'FLASHCARDS') +
+      '<p class="dim">战斗里的「知识技能」和远征里的「系统抽查」，都会从这里抽题。卡片按记忆程度分为 5 盒：答对升一盒，复习间隔变长；答错回到第 1 盒。</p>' +
+      '<div class="stat-grid"><div><b>' + st.total + '</b><small>卡片总数</small></div><div><b class="amber">' + st.due + '</b><small>今天该复习</small></div>' + st.boxes.map((n, i) => '<div><b>' + n + '</b><small>第 ' + (i + 1) + ' 盒</small></div>').join('') + '</div>' +
+      '<div class="btn-row"><button class="primary" data-a="review"' + (st.total ? '' : ' disabled') + '>开始复习' + (st.due ? '（' + st.due + ' 张到期）' : '') + '</button></div></section>' +
+      '<section class="card"><h3 class="sub">添加卡片</h3><div class="form-row"><select id="cSubj" data-c="cardSubj">' + opts + '</select></div>' +
+      '<input id="cQ" maxlength="200" placeholder="问题 / 正面"><input id="cA" maxlength="200" placeholder="答案 / 背面">' +
+      '<div class="btn-row"><button class="primary" data-a="addCard">添加</button></div>' +
+      '<details><summary>批量导入（每行一张：问题 | 答案）</summary><textarea id="cBulk" rows="6" placeholder="abandon | 放弃\npersevere | 坚持不懈\n勾股定理 | a²+b²=c²"></textarea><button data-a="bulkCard">导入到当前学科</button></details></section>' +
+      '<section class="card"><div class="row-head"><h3 class="sub">全部卡片</h3><select data-c="cardFilter"><option value="">全部学科</option>' + meta().subjects.map(s => '<option value="' + s.id + '"' + (filter === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></div>' +
+      (list.length ? list.map(c => '<div class="row card-row"><div><b>' + esc(c.q) + '</b><small>' + esc(c.a) + '</small></div><span class="tiny">' + esc(subjName(c.subj)) + '<br>' + stars(c.box) + '</span><button class="ghost" data-a="delCard" data-v="' + c.id + '">删</button></div>').join('') : '<p class="dim">还没有卡片。专注结束时也可以顺手做一张。</p>') +
+      '</section></div>';
+  }
+
+  // ---------- 荣誉殿堂 ----------
+  function honorTab() {
+    const m = meta(), rk = G.Meta.rank(), td = G.Meta.today();
+    const h = Math.floor(m.totalMin / 60), mm = m.totalMin % 60;
+    const days = G.Meta.heatmap(17);
+    const lvl = v => v <= 0 ? 0 : v < 30 ? 1 : v < 75 ? 2 : v < 150 ? 3 : 4;
+    const heat = days.map(d => '<i class="h' + lvl(d.min) + '" title="' + d.k + '：' + d.min + ' 分钟"></i>').join('');
+    const subj = m.subjects.map(s => {
+      const L = G.Meta.subjLv(s.min);
+      return '<div class="subj-row"><span class="dot" style="background:' + s.color + '"></span><input class="subj-name" data-c="subjName" data-v="' + s.id + '" value="' + esc(s.name) + '" maxlength="12">' +
+        '<b>Lv.' + L.lv + '</b><small>' + G.Meta.subjTitle(L.lv) + '</small>' + bar(L.into, L.span, s.color, Math.round(s.min / 6) / 10 + ' 小时') +
+        '<button class="ghost" data-a="delSubject" data-v="' + s.id + '" title="删除学科">×</button></div>';
+    }).join('');
+    const ach = G.Meta.ACH.map(a => { const got = m.achievements[a.id]; return '<div class="ach' + (got ? ' on' : '') + '" title="' + esc(a.desc) + '"><span>' + (got ? a.icon : '🔒') + '</span><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small></div>'; }).join('');
+    const notes = m.sessions.slice().sort((a, b) => b.t - a.t).slice(0, 40);
+    let lastDay = '';
+    const journal = notes.map(s => {
+      const day = U.dateLabel(s.t), dh = day !== lastDay ? '<div class="j-day">' + day + '</div>' : '';
+      lastDay = day;
+      return dh + '<div class="j-row"><span class="tiny dim">' + U.hhmm(s.t) + '</span><span class="tag">' + esc(subjName(s.subj)) + '</span><span>' + (s.note ? esc(s.note) : '<span class="dim">' + (s.goal ? esc(s.goal) : '（没有写笔记）') + '</span>') + '</span><span>' + ['', '😵', '🙂', '🔥'][s.q] + ' ' + s.min + "'</span></div>";
+    }).join('') || '<p class="dim">完成第一次专注后，这里会开始记录你的学习轨迹。</p>';
+    const runs = m.runs.slice(0, 10).map(x => '<div class="row"><div>' + (x.win ? '👑 通关' : '💀 失败') + ' · ' + x.length + ' 钟远征<small>' + U.dateLabel(x.t) + ' · 完成 ' + x.pomo + ' 钟 · 击杀 ' + x.kills + '</small></div><span>' + x.team.map(id => id === 'you' ? '' : img(P.portrait(R().heroDef(id).look), 20, 'portrait')).join('') + '</span></div>').join('') || '<p class="dim">还没有完成过一局。</p>';
+    const heroes = D.HEROES.map(d => { const ok = d.rank <= rk.i; return '<div class="hero-mini' + (ok ? '' : ' lock') + '" title="' + esc(ok ? d.name + ' · ' + d.perkName + '：' + d.perkDesc : '军衔「' + D.RANKS[d.rank].name + '」解锁') + '">' + (ok ? portrait(d.look, 32) : '<span class="q">?</span>') + '<small>' + (ok ? esc(d.name) : D.RANKS[d.rank].name) + '</small></div>'; }).join('');
+    return '<div class="layout one">' +
+      '<section class="card honor-hero"><div class="medal-big">' + img(P.medal(rk.i), 80) + '</div><div class="hh-info"><small class="dim">当前军衔</small><h2>' + esc(rk.name) + '</h2><p class="dim">' + esc(rk.desc) + '</p>' +
+      (rk.next ? bar(rk.pct, 1, 'var(--amber)', '距「' + esc(rk.next.name) + '」还差 ' + rk.toNext + ' 分钟') : '<p class="amber">已达最高军衔</p>') + '</div></section>' +
+      '<section class="card"><div class="stat-grid"><div><b>' + h + '<small>h</small>' + mm + '<small>m</small></b><small>累计专注</small></div><div><b>' + m.sessions.length + '</b><small>专注次数</small></div><div><b>' + G.Meta.streak() + '</b><small>连续打卡（天）</small></div><div><b>' + td.count + '</b><small>今日番茄</small></div><div><b class="amber">' + G.Meta.knowledgePower() + '</b><small>知识战力</small></div><div><b>' + m.shards + '</b><small>记忆碎片</small></div></div>' +
+      '<p class="tiny dim">知识战力 = 各学科（等级 − 1）之和 + 军衔 × 2。它决定主角的生命、攻击和知识技能的威力——学得越多，在末日里就越强。</p></section>' +
+      '<section class="card"><h3 class="sub">学习热力图 · 近 17 周</h3><div class="heat">' + heat + '</div><div class="heat-legend tiny dim">少 <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> 多</div></section>' +
+      '<section class="card"><h3 class="sub">学科等级</h3>' + subj + '<div class="form-row"><input id="newSubj" maxlength="12" placeholder="新学科名称，例如：日语 / 考研政治"><button data-a="addSubject">添加学科</button></div></section>' +
+      '<section class="card"><h3 class="sub">幸存者名册（晋升军衔解锁）</h3><div class="hero-grid">' + heroes + '</div></section>' +
+      '<section class="card"><h3 class="sub">成就 · ' + Object.keys(m.achievements).length + '/' + G.Meta.ACH.length + '</h3><div class="ach-grid">' + ach + '</div></section>' +
+      '<section class="card"><h3 class="sub">学习日志</h3><div class="journal">' + journal + '</div></section>' +
+      '<section class="card"><h3 class="sub">生存档案</h3>' + runs + '</section>' + talentsCard() + '</div>';
+  }
+
+  // ---------- 设置 ----------
+  function settingsTab() {
+    const m = meta(), s = m.settings, L = m.profile.look;
+    const sel = (k, arr, unit) => '<select data-c="set" data-v="' + k + '">' + arr.map(v => '<option value="' + v + '"' + (s[k] === v ? ' selected' : '') + '>' + v + ' ' + unit + '</option>').join('') + '</select>';
+    const tog = (k, label) => '<label class="tog"><input type="checkbox" data-c="tog" data-v="' + k + '"' + (s[k] ? ' checked' : '') + '> ' + label + '</label>';
+    const sw = (key, arr) => '<div class="swatches">' + arr.map(c => '<button class="sw' + (L[key] === c ? ' on' : '') + '" style="background:' + c + '" data-a="look" data-v="' + key + ':' + c + '"></button>').join('') + '</div>';
+    const opt = (key, names) => '<div class="chips">' + names.map((n, i) => '<button class="chip-btn' + (L[key] === i ? ' on' : '') + '" data-a="look" data-v="' + key + ':' + i + '">' + n + '</button>').join('') + '</div>';
+    return '<div class="layout one">' +
+      '<section class="card">' + head('角色 · 捏一个你', 'PROFILE') + '<div class="profile">' +
+      '<div class="pf-preview">' + img(P.portrait(L), 72, 'portrait') + img(P.charURL(Object.assign({}, L, { wpn: 'pistol' }), 'idle', 0, 4), 88, 'body') + img(P.charURL(Object.assign({}, L, { wpn: 'pistol' }), 'study', 0, 4), 88, 'body') + '</div>' +
+      '<div class="pf-form"><label class="label">名字</label><input data-c="profileName" maxlength="8" value="' + esc(m.profile.name) + '">' +
+      '<label class="label">发型</label>' + opt('hs', D.HAIR_STYLES) + '<label class="label">发色</label>' + sw('hair', D.HAIRS) +
+      '<label class="label">肤色</label>' + sw('skin', D.SKINS) + '<label class="label">上衣</label>' + sw('cloth', D.CLOTHS) +
+      '<label class="label">裤子</label>' + sw('pants', ['#3a3a5a', '#2a2a2a', '#4a5a7a', '#5a4a3a', '#6a6a6a', '#3a5a4a']) +
+      '<label class="label">配饰</label>' + opt('acc', D.ACCS) + '</div></div></section>' +
+      '<section class="card">' + head('番茄钟', 'TIMER') +
+      '<div class="form-grid"><span>专注时长</span>' + sel('focus', [15, 25, 30, 45, 50], '分钟') + '<span>短休息</span>' + sel('short', [3, 5, 10], '分钟') + '<span>长休息（尸潮/决战前）</span>' + sel('long', [10, 15, 20, 30], '分钟') + '</div>' +
+      tog('sound', '音效') + tog('voice', '语音播报「学习结束，加点成功」') + tog('notify', '桌面通知（切到别的窗口时提醒）') +
+      tog('strict', '严格模式：专注时离开页面超过 10 秒记为分心（如果要用别的软件学习就别开）') +
+      tog('debug', '试玩模式：显示「快进」按钮（快进的专注不计入荣誉）') + '</section>' +
+      '<section class="card">' + head('存档', 'DATA') +
+      '<p class="dim tiny">进度保存在这个浏览器里。换电脑或换浏览器之前，先导出存档备份。</p>' +
+      '<div class="btn-row"><button data-a="export">导出存档</button><label class="btn">导入存档<input type="file" accept=".json" data-c="import" hidden></label>' +
+      (run() ? '<button class="ghost" data-a="abandonRun">放弃当前这局</button>' : '') + '<button class="ghost danger" data-a="resetAll">清空全部数据</button></div></section>' +
+      '<section class="card">' + head('原版', 'LEGACY') + '<p class="dim tiny">女朋友最初做的单文件版本保存在 legacy 文件夹里，<a href="legacy/末日生存系统.html" target="_blank">点这里打开原版</a>。</p></section></div>';
+  }
+
+  // ---------- 渲染 ----------
+  UI.render = function () {
+    const tab = S().ui.tab;
+    $('topbar').innerHTML = topbar();
+    $('tabs').innerHTML = tabs();
+    $('stageWrap').classList.toggle('hidden', tab !== 'camp');
+    const views = { camp: campTab, cards: cardsTab, honor: honorTab, settings: settingsTab };
+    const keepGoal = $('goalInput') ? $('goalInput').value : null;
+    if (keepGoal != null) S().ui.goal = keepGoal;
+    $('main').innerHTML = (views[tab] || campTab)();
+    G.Scene.sync();
+    UI.updateTimer();
+    UI.stageHud();
+    S().save();
+  };
+
+  UI.stageHud = function () {
+    const r = run(), el = $('stageHud'); if (!el) return;
+    if (!r) { el.textContent = ''; return; }
+    const label = { camp: '营地', focus: '专注中', reflect: '结算中', reward: '结算中', map: '远征', node: '远征', battle: '战斗', resting: '休息', threat: '警报', over: r.result && r.result.win ? '黎明' : '结束' }[r.phase] || '';
+    el.innerHTML = '<span>' + label + '</span><b class="js-timer-hud"></b>';
+  };
+
+  UI.updateTimer = function () {
+    const t = S().timer, rem = G.Timer.remaining();
+    const txt = t.mode ? U.fmt(rem) : '';
+    document.querySelectorAll('.js-timer').forEach(e => { e.textContent = txt || '00:00'; });
+    document.querySelectorAll('.js-timer-hud').forEach(e => { e.textContent = txt; });
+    document.querySelectorAll('.js-progress').forEach(e => { e.style.width = (t.total ? (1 - rem / t.total) * 100 : 0) + '%'; });
+    document.title = t.mode === 'focus' ? '🍅 ' + txt + ' · 专注中' : t.mode === 'break' ? '☀ ' + txt + ' · 休息' : '末日生存：系统觉醒';
+  };
+
+  UI.battleEvent = function (ev) {
+    const b = R().battle; if (!b) return;
+    const ammo = $('bAmmo'); if (ammo) ammo.textContent = run().ammo;
+    const g = $('bGauge'); if (g) g.style.width = b.gauge + '%';
+    const sk = $('bSkill'); if (sk) sk.disabled = b.gauge < 100 || b.over;
+    const name = uid => { const u = b.units.find(x => x.uid === uid); return u ? u.name : '?'; };
+    let line = '';
+    if (ev.t === 'atk') line = name(ev.src) + ' → ' + name(ev.tgt) + '：' + ev.hits.map(h => h.dmg + (h.crit ? '（暴击）' : '')).join(' + ') + (ev.hits.some(h => h.kill) ? ' ✝' : '') + (ev.boom ? ' 💥 爆炸！' : '');
+    if (ev.t === 'heal') line = name(ev.src) + ' 治疗 ' + name(ev.hits[0].uid) + ' +' + ev.hits[0].amt;
+    if (ev.t === 'aoe') line = name(ev.src) + ' 猛击全场！';
+    if (ev.t === 'summon') line = name(ev.src) + ' 召唤了援军！';
+    if (ev.t === 'skill') line = '⚡ 知识技能（' + { good: '完美', ok: '一般', bad: '勉强' }[ev.grade] + '）：全体 ' + (ev.hits[0] ? ev.hits[0].dmg : 0) + ' 伤害' + (ev.heals.length ? '，全队治疗' : '');
+    if (!line) return;
+    const log = $('bLog');
+    if (log) { const d = document.createElement('div'); d.textContent = line; log.prepend(d); while (log.children.length > 6) log.lastChild.remove(); }
+  };
+
+  // ---------- 操作 ----------
+  A.tab = v => { S().ui.tab = v; G.SFX.play('click'); UI.render(); window.scrollTo(0, 0); };
+  A.sub = v => { S().ui.sub = v; UI.render(); };
+  A.subject = v => { meta().lastSubject = v; UI.render(); };
+  A.startFocus = () => { const g = $('goalInput'); S().ui.goal = ''; G.Timer.startFocus(meta().settings.focus, g ? g.value.trim() : ''); };
+  A.pause = () => { G.Timer.pause(); UI.render(); };
+  A.resume = () => { G.Timer.resume(); UI.render(); };
+  A.abandon = async () => { if (await UI.confirm('放弃这一钟？', '这一钟不会有任何奖励，也不会计入学习记录。', '放弃')) G.Timer.abandon(); };
+  A.skip = () => G.Timer.skip();
+  A.quality = v => { S().ui.quality = Number(v); document.querySelectorAll('.q-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
+  A.submitReflect = () => R().submitReflect(($('rfNote') || {}).value, S().ui.quality || 2, (($('rfQ') || {}).value || '').trim(), (($('rfA') || {}).value || '').trim());
+  A.pickReward = v => R().pickReward(Number(v));
+  A.node = v => R().chooseNode(Number(v));
+  A.stay = () => R().stay();
+  A.evOpt = v => R().eventOpt(Number(v));
+  A.mBuy = v => R().merchantBuy(Number(v));
+  A.survivor = v => R().survivorPick(v);
+  A.continue = () => R().continueNode();
+  A.endBreak = () => G.Timer.endBreakNow();
+  A.fightThreat = () => R().fightThreat();
+  A.fortify = () => R().fortify();
+  A.retreat = () => R().retreat();
+  A.speed = (v, el) => { const s = meta().settings; s.speed = s.speed >= 3 ? 1 : s.speed + 1; el.textContent = '速度 ×' + s.speed; S().save(); };
+  A.skill = async () => {
+    const b = R().battle; if (!b || b.gauge < 100 || b.over) return;
+    G.Scene.pauseBattle(true);
+    const grade = await UI.quiz({ title: '⚡ 知识技能 · 答对就释放', subjectId: meta().lastSubject });
+    G.Scene.pauseBattle(false);
+    if (!grade || R().battle !== b || b.over) return;
+    G.Scene.queueSkill(G.Combat.skill(b, grade));
+    const sk = $('bSkill'); if (sk) sk.disabled = true;
+    const g = $('bGauge'); if (g) g.style.width = '0%';
+  };
+  A.restReview = async () => {
+    let n = 0;
+    const r = run();
+    const seen = [];
+    for (let i = 0; i < 5; i++) {
+      const g = await UI.quiz({ title: '休息复习 ' + (i + 1) + '/5', subjectId: meta().lastSubject, cancel: true, exclude: seen });
+      if (!g || !run() || run() !== r) break;
+      seen.push(UI.lastCard.id);
+      r.sp += 2; n++;
+    }
+    if (n) UI.toast('复习了 ' + n + ' 张卡片，SP +' + n * 2);
+    UI.render();
+  };
+  A.buy = v => R().buy(v);
+  A.build = v => R().build(v);
+  A.repair = () => R().repairWall();
+  A.recruit = () => R().recruit();
+  A.recruitPick = v => R().recruitPick(v);
+  A.setupLen = v => { S().ui.setup.length = Number(v); UI.render(); };
+  A.setupPick = v => { S().ui.setup.pick = v; UI.render(); };
+  A.startRun = () => { const st = S().ui.setup; R().startRun(st.length, st.pick); };
+  A.newRun = () => R().newRun();
+  A.talent = v => R().buyTalent(v);
+  A.abandonRun = async () => { if (await UI.confirm('放弃当前这局？', '本局按当前进度结算记忆碎片，学习记录不受影响。', '放弃')) { R().abandon(); S().ui.tab = 'camp'; UI.render(); } };
+
+  A.addCard = () => {
+    const c = G.Cards.add($('cSubj').value, $('cQ').value, $('cA').value);
+    if (!c) { UI.toast('问题和答案都要填哦'); return; }
+    S().ui.cardSubj = $('cSubj').value;
+    G.Meta.checkAch().forEach(a => UI.toast('🏆 成就解锁：' + a.name));
+    UI.toast('已添加'); UI.render();
+    const q = $('cQ'); if (q) q.focus();
+  };
+  A.bulkCard = () => {
+    const n = G.Cards.bulk($('cSubj').value, $('cBulk').value);
+    G.Meta.checkAch().forEach(a => UI.toast('🏆 成就解锁：' + a.name));
+    UI.toast(n ? '导入了 ' + n + ' 张卡片' : '没识别到卡片，格式：问题 | 答案'); UI.render();
+  };
+  A.delCard = v => { G.Cards.remove(v); UI.render(); };
+  A.review = async () => {
+    const seen = [];
+    let n = 0, good = 0;
+    const total = Math.min(20, meta().cards.length);
+    for (let i = 0; i < total; i++) {
+      const g = await UI.quiz({ title: '复习 ' + (i + 1) + '/' + total, subjectId: S().ui.cardFilter || meta().lastSubject, cancel: true, exclude: seen });
+      if (!g) break;
+      n++; if (g === 'good') good++;
+      if (run() && run().phase !== 'over') run().sp += 1;
+      seen.push(UI.lastCard.id);
+    }
+    if (n) UI.toast('复习 ' + n + ' 张，记得 ' + good + ' 张' + (run() ? '，SP +' + n : ''));
+    UI.render();
+  };
+  A.addSubject = () => {
+    const v = ($('newSubj').value || '').trim(); if (!v) return;
+    const m = meta();
+    m.subjects.push({ id: 's' + U.uid(), name: v, color: D.SUBJ_COLORS[m.subjects.length % D.SUBJ_COLORS.length], min: 0 });
+    UI.render();
+  };
+  A.delSubject = async v => {
+    const m = meta(), s = G.Meta.subject(v);
+    if (m.subjects.length <= 1) { UI.toast('至少保留一个学科'); return; }
+    if (s.min > 0 && !(await UI.confirm('删除「' + s.name + '」？', '这个学科已有 ' + s.min + ' 分钟的学习记录，删除后它的等级会消失（累计时长和日志保留）。', '删除'))) return;
+    m.subjects = m.subjects.filter(x => x.id !== v);
+    if (m.lastSubject === v) m.lastSubject = m.subjects[0].id;
+    UI.render();
+  };
+  A.look = v => { const [k, val] = v.split(':'); meta().profile.look[k] = (k === 'hs' || k === 'acc') ? Number(val) : val; UI.render(); };
+  A.export = () => S().exportJSON();
+  A.resetAll = async () => {
+    if (!(await UI.confirm('清空全部数据？', '所有学习记录、军衔、成就、知识卡和当前进度都会被删除，无法恢复。建议先导出存档。', '我确定'))) return;
+    if (!(await UI.confirm('真的要清空吗？', '最后一次确认。', '清空'))) return;
+    G.Timer.stop(); S().resetAll(); S().ui.tab = 'camp'; UI.render();
+  };
+
+  const C = {
+    focusLen: v => { meta().settings.focus = Number(v); S().save(); },
+    set: (v, el) => { meta().settings[el.dataset.v] = Number(v); S().save(); },
+    tog: (v, el) => {
+      const k = el.dataset.v; meta().settings[k] = el.checked;
+      if (k === 'notify' && el.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+      if (k === 'sound' && el.checked) G.SFX.play('chime');
+      UI.render();
+    },
+    cardSubj: v => { S().ui.cardSubj = v; },
+    cardFilter: v => { S().ui.cardFilter = v; UI.render(); },
+    subjName: (v, el) => { const s = G.Meta.subject(el.dataset.v); if (s && v.trim()) { s.name = v.trim(); S().save(); } },
+    profileName: v => { meta().profile.name = v.trim() || '你'; S().save(); $('topbar').innerHTML = topbar(); },
+    import: (v, el) => {
+      const f = el.files[0]; if (!f) return;
+      f.text().then(t => { try { G.Timer.stop(); S().importJSON(t); UI.toast('存档已导入'); UI.render(); } catch (e) { UI.toast('导入失败：' + e.message); } });
+    },
+  };
+
+  UI.init = function () {
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-a]');
+      if (!el || el.disabled) return;
+      const fn = A[el.dataset.a];
+      if (fn) { e.preventDefault(); fn(el.dataset.v, el, e); }
+    });
+    document.addEventListener('change', e => {
+      const el = e.target.closest('[data-c]');
+      if (!el) return;
+      const fn = C[el.dataset.c];
+      if (fn) fn(el.type === 'checkbox' ? el.checked : el.value, el);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.id === 'cA') A.addCard();
+      if (e.key === 'Enter' && e.target.id === 'newSubj') A.addSubject();
+    });
+  };
+
+  G.UI = UI;
+  G.A = A;
+})(window.G);

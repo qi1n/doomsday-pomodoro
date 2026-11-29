@@ -1,0 +1,12 @@
+{
+  "name": "末日生存：系统觉醒",
+  "short_name": "末日番茄钟",
+  "description": "像素末日生存 × 番茄钟 × Roguelike：你学到的东西会变成你的战斗力",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0e1410",
+  "theme_color": "#0e1410",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

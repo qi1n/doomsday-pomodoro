@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1410">
+<title>末日生存：系统觉醒</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="game">
+  <header class="topbar" id="topbar"></header>
+  <nav class="tabs" id="tabs"></nav>
+  <section class="stage-card" id="stageWrap">
+    <canvas id="stage"></canvas>
+    <div class="stage-hud" id="stageHud"></div>
+  </section>
+  <main id="main"></main>
+  <div class="foot">进度自动保存在本机浏览器 · 学到的东西会变成你的战斗力</div>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/store.js"></script>
+<script src="js/meta.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/run.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

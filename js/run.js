@@ -1,0 +1,742 @@
+'use strict';
+(function (G) {
+  const U = G.U, D = G.D;
+  const R = {};
+  const run = () => G.S.run;
+  const meta = () => G.S.meta;
+  const ui = () => G.UI;
+
+  R.RES = { sp: 'SP', food: '食物', ammo: '子弹', scrap: '材料' };
+  R.heroDef = id => D.HEROES.find(h => h.id === id);
+  R.hasRelic = k => !!run() && run().relics.includes(k);
+  R.talent = k => meta().talents[k] || 0;
+  R.perk = key => {
+    const r = run(); if (!r) return 0;
+    return r.team.reduce((s, h) => { const d = R.heroDef(h.id); return d && d.perk.key === key ? s + d.perk.val : s; }, 0);
+  };
+  R.capacity = () => 2 + (run().buildings.tent || 0) + R.perk('capacity');
+  R.wallMax = () => 30 + 40 * (run().buildings.wall || 0) + R.perk('fortify');
+  R.skillPowerBonus = () => R.perk('skillPower') + (R.hasRelic('highlighter') ? 0.5 : 0);
+  R.hopeMax = () => 3 + R.talent('hope') + (R.hasRelic('photo') ? 1 : 0);
+  R.lootMul = k => k === 'food' ? 1 + R.perk('searchFood') + (R.hasRelic('opener') ? 0.5 : 0)
+    : k === 'scrap' ? 1 + R.perk('scrapBonus') + (R.hasRelic('toolbox') ? 0.5 : 0) : 1;
+
+  R.youLook = () => Object.assign({}, meta().profile.look, { wpn: 'pistol' });
+  R.heroStats = function (h) {
+    const r = run();
+    let s;
+    if (h.id === 'you') {
+      const kp = G.Meta.knowledgePower();
+      s = { name: meta().profile.name || '你', title: '系统宿主', role: 'you', ranged: true, look: R.youLook(),
+        maxHp: 36 + kp * 2, atk: 6 + Math.floor(kp * 0.5), def: 1 + Math.floor(kp / 8), spd: 10, crit: 0.08 };
+    } else {
+      const d = R.heroDef(h.id), m = 1 + 0.15 * (h.lv - 1);
+      s = { name: d.name, title: d.title, role: d.role, ranged: d.role === 'gunner' || d.role === 'hunter', look: d.look,
+        maxHp: Math.round(d.hp * m), atk: Math.round(d.atk * m), def: d.def + Math.floor((h.lv - 1) / 2), spd: d.spd, crit: d.crit };
+    }
+    if (r) {
+      s.atk += r.atkBonus + (R.hasRelic('manual') ? 2 : 0);
+      s.def += R.hasRelic('vest') ? 1 : 0;
+      s.crit += R.hasRelic('goggles') ? 0.1 : 0;
+    }
+    return s;
+  };
+  R.newHero = function (id) {
+    const h = { uid: U.uid(), id, lv: 1, xp: 0, hp: 1, injured: false };
+    h.hp = R.heroStats(h).maxHp;
+    return h;
+  };
+  R.xpNeed = lv => 10 + lv * 8;
+
+  R.log = function (s) {
+    const r = run(); if (!r) return;
+    r.log.unshift('[' + U.hhmm(Date.now()) + '] ' + s);
+    if (r.log.length > 60) r.log.length = 60;
+  };
+
+  function give(g, mul) {
+    const r = run(), out = [];
+    Object.keys(g).forEach(k => {
+      let v = g[k];
+      if (mul) v = Math.round(v * R.lootMul(k));
+      if (!v) return;
+      r[k] = Math.max(0, r[k] + v);
+      out.push(R.RES[k] + (v > 0 ? ' +' : ' ') + v);
+    });
+    return out.join(' · ');
+  }
+  R.costText = c => Object.keys(c).map(k => c[k] + ' ' + R.RES[k]).join(' + ');
+  R.canPay = c => Object.keys(c).every(k => run()[k] >= c[k]);
+  function pay(c) { Object.keys(c).forEach(k => { run()[k] -= c[k]; }); }
+
+  R.healAll = function (pct) {
+    run().team.forEach(h => {
+      const mx = R.heroStats(h).maxHp;
+      h.hp = Math.min(mx, Math.round(h.hp + mx * pct));
+      if (h.hp > 0) h.injured = false;
+    });
+  };
+  R.anyHurt = () => run().team.some(h => h.injured || h.hp < R.heroStats(h).maxHp);
+
+  R.addRelic = function (k) {
+    const r = run();
+    if (r.relics.includes(k)) return;
+    r.relics.push(k);
+    if (k === 'photo') r.hope = Math.min(R.hopeMax(), r.hope + 1);
+    if (k === 'dog') { meta().stats.dog = true; }
+    R.log('获得遗物：' + D.RELICS[k].icon + D.RELICS[k].name);
+  };
+
+  // ---------- 开局 ----------
+  R.setupPicks = () => U.shuffle(G.Meta.unlockedHeroes()).slice(0, 3).map(h => h.id);
+
+  R.startRun = function (length, starter) {
+    const t = meta().talents;
+    const r = {
+      id: U.uid(), started: Date.now(), length, pomo: 0, phase: 'camp',
+      sp: 20, food: 30 + 15 * (t.food || 0), ammo: 20 + 15 * (t.ammo || 0), scrap: 10 + 10 * (t.scrap || 0),
+      hope: 0, team: [], relics: [], buildings: { tent: 0, wall: t.wall ? 1 : 0, garden: 0, bench: 0, clinic: 0, tower: 0 },
+      wallHp: 0, atkBonus: 0, weaponBuys: 0, log: [], stats: { kills: 0, battles: 0, waves: 0, focusMin: 0 },
+      node: null, map: null, threat: null, reward: null, breakOver: false, seen: [], recruit: null,
+    };
+    G.S.run = r;
+    r.hope = R.hopeMax();
+    r.team.push(R.newHero('you'));
+    if (starter) r.team.push(R.newHero(starter));
+    r.wallHp = R.wallMax();
+    R.log('新的生存开始了：' + length + ' 个番茄钟的远征');
+    G.S.ui.setup = null;
+    ui().render();
+  };
+
+  R.focusPreview = function () {
+    const r = run(), n = r.pomo + 1;
+    if (n >= r.length) return '⚠ 完成后：最终决战 · 变异母体';
+    if (n % 4 === 0) return '⚠ 完成后：尸潮来袭（长休息 ' + meta().settings.long + ' 分钟）';
+    return '完成后：休息 ' + meta().settings.short + ' 分钟 + 远征';
+  };
+
+  // ---------- 专注结算 ----------
+  R.focusDone = function (info) {
+    const r = run(); if (!r) return;
+    r.focusInfo = info;
+    r.phase = 'reflect';
+    G.S.ui.quality = info.distractions > 2 ? 1 : 2;
+    R.log('完成一次 ' + info.minutes + ' 分钟专注');
+    ui().render();
+  };
+
+  R.submitReflect = function (note, quality, cq, ca) {
+    const r = run(), info = r.focusInfo || { minutes: meta().settings.focus };
+    note = (note || '').trim();
+    if (cq && ca) G.Cards.add(info.subjectId, cq, ca);
+    const honor = G.Meta.recordSession({ minutes: info.honorMinutes != null ? info.honorMinutes : info.minutes, subjectId: info.subjectId, goal: info.goal, note, quality, distractions: info.distractions, paused: info.paused });
+
+    const gains = [];
+    const base = Math.round(info.minutes * 1.2);
+    gains.push(['专注 ' + info.minutes + ' 分钟', base]);
+    if (quality === 2) gains.push(['状态不错', 4]);
+    if (quality === 3) gains.push(['进入心流', 8]);
+    if (note) gains.push(['写下学习笔记', 5]);
+    if (cq && ca) gains.push(['制作知识卡', 3]);
+    if (R.talent('sp')) gains.push(['天赋 · 系统亲和', 3 * R.talent('sp')]);
+    if (R.perk('spBonus')) gains.push(['队员 · 快速学习', R.perk('spBonus')]);
+    if (R.hasRelic('tomato')) gains.push(['🍅 番茄发条', 6]);
+    if (R.hasRelic('notebook') && note) gains.push(['📓 学霸笔记本', 8]);
+    if (R.hasRelic('coffee') && quality === 3) gains.push(['☕ 速溶咖啡', 10]);
+    if (R.hasRelic('alarm') && !info.paused) gains.push(['⏰ 老式闹钟', 8]);
+    const total = gains.reduce((s, g) => s + g[1], 0);
+    r.sp += total;
+    r.pomo++;
+    r.stats.focusMin += info.minutes;
+
+    // 营地运转
+    const upkeep = [];
+    const eat = Math.max(1, r.team.length - R.perk('ration'));
+    if (r.food >= eat) { r.food -= eat; upkeep.push('口粮 -' + eat + ' 食物'); }
+    else {
+      r.food = 0;
+      r.team.forEach(h => { if (!h.injured) h.hp = Math.max(1, Math.round(h.hp - R.heroStats(h).maxHp * 0.15)); });
+      upkeep.push('⚠ 口粮不足，全队饿肚子 -15% 生命');
+    }
+    const b = r.buildings;
+    if (b.garden) { r.food += 4 * b.garden; upkeep.push('菜园 +' + 4 * b.garden + ' 食物'); }
+    if (b.bench) { r.ammo += 4 * b.bench; upkeep.push('工作台 +' + 4 * b.bench + ' 子弹'); }
+    if (R.hasRelic('belt')) { r.ammo += 6; upkeep.push('子弹带 +6 子弹'); }
+    if (b.clinic) { R.healAll(0.1 * b.clinic); upkeep.push('医务室 全队回复 ' + 10 * b.clinic + '%'); }
+    r.wallHp = Math.min(R.wallMax(), r.wallHp + Math.round(R.wallMax() * 0.15));
+
+    r.reward = { gains, total, honor: { min: info.honorMinutes != null ? info.honorMinutes : info.minutes, subj: honor.subj ? honor.subj.name : '', lvUp: honor.lvUp, rankUp: honor.rankUp, ach: honor.ach, kpGain: honor.kpGain }, upkeep, options: rewardOptions(quality), picked: false };
+    r.phase = 'reward';
+    r.focusInfo = null;
+    G.S.ui.quality = 2;
+    R.log('结算：+' + total + ' SP');
+    G.SFX.play('coin');
+    ui().render();
+    if (honor.rankUp || honor.lvUp || honor.ach.length) ui().celebrate(honor);
+  };
+
+  function rewardOptions(quality) {
+    const r = run();
+    const n = 3 + R.talent('insight');
+    const coin = R.hasRelic('coin');
+    const used = new Set(), out = [];
+    const relicPool = Object.keys(D.RELICS).filter(k => !D.RELICS[k].noPool && !r.relics.includes(k));
+    const heroes = r.team.filter(h => h.id !== 'you' && h.lv < 6);
+    const makers = {
+      relic: () => {
+        const w = relicPool.filter(k => !used.has(k)).map(k => ({ k, w: { c: 10, r: coin ? 8 : 4, e: coin ? 4 : 1.5 }[D.RELICS[k].rar] }));
+        if (!w.length) return null;
+        const k = U.weighted(w).k; used.add(k);
+        return { type: 'relic', key: k };
+      },
+      food: () => ({ type: 'res', icon: '🥫', name: '补给箱', desc: '食物 +25', give: { food: 25 } }),
+      ammo: () => ({ type: 'res', icon: '📦', name: '弹药箱', desc: '子弹 +20', give: { ammo: 20 } }),
+      scrap: () => ({ type: 'res', icon: '🔩', name: '废料堆', desc: '材料 +18', give: { scrap: 18 } }),
+      sp: () => ({ type: 'res', icon: '💠', name: '系统津贴', desc: 'SP +20', give: { sp: 20 } }),
+      heal: () => ({ type: 'heal', icon: '❤️', name: '全员治疗', desc: '全队回复 60%，重伤者归队' }),
+      train: () => { const h = U.pick(heroes); return { type: 'train', icon: '🎯', name: '特训 · ' + R.heroDef(h.id).name, desc: '等级 +1（生命、攻击提升）', uid: h.uid }; },
+      weapon: () => ({ type: 'weapon', icon: '🔧', name: '武器改良', desc: '全队攻击 +1' }),
+    };
+    const kinds = [
+      { k: 'relic', w: 30 }, { k: 'food', w: 12 }, { k: 'ammo', w: 12 }, { k: 'scrap', w: 12 }, { k: 'sp', w: 8 },
+      { k: 'heal', w: R.anyHurt() ? 10 : 0 }, { k: 'train', w: heroes.length ? 12 : 0 }, { k: 'weapon', w: 8 },
+    ].filter(x => x.w > 0);
+    if (quality === 3) { const x = makers.relic(); if (x) out.push(x); }
+    let guard = 0;
+    while (out.length < n && guard++ < 50) {
+      const k = U.weighted(kinds).k;
+      if (k !== 'relic' && out.some(o => o.kind === k)) continue;
+      const o = makers[k](); if (!o) continue;
+      o.kind = k; out.push(o);
+    }
+    return out;
+  }
+
+  R.pickReward = function (i) {
+    const r = run(), o = r.reward && r.reward.options[i];
+    if (!o || r.reward.picked) return;
+    r.reward.picked = true;
+    let msg = '';
+    if (o.type === 'relic') { R.addRelic(o.key); msg = D.RELICS[o.key].icon + ' ' + D.RELICS[o.key].name; }
+    if (o.type === 'res') { give(o.give); msg = o.name + ' · ' + o.desc; }
+    if (o.type === 'heal') { R.healAll(0.6); msg = '全队状态恢复'; }
+    if (o.type === 'weapon') { r.atkBonus++; msg = '全队攻击 +1'; }
+    if (o.type === 'train') {
+      const h = r.team.find(x => x.uid === o.uid);
+      if (h) { h.lv++; h.xp = 0; h.hp = R.heroStats(h).maxHp; msg = R.heroDef(h.id).name + ' 升到 Lv.' + h.lv; }
+    }
+    G.SFX.play('pick');
+    ui().toast('获得：' + msg);
+    R.log('系统奖励：' + msg);
+    afterReward();
+  };
+
+  function afterReward() {
+    const r = run(), set = meta().settings;
+    r.reward = null;
+    if (r.pomo >= r.length) {
+      r.threat = makeThreat('boss');
+      r.phase = 'threat';
+      G.Timer.startBreak(set.long);
+      G.SFX.play('alarm');
+    } else if (r.pomo % 4 === 0) {
+      r.threat = makeThreat('wave');
+      r.phase = 'threat';
+      G.Timer.startBreak(set.long);
+      G.SFX.play('alarm');
+    } else {
+      r.map = genMap();
+      r.phase = 'map';
+      G.Timer.startBreak(set.short);
+    }
+    if (R.hasRelic('canteen')) R.healAll(0.15);
+    ui().render();
+  }
+
+  // ---------- 敌人编组 ----------
+  function encounter(budget, maxN, pomo) {
+    const kinds = Object.keys(D.ENEMIES).filter(k => k !== 'boss' && D.ENEMIES[k].from <= pomo);
+    const list = []; let left = budget;
+    while (list.length < maxN) {
+      const ranged = list.filter(k => D.ENEMIES[k].ranged).length;
+      const opts = kinds.filter(k => D.ENEMIES[k].cost <= left && !(D.ENEMIES[k].ranged && ranged >= 2));
+      if (!opts.length) break;
+      const k = U.pick(opts); list.push(k); left -= D.ENEMIES[k].cost;
+    }
+    if (!list.length) list.push('walker');
+    const order = { brute: 0, bloater: 1, walker: 2, runner: 3, spitter: 4 };
+    return list.sort((a, b) => order[a] - order[b]);
+  }
+  R.enemySummary = list => {
+    const c = {};
+    list.forEach(k => { c[k] = (c[k] || 0) + 1; });
+    return Object.keys(c).map(k => D.ENEMIES[k].name + ' ×' + c[k]).join(' · ');
+  };
+  const scaleNow = () => 1 + 0.07 * run().pomo;
+
+  function makeThreat(type) {
+    const r = run();
+    if (type === 'boss') {
+      const enemies = ['boss', 'walker', 'walker'];
+      if (r.length >= 12) enemies.push('brute');
+      return { type, enemies, title: '最终决战 · 变异母体', text: '通往市中心的路上全是废墟。母体趴在写字楼顶端，像一坨巨大的、呼吸着的阴影。\n\n它抬起头，看向你。一半是人的脸，另一半是不断蠕动的暗红色组织。\n\n系统最后提示：「挺过这一战，就是黎明。」' };
+    }
+    const night = r.pomo / 4;
+    return { type, enemies: encounter(50 + r.pomo * 14, 8, r.pomo), title: '第 ' + night + ' 夜 · 尸潮来袭', text: '天黑得比往常早。地面开始震动，黑影从三个方向涌向营地。\n\n领头的那只穿着消防服，肩上还挂着半截水带。它们撞上围墙，金属发出刺耳的呻吟。\n\n系统警报：尸潮会先冲击围墙。围墙倒了，就轮到人了。' };
+  }
+
+  // ---------- 远征地图 ----------
+  const NODE = {
+    loot: { icon: '🔍', name: '搜刮', risk: '安全', places: ['便利店', '社区药房', '五金店', '小区快递站', '学校食堂', '地下停车场', '烘焙店'] },
+    fight: { icon: '⚔️', name: '清剿', risk: '战斗', places: ['地铁口', '十字路口', '废弃医院', '加油站后巷', '体育馆', '立交桥下'] },
+    event: { icon: '❓', name: '未知信号', risk: '未知', places: ['半塌的大楼', '城郊小路', '河边', '旧书店街', '公交总站'] },
+    survivor: { icon: '🧑', name: '幸存者踪迹', risk: '安全', places: ['居民楼天台', '教堂', '图书馆', '小学'] },
+    merchant: { icon: '🛒', name: '流浪商人', risk: '交易', places: ['老K的面包车'] },
+    rest: { icon: '⛺', name: '安全屋', risk: '安全', places: ['锁着的公寓', '地下室', '消防站'] },
+  };
+  R.NODE = NODE;
+
+  function genMap() {
+    const r = run();
+    const n = 3 + (R.hasRelic('compass') ? 1 : 0) + R.perk('mapPlus');
+    const freeSlot = r.team.length - 1 < R.capacity() && G.Meta.unlockedHeroes().some(h => !r.team.some(x => x.id === h.id));
+    const weights = [
+      { k: 'loot', w: 30 }, { k: 'fight', w: 22 + r.pomo }, { k: 'event', w: 24 },
+      { k: 'survivor', w: freeSlot ? 14 : 0 }, { k: 'merchant', w: 9 }, { k: 'rest', w: R.anyHurt() ? 12 : 0 },
+    ].filter(x => x.w > 0);
+    const out = [], count = {};
+    let guard = 0;
+    while (out.length < n && guard++ < 60) {
+      const k = U.weighted(weights).k;
+      if ((count[k] || 0) >= (k === 'loot' || k === 'fight' || k === 'event' ? 2 : 1)) continue;
+      count[k] = (count[k] || 0) + 1;
+      const t = NODE[k];
+      const node = { type: k, icon: t.icon, place: U.pick(t.places), name: t.name, risk: t.risk };
+      if (k === 'fight') {
+        node.enemies = encounter(25 + r.pomo * 10, 6, r.pomo);
+        node.desc = R.enemySummary(node.enemies);
+      } else node.desc = { loot: '翻找食物、材料和子弹', event: '可能是机会，也可能是麻烦', survivor: '也许有人愿意加入小队', merchant: '用 SP 和物资交易，偶尔有遗物', rest: '全队回复 40% 生命，重伤者归队' }[k];
+      out.push(node);
+    }
+    return out;
+  }
+
+  R.stay = function () {
+    R.healAll(0.15);
+    R.log('留在营地休息，全队回复 15%');
+    run().node = { type: 'result', title: '营地里的午后', text: '你没有让小队出门。\n\n大家围着火堆打盹、补衣服、擦枪。有人哼起一首末日前的流行歌，跑调跑得厉害。\n\n全队回复 15% 生命。' };
+    run().phase = 'node';
+    ui().render();
+  };
+
+  R.chooseNode = function (i) {
+    const r = run(), node = r.map && r.map[i];
+    if (!node) return;
+    r.map = null;
+    G.SFX.play('click');
+    if (node.type === 'loot') {
+      const food = U.ri(12, 24), scrap = U.ri(6, 14), ammo = U.ri(0, 10);
+      const got = give({ food, scrap, ammo }, true);
+      let extra = '';
+      if (U.chance(0.12)) {
+        const pool = Object.keys(D.RELICS).filter(k => D.RELICS[k].rar === 'c' && !r.relics.includes(k));
+        if (pool.length) { const k = U.pick(pool); R.addRelic(k); extra = '\n\n角落里还有一样好东西：' + D.RELICS[k].icon + ' ' + D.RELICS[k].name + '（' + D.RELICS[k].desc + '）'; }
+      }
+      const flavor = U.pick(['你们撬开了' + node.place + '的卷帘门，里面比想象中完整。', node.place + '的货架倒了一半，但底下压着不少东西。', '在' + node.place + '的仓库里，你们找到几个没拆封的纸箱。']);
+      r.node = { type: 'result', title: node.icon + ' ' + node.place, text: flavor + '\n\n' + got + extra };
+      r.phase = 'node';
+      R.log('搜刮' + node.place + '：' + got);
+      G.SFX.play('coin');
+    } else if (node.type === 'fight') {
+      R.startBattle({ type: 'fight', title: '清剿 · ' + node.place, enemies: node.enemies, scale: scaleNow() });
+      return;
+    } else if (node.type === 'event') {
+      const pool = EVENTS.filter(e => (!e.once || !r.seen.includes(e.id)) && (!e.cond || e.cond(r)));
+      const ev = U.pick(pool);
+      r.seen.push(ev.id);
+      r.node = { type: 'event', ev: ev.id, title: ev.title, text: ev.text };
+      r.phase = 'node';
+    } else if (node.type === 'survivor') {
+      const pool = U.shuffle(G.Meta.unlockedHeroes().filter(h => !r.team.some(x => x.id === h.id))).slice(0, 2);
+      r.node = { type: 'survivor', title: node.icon + ' ' + node.place, text: '你们在' + node.place + '发现了生活的痕迹。叫了几声，有人从掩体后面走出来。\n\n营地还能多住一个人。', picks: pool.map(h => h.id) };
+      r.phase = 'node';
+    } else if (node.type === 'merchant') {
+      r.node = { type: 'merchant', title: '🛒 流浪商人老K', text: '一辆改装过的面包车停在路边，车顶焊着铁刺。老K叼着牙签：「SP、罐头、子弹，我都收。看看？」', items: merchantItems() };
+      r.phase = 'node';
+    } else if (node.type === 'rest') {
+      R.healAll(0.4);
+      r.node = { type: 'result', title: '⛺ ' + node.place, text: '门锁完好，屋里干燥。大家轮流守夜，难得睡了个整觉。\n\n全队回复 40% 生命，重伤的队员重新站了起来。' };
+      r.phase = 'node';
+      G.SFX.play('heal');
+    }
+    ui().render();
+  };
+
+  function merchantItems() {
+    const r = run();
+    const relics = Object.keys(D.RELICS).filter(k => !D.RELICS[k].noPool && !r.relics.includes(k));
+    const items = [
+      { name: '子弹 +20', cost: { food: 15 }, give: { ammo: 20 } },
+      { name: '食物 +25', cost: { scrap: 12 }, give: { food: 25 } },
+      { name: '材料 +20', cost: { ammo: 15 }, give: { scrap: 20 } },
+      { name: '急救 · 全队回复 50%', cost: { sp: 12 }, heal: 0.5 },
+    ];
+    if (relics.length) { const k = U.pick(relics); items.unshift({ name: D.RELICS[k].icon + ' ' + D.RELICS[k].name, desc: D.RELICS[k].desc, cost: { sp: D.RELICS[k].rar === 'e' ? 60 : D.RELICS[k].rar === 'r' ? 45 : 32 }, relic: k }); }
+    return items;
+  }
+
+  R.merchantBuy = function (i) {
+    const r = run(), it = r.node && r.node.items && r.node.items[i];
+    if (!it || it.sold || !R.canPay(it.cost)) return;
+    pay(it.cost); it.sold = true;
+    if (it.give) give(it.give);
+    if (it.heal) R.healAll(it.heal);
+    if (it.relic) R.addRelic(it.relic);
+    G.SFX.play('coin');
+    R.log('和老K交易：' + it.name);
+    ui().render();
+  };
+
+  R.survivorPick = function (id) {
+    const r = run();
+    if (id && r.team.length - 1 < R.capacity()) {
+      r.team.push(R.newHero(id));
+      const d = R.heroDef(id);
+      R.log(d.name + ' 加入小队');
+      r.node = { type: 'result', title: '新队员：' + d.name, text: d.title + ' · ' + D.ROLE_NAMES[d.role] + '\n\n' + d.perkName + '：' + d.perkDesc + '\n\n' + d.quote };
+      G.SFX.play('pick');
+    } else {
+      r.node = { type: 'result', title: '各自珍重', text: '你们交换了一些消息，然后各走各的路。' };
+    }
+    ui().render();
+  };
+
+  // ---------- 事件 ----------
+  const EVENTS = [
+    { id: 'dog', once: true, cond: () => !R.hasRelic('dog'), title: '纸箱里的小狗', text: '路边一个湿透的纸箱在动。掀开一看，是一只瘦巴巴的小土狗，冲你摇尾巴，肚子咕咕叫。\n\n纸箱上用马克笔写着：「它叫豆包，请带它走。」',
+      opts: [
+        { t: '分它一点吃的，带它回营地（-5 食物）', can: r => r.food >= 5, go: r => { r.food -= 5; R.addRelic('dog'); return '豆包狼吞虎咽吃完，然后一路小跑跟在你脚边。\n\n从今天起，营地多了一个成员。它会在战斗中冲上去咬丧尸——虽然咬不太动。'; } },
+        { t: '摸摸它的头，把纸箱挪到屋檐下', go: () => '你把纸箱推到屋檐下，留了半块饼干。走出很远，回头还能看见它在看你。' },
+      ] },
+    { id: 'library', title: '半塌的图书馆', text: '书架倒了一半，阳光从破掉的天窗照进来，灰尘在光柱里飘。大部分书都还完好。\n\n手机屏幕亮了：「检测到知识储备点。系统考核开启。」',
+      opts: [
+        { t: '📖 接受系统考核（回答一张知识卡）', quiz: true, go: (r, g) => { const sp = { good: 25, ok: 12, bad: 5 }[g]; r.sp += sp; return { good: '你答得毫不犹豫。', ok: '想了一会儿，大致答上来了。', bad: '没想起来……但现在你记住了。' }[g] + '\n\n系统奖励 ' + sp + ' SP。'; } },
+        { t: '拆几个书架当建材（材料 +10）', go: () => '你有点心疼地拆了两个书架。\n\n' + give({ scrap: 10 }, true) },
+      ] },
+    { id: 'exam', title: '系统抽查', text: '走到一半，所有人的手机同时震动。\n\n「系统抽查：宿主的学习成果是否扎实？答对有奖。」\n\n{name}叹了口气：「末日了还要考试。」',
+      opts: [
+        { t: '📖 答题（回答一张知识卡）', quiz: true, go: (r, g) => {
+          if (g === 'good') { const pool = Object.keys(D.RELICS).filter(k => D.RELICS[k].rar === 'c' && !r.relics.includes(k)); if (pool.length) { const k = U.pick(pool); R.addRelic(k); return '全对！系统掉落了一件奖励：' + D.RELICS[k].icon + ' ' + D.RELICS[k].name + '\n' + D.RELICS[k].desc; } r.sp += 30; return '全对！SP +30'; }
+          const sp = g === 'ok' ? 15 : 5; r.sp += sp; return (g === 'ok' ? '差不多答对了。' : '答错了，不过系统给了个安慰奖。') + ' SP +' + sp;
+        } },
+        { t: '假装没看见', go: () => '你把手机扣在口袋里。系统沉默了一会儿，没有追究。' },
+      ] },
+    { id: 'gas', title: '加油站', text: '加油站的玻璃全碎了，便利店里还能看到几箱东西。可是后面的洗车房里传来抓挠声。',
+      opts: [
+        { t: '仔细搜（可能惊动丧尸）', go: r => { if (U.chance(0.55)) return '运气不错，洗车房里只是一只被困的猫。\n\n' + give({ ammo: 20, scrap: 10 }, true); return { text: '洗车房的门被撞开了！', battle: { type: 'fight', title: '加油站遭遇', enemies: encounter(20 + r.pomo * 8, 4, r.pomo), scale: scaleNow() } }; } },
+        { t: '拿了门口的就走', go: () => '你们只拿了门口那两箱。\n\n' + give({ scrap: 6, food: 6 }, true) },
+      ] },
+    { id: 'radio', title: '微弱的广播', text: '一台被遗弃的收音机还开着，沙沙的电流声里断断续续地传出人声：「……这里是北区避难所……我们还……」',
+      opts: [
+        { t: '把收音机带走', go: r => { if (!R.hasRelic('radio')) { R.addRelic('radio'); return '你调准了频率。每当尸潮来临前，广播都会提前预警。\n\n获得 📻 收音机：尸潮敌人生命 -15%。'; } r.sp += 15; return '你已经有一台了。把电池拆下来卖给系统，SP +15。'; } },
+        { t: '记下频率，继续赶路', go: r => { r.sp += 8; return '你在本子上记下频率。系统奖励 8 SP。'; } },
+      ] },
+    { id: 'truck', title: '军车残骸', text: '一辆侧翻的军用卡车横在路中间，后厢上着锁，车头的零件看起来还能用。',
+      opts: [
+        { t: '撬开后厢（子弹）', go: () => '锁很结实，但大壮式的蛮力更结实。\n\n' + give({ ammo: 25 }) },
+        { t: '拆车头零件（材料）', go: () => '你们拆下了电瓶、钢板和一捆电线。\n\n' + give({ scrap: 18 }, true) },
+      ] },
+    { id: 'garden', title: '天台菜园', text: '某栋楼的天台上，有人用泡沫箱种了一片菜。主人不在了，菜还在疯长。',
+      opts: [
+        { t: '采摘带走（食物）', go: () => '番茄、小葱、生菜……这是好几周来第一口新鲜蔬菜。\n\n' + give({ food: 22 }, true) },
+        { t: '带走种子和泡沫箱（营地菜园 +1 级）', can: r => (r.buildings.garden || 0) < 3, go: r => { r.buildings.garden++; return '你小心地把种子包好。营地菜园升到了 Lv.' + r.buildings.garden + '。'; } },
+      ] },
+    { id: 'stranger', title: '受伤的陌生人', text: '一个人靠在墙边，腿上缠着染血的布条。看见你们，他举起双手：「别开枪……我没被咬，只是摔伤了。」',
+      opts: [
+        { t: '帮他包扎（-12 食物）', can: r => r.food >= 12, go: r => {
+          r.food -= 12;
+          if (U.chance(0.75)) { const gift = give({ ammo: 15, scrap: 10 }); r.sp += 10; return '他千恩万谢，把背包里的东西都塞给你。\n\n' + gift + ' · SP +10\n\n「好人会有好报的，真的。」'; }
+          r.ammo = Math.max(0, r.ammo - 10); return '包扎完，他一瘸一拐地走了。过了一会儿你才发现，弹匣少了一个。\n\n子弹 -10。末日里，善良也有代价。';
+        } },
+        { t: '给他指条安全的路', go: r => { r.sp += 5; return '你告诉他哪条街没有尸群。他点点头，消失在巷子里。SP +5。'; } },
+      ] },
+    { id: 'rain', title: '雨夜', text: '突然下起了大雨。雨声盖住了一切声音——包括丧尸的。',
+      opts: [
+        { t: '在屋檐下休整（全队回复 30%）', go: () => { R.healAll(0.3); return '大家挤在屋檐下，听着雨声，有人很快就睡着了。\n\n全队回复 30% 生命。'; } },
+        { t: '借着雨声赶路搜刮', go: () => '雨水灌进领口，但这一路畅通无阻。\n\n' + give({ food: 12, scrap: 8 }, true) },
+      ] },
+    { id: 'mirror', title: '商场的镜子', text: '商场一楼，一面落地镜奇迹般地完好。你在镜子前停下——镜子里的人比末日前瘦了，眼神却坚定了很多。',
+      opts: [
+        { t: '对镜子里的自己说一句「辛苦了」', go: r => { if (r.hope < R.hopeMax()) { r.hope++; return '你笑了一下。好像真的有力气了一点。\n\n希望 +1。'; } r.sp += 10; return '你笑了一下。系统奖励 10 SP。'; } },
+        { t: '整理一下头发，继续走', go: r => { r.sp += 6; return '你把头发扎紧。SP +6。'; } },
+      ] },
+    { id: 'kids', title: '涂鸦墙', text: '小学门口的墙上画满了蜡笔画：太阳、房子、一家三口。最新的一幅是一群小人拿着书，打倒了一只大怪物。\n\n旁边写着：「好好学习，打败怪兽！」',
+      opts: [
+        { t: '拍下来，带回营地给大家看（全队经验 +6）', go: r => { r.team.forEach(h => { if (h.id !== 'you') gainXp(h, 6); }); return '营地里的人看了照片，都安静了一会儿。\n\n队员获得经验。'; } },
+        { t: '在旁边也画一个小人', go: r => { r.sp += 8; return '你画了一个拿着番茄钟的小人。SP +8。'; } },
+      ] },
+  ];
+  R.EVENTS = EVENTS;
+  R.eventText = t => t.replace('{name}', (() => { const h = run().team.find(x => x.id !== 'you'); return h ? R.heroDef(h.id).name : '你'; })());
+
+  R.eventOpt = async function (i) {
+    const r = run(), ev = EVENTS.find(e => e.id === (r.node && r.node.ev));
+    if (!ev) return;
+    const opt = ev.opts[i];
+    if (!opt || (opt.can && !opt.can(r))) return;
+    let grade = null;
+    if (opt.quiz) {
+      grade = await ui().quiz({ title: '系统考核', subjectId: meta().lastSubject });
+      if (!grade) return;
+    }
+    const out = opt.go(r, grade);
+    G.SFX.play('pick');
+    if (out && out.battle) {
+      ui().toast(out.text);
+      R.startBattle(out.battle);
+      return;
+    }
+    r.node = { type: 'result', title: ev.title, text: out };
+    R.log(ev.title);
+    ui().render();
+  };
+
+  R.continueNode = function () {
+    const r = run();
+    r.node = null;
+    if (r.breakOver || G.S.timer.mode !== 'break') { r.breakOver = false; r.phase = 'camp'; G.Timer.clearBreak(); }
+    else r.phase = 'resting';
+    ui().render();
+  };
+
+  R.breakEnded = function () {
+    const r = run(); if (!r) return;
+    if (r.phase === 'map' || r.phase === 'resting') {
+      r.phase = 'camp'; r.node = null; r.map = null;
+      ui().toast('☀ 休息结束 · 回到书桌前吧');
+    } else if (r.phase !== 'camp') r.breakOver = true;
+    ui().render();
+  };
+
+  // ---------- 战斗 ----------
+  R.startBattle = function (cfg) {
+    const r = run();
+    r.phase = 'battle';
+    r.battleCfg = cfg;
+    r.stats.battles++;
+    const b = G.Combat.create(cfg);
+    R.battle = b;
+    ui().render();
+    G.Scene.playBattle(b, { onEvent: ev => ui().battleEvent(ev), onEnd: win => R.battleEnd(b, win) });
+  };
+
+  function gainXp(h, xp) {
+    if (h.lv >= 6) return false;
+    h.xp += Math.round(xp * (R.hasRelic('guitar') ? 1.5 : 1));
+    let up = false;
+    while (h.lv < 6 && h.xp >= R.xpNeed(h.lv)) { h.xp -= R.xpNeed(h.lv); h.lv++; up = true; }
+    if (up) { h.hp = R.heroStats(h).maxHp; h.injured = false; }
+    return up;
+  }
+
+  function syncBattle(b) {
+    const r = run();
+    b.units.forEach(u => {
+      if (u.isWall) { r.wallHp = u.hp; return; }
+      const h = u.ref && r.team.find(x => x.uid === u.ref);
+      if (!h) return;
+      h.hp = u.hp;
+      if (u.hp <= 0) { if (h.id === 'you') h.hp = 1; else { h.injured = true; h.hp = 0; } }
+    });
+    r.stats.kills += b.kills;
+    meta().stats.kills += b.kills;
+  }
+
+  R.battleEnd = function (b, win) {
+    const r = run(), cfg = r.battleCfg || { type: 'fight' };
+    if (R.battle !== b) return;
+    R.battle = null;
+    syncBattle(b);
+    r.battleCfg = null;
+    const ups = [];
+    if (win) {
+      const xp = 6 + b.units.filter(u => u.side === 'E').length * 2 + (cfg.type !== 'fight' ? 10 : 0);
+      b.units.forEach(u => { const h = u.ref && r.team.find(x => x.uid === u.ref); if (h && h.id !== 'you' && gainXp(h, xp)) ups.push(R.heroDef(h.id).name + ' 升到 Lv.' + h.lv); });
+      meta().stats.battlesWon++;
+      const heal = R.perk('partyHeal') + (R.hasRelic('syringe') ? 0.1 : 0);
+      if (heal) R.healAll(heal);
+    }
+    let title, text;
+    if (cfg.type === 'boss') {
+      if (win) { meta().stats.bosses++; G.Meta.checkAch(); G.SFX.play('win'); R.end(true); return; }
+      r.hope--;
+      r.length++;
+      title = '母体退回了巢穴';
+      text = '小队被冲散了，你们狼狈地撤回营地。\n\n希望 -1。母体也受了伤——再完成一次专注，就能再次发起决战。';
+    } else if (cfg.type === 'wave') {
+      if (win) {
+        meta().stats.waves++; r.stats.waves++;
+        const got = give({ sp: 15 + r.pomo * 2, scrap: 15, food: 10 });
+        title = '尸潮击退';
+        text = '枪声持续了很久。天亮时，围墙外堆满了尸体，营地还亮着灯。\n\n消耗子弹 ' + b.ammoUsed + ' · 击杀 ' + b.kills + '\n战利品：' + got;
+      } else {
+        r.hope--;
+        const lost = Math.round(r.food * 0.3);
+        r.food -= lost; r.wallHp = 0;
+        title = '防线失守';
+        text = '尸群冲破了围墙。你们退守到楼道里，等到天亮它们才散去。\n\n希望 -1 · 食物 -' + lost + ' · 围墙被摧毁（去营地建设里修）';
+      }
+    } else {
+      if (win) {
+        const got = give({ sp: 6 + r.pomo * 2, food: U.ri(4, 10), scrap: U.ri(4, 10) }, true);
+        title = '清剿完成';
+        text = '最后一只倒下了。小队喘着气清点战利品。\n\n消耗子弹 ' + b.ammoUsed + ' · 击杀 ' + b.kills + '\n战利品：' + got;
+      } else {
+        r.hope--;
+        title = '清剿失利';
+        text = '尸群比预想的多。你们拖着受伤的人撤了回来。\n\n希望 -1，倒下的队员需要治疗才能再战。';
+      }
+    }
+    if (ups.length) text += '\n\n⬆ ' + ups.join('，');
+    G.SFX.play(win ? 'win' : 'lose');
+    R.log(title);
+    G.Meta.checkAch().forEach(a => ui().toast('🏆 成就解锁：' + a.name));
+    if (r.hope <= 0) { R.end(false); return; }
+    r.threat = null;
+    r.node = { type: 'result', title, text };
+    r.phase = 'node';
+    ui().render();
+  };
+
+  R.retreat = function () {
+    const r = run(), b = R.battle;
+    if (!b || (r.battleCfg && r.battleCfg.type !== 'fight')) return;
+    R.battle = null;
+    G.Scene.stopBattle();
+    syncBattle(b);
+    r.battleCfg = null;
+    r.node = { type: 'result', title: '撤退', text: '你吹了声口哨，小队交替掩护着撤了回来。\n\n没有战利品，但也没有更多人受伤。' };
+    r.phase = 'node';
+    R.log('战斗中撤退');
+    ui().render();
+  };
+
+  R.fightThreat = function () {
+    const r = run(), t = r.threat; if (!t) return;
+    if (t.type === 'boss') R.startBattle({ type: 'boss', title: t.title, enemies: t.enemies, scale: scaleNow(), bossScale: 0.5 + 0.0625 * r.length });
+    else R.startBattle({ type: 'wave', title: t.title, enemies: t.enemies, scale: scaleNow() });
+  };
+  R.fortify = function () {
+    const r = run();
+    if (r.scrap < 10 || r.wallHp >= R.wallMax()) return;
+    r.scrap -= 10; r.wallHp = R.wallMax();
+    G.SFX.play('click');
+    R.log('加固围墙，围墙生命回满');
+    ui().render();
+  };
+
+  // ---------- 营地 ----------
+  R.weaponPrice = () => 30 + 15 * run().weaponBuys;
+  R.shopPrice = it => it.key === 'weapon' ? R.weaponPrice() : it.price;
+  R.buy = function (key) {
+    const r = run(), it = D.SHOP.find(x => x.key === key);
+    if (!it) return;
+    const price = R.shopPrice(it);
+    if (r.sp < price) return;
+    if (key === 'hope' && r.hope >= R.hopeMax()) return;
+    r.sp -= price;
+    if (key === 'food') r.food += 30;
+    if (key === 'ammo') r.ammo += 25;
+    if (key === 'scrap') r.scrap += 20;
+    if (key === 'medkit') R.healAll(0.5);
+    if (key === 'weapon') { r.atkBonus++; r.weaponBuys++; }
+    if (key === 'hope') r.hope++;
+    G.SFX.play('coin');
+    R.log('商城：' + it.name + '（-' + price + ' SP）');
+    ui().render();
+  };
+  R.buildCost = k => { const lv = run().buildings[k] || 0; return D.BUILDINGS[k].cost[lv] || null; };
+  R.build = function (k) {
+    const r = run(), c = R.buildCost(k);
+    if (!c || !R.canPay(c)) return;
+    pay(c);
+    r.buildings[k] = (r.buildings[k] || 0) + 1;
+    if (k === 'wall') r.wallHp = Math.min(R.wallMax(), r.wallHp + 40);
+    G.SFX.play('pick');
+    R.log('建设：' + D.BUILDINGS[k].name + ' 升到 Lv.' + r.buildings[k]);
+    ui().render();
+  };
+  R.repairWall = function () {
+    const r = run();
+    if (r.scrap < 10 || r.wallHp >= R.wallMax()) return;
+    r.scrap -= 10; r.wallHp = R.wallMax();
+    R.log('修好了围墙');
+    ui().render();
+  };
+  R.recruit = function () {
+    const r = run();
+    if (r.food < 25 || r.team.length - 1 >= R.capacity()) return;
+    const pool = U.shuffle(G.Meta.unlockedHeroes().filter(h => !r.team.some(x => x.id === h.id))).slice(0, 3);
+    if (!pool.length) { ui().toast('附近已经没有新的幸存者了（晋升军衔可以解锁更多队员）'); return; }
+    r.food -= 25;
+    r.recruit = pool.map(h => h.id);
+    G.S.ui.sub = 'team';
+    ui().render();
+  };
+  R.recruitPick = function (id) {
+    const r = run();
+    if (!r.recruit || !r.recruit.includes(id)) return;
+    r.team.push(R.newHero(id));
+    r.recruit = null;
+    const d = R.heroDef(id);
+    R.log(d.name + ' 加入小队');
+    ui().toast(d.name + ' 加入了小队！' + d.quote);
+    G.SFX.play('pick');
+    ui().render();
+  };
+  R.dismiss = function (uid) {
+    const r = run();
+    r.team = r.team.filter(h => h.uid !== uid || h.id === 'you');
+    ui().render();
+  };
+
+  // ---------- 结束 ----------
+  R.end = function (win) {
+    const r = run();
+    const shards = r.pomo * 2 + r.stats.waves * 4 + (win ? 20 : 0);
+    meta().shards += shards;
+    meta().runs.unshift({ t: Date.now(), length: r.length, pomo: r.pomo, win, kills: r.stats.kills, focusMin: r.stats.focusMin, team: r.team.map(h => h.id) });
+    if (meta().runs.length > 30) meta().runs.length = 30;
+    r.result = { win, shards };
+    r.phase = 'over';
+    r.threat = null; r.node = null; r.map = null;
+    G.Timer.clearBreak();
+    R.log(win ? '变异母体被击败，营地迎来黎明' : '希望耗尽，这次生存结束了');
+    G.Meta.checkAch().forEach(a => ui().toast('🏆 成就解锁：' + a.name));
+    ui().render();
+  };
+  R.abandon = function () {
+    if (!run()) return;
+    G.Timer.stop();
+    R.end(false);
+  };
+  R.newRun = function () {
+    G.S.run = null;
+    G.S.ui.setup = null;
+    ui().render();
+  };
+
+  R.buyTalent = function (k) {
+    const t = D.TALENTS[k], lv = R.talent(k);
+    if (!t || lv >= t.max) return;
+    const c = t.cost(lv);
+    if (meta().shards < c) return;
+    meta().shards -= c;
+    meta().talents[k] = lv + 1;
+    G.SFX.play('pick');
+    ui().render();
+  };
+
+  G.Run = R;
+})(window.G);

@@ -1,0 +1,135 @@
+'use strict';
+(function (G) {
+  const U = G.U, D = G.D;
+  const M = {};
+  const m = () => G.S.meta;
+
+  M.rank = function (min) {
+    if (min == null) min = m().totalMin;
+    let i = 0;
+    D.RANKS.forEach((r, k) => { if (min >= r.min) i = k; });
+    const cur = D.RANKS[i], next = D.RANKS[i + 1];
+    return { i, name: cur.name, desc: cur.desc, next, pct: next ? (min - cur.min) / (next.min - cur.min) : 1, toNext: next ? next.min - min : 0 };
+  };
+
+  // 学科等级：升到 lv+1 累计需要 15*lv*(lv+1) 分钟
+  M.subjLv = function (min) {
+    let lv = 1;
+    while (min >= 15 * lv * (lv + 1)) lv++;
+    const base = 15 * (lv - 1) * lv, next = 15 * lv * (lv + 1);
+    return { lv, into: min - base, span: next - base, pct: (min - base) / (next - base) };
+  };
+  M.subjTitle = lv => D.SUBJ_TITLES[Math.min(D.SUBJ_TITLES.length - 1, Math.floor((lv - 1) / 2))];
+  M.subject = id => m().subjects.find(s => s.id === id);
+
+  // 知识战力：学得越多，主角越强
+  M.knowledgePower = function () {
+    const subj = m().subjects.reduce((s, x) => s + (M.subjLv(x.min).lv - 1), 0);
+    return subj + M.rank().i * 2;
+  };
+
+  M.byDay = function () {
+    const map = {};
+    m().sessions.forEach(s => { const k = U.dayKey(s.t); map[k] = (map[k] || 0) + s.min; });
+    return map;
+  };
+  M.streak = function () {
+    const map = M.byDay();
+    const d = new Date();
+    if (!map[U.dayKey(d)]) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (map[U.dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  };
+  M.today = function () {
+    const k = U.dayKey();
+    const list = m().sessions.filter(s => U.dayKey(s.t) === k);
+    return { count: list.length, min: list.reduce((a, s) => a + s.min, 0) };
+  };
+  M.heatmap = function (weeks) {
+    const map = M.byDay();
+    const end = new Date(); end.setHours(0, 0, 0, 0);
+    const start = new Date(end); start.setDate(start.getDate() - (weeks * 7 - 1));
+    start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+    const days = [];
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) { const k = U.dayKey(d); days.push({ k, min: map[k] || 0, dow: (d.getDay() + 6) % 7 }); }
+    return days;
+  };
+
+  M.recordSession = function (s) {
+    const meta = m();
+    const before = { rank: M.rank().i, kp: M.knowledgePower() };
+    const subj = M.subject(s.subjectId) || meta.subjects[0];
+    const lvBefore = subj ? M.subjLv(subj.min).lv : 1;
+    const rec = { id: U.uid(), t: Date.now(), min: s.minutes, subj: subj ? subj.id : null, goal: s.goal || '', note: s.note || '', q: s.quality || 2, dis: s.distractions || 0, paused: !!s.paused };
+    if (s.minutes > 0) {
+      meta.sessions.push(rec);
+      meta.totalMin += s.minutes;
+      if (subj) subj.min += s.minutes;
+      meta.shards += 1;
+    }
+    const res = { rankUp: null, lvUp: null, ach: [], kpGain: 0, subj, rec };
+    const r = M.rank();
+    if (r.i > before.rank) {
+      res.rankUp = { i: r.i, name: r.name, desc: r.desc };
+      const hero = D.HEROES.find(h => h.rank === r.i);
+      if (hero) res.rankUp.hero = hero;
+    }
+    if (subj) { const lv = M.subjLv(subj.min).lv; if (lv > lvBefore) res.lvUp = { name: subj.name, lv, title: M.subjTitle(lv) }; }
+    res.kpGain = M.knowledgePower() - before.kp;
+    res.ach = M.checkAch();
+    return res;
+  };
+
+  M.unlockedHeroes = () => D.HEROES.filter(h => h.rank <= M.rank().i);
+
+  // ---------- 成就 ----------
+  M.ACH = [
+    { id: 'first', icon: '🍅', name: '第一钟', desc: '完成第一次专注', ok: c => c.sessions >= 1 },
+    { id: 'day4', icon: '🔥', name: '燃起来了', desc: '一天完成 4 次专注', ok: c => c.today >= 4 },
+    { id: 'day8', icon: '🌋', name: '学习风暴', desc: '一天完成 8 次专注', ok: c => c.today >= 8 },
+    { id: 'streak3', icon: '📅', name: '三日不辍', desc: '连续 3 天学习', ok: c => c.streak >= 3 },
+    { id: 'streak7', icon: '🗓️', name: '一周坚持', desc: '连续 7 天学习', ok: c => c.streak >= 7 },
+    { id: 'streak30', icon: '🏔️', name: '月度传奇', desc: '连续 30 天学习', ok: c => c.streak >= 30 },
+    { id: 'note1', icon: '✏️', name: '落笔', desc: '写下第一条学习笔记', ok: c => c.notes >= 1 },
+    { id: 'note30', icon: '📚', name: '日志作者', desc: '累计写 30 条学习笔记', ok: c => c.notes >= 30 },
+    { id: 'flow10', icon: '🌊', name: '心流常客', desc: '10 次专注评价为「心流」', ok: c => c.flow >= 10 },
+    { id: 'cards10', icon: '🃏', name: '卡牌制作人', desc: '制作 10 张知识卡', ok: c => c.cards >= 10 },
+    { id: 'review100', icon: '🧠', name: '记忆宫殿', desc: '复习知识卡 100 次', ok: c => c.reviews >= 100 },
+    { id: 'master5', icon: '⭐', name: '五星卡', desc: '有一张知识卡升到第 5 盒', ok: c => c.box5 >= 1 },
+    { id: 'early', icon: '🌅', name: '早起的鸟', desc: '早上 8 点前完成一次专注', ok: c => c.early },
+    { id: 'night', icon: '🌙', name: '夜读', desc: '晚上 11 点后完成一次专注', ok: c => c.night },
+    { id: 'h10', icon: '⏳', name: '十小时', desc: '累计专注 10 小时', ok: c => c.min >= 600 },
+    { id: 'h50', icon: '⌛', name: '五十小时', desc: '累计专注 50 小时', ok: c => c.min >= 3000 },
+    { id: 'lv5', icon: '🎓', name: '学有所成', desc: '任一学科达到 Lv.5', ok: c => c.maxLv >= 5 },
+    { id: 'wave', icon: '🧱', name: '守住了', desc: '击退一次尸潮', ok: c => c.waves >= 1 },
+    { id: 'boss', icon: '👑', name: '黎明', desc: '击败变异母体', ok: c => c.bosses >= 1 },
+    { id: 'skill', icon: '⚡', name: '知识就是力量', desc: '释放 20 次知识技能', ok: c => c.skills >= 20 },
+    { id: 'dog', icon: '🐕', name: '豆包', desc: '收养一只小狗', ok: c => c.dog },
+  ];
+
+  M.checkAch = function () {
+    const meta = m();
+    const ss = meta.sessions;
+    const c = {
+      sessions: ss.length, today: M.today().count, streak: M.streak(),
+      notes: ss.filter(s => s.note && s.note.trim()).length,
+      flow: ss.filter(s => s.q === 3).length,
+      cards: meta.cards.length, reviews: meta.stats.reviews,
+      box5: meta.cards.filter(k => k.box >= 5).length,
+      early: ss.some(s => new Date(s.t).getHours() < 8),
+      night: ss.some(s => new Date(s.t).getHours() >= 23),
+      min: meta.totalMin,
+      maxLv: Math.max(1, ...meta.subjects.map(s => M.subjLv(s.min).lv)),
+      waves: meta.stats.waves, bosses: meta.stats.bosses, skills: meta.stats.skills,
+      dog: !!meta.stats.dog,
+    };
+    const got = [];
+    M.ACH.forEach(a => {
+      if (!meta.achievements[a.id] && a.ok(c)) { meta.achievements[a.id] = Date.now(); got.push(a); }
+    });
+    return got;
+  };
+
+  G.Meta = M;
+})(window.G);
