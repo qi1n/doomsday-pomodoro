@@ -144,7 +144,9 @@
   }
   function ground(off, mood) {
     const sc = chapScene();
-    rect(0, HORIZON, W, H - HORIZON, mood === 'dawn' ? '#3a3024' : sc === 'hospital' ? '#22272a' : sc === 'harbor' ? '#2a2a28' : '#2a2418');
+    const gc = mood === 'dawn' ? '#3a3024' : sc === 'hospital' ? '#22272a' : sc === 'harbor' ? '#2a2a28' : '#2a2418';
+    if (S.ground !== gc) { S.ground = gc; document.documentElement.style.setProperty('--ground', gc); }
+    rect(0, HORIZON, W, H - HORIZON, gc);
     rect(0, HORIZON, W, 1, '#3a3022');
     S.bg.ground.forEach(g => { const x = ((g.x - off) % (W * 2) + W * 2) % (W * 2); if (x < W) rect(x, g.y, 2, 1, g.c); });
   }
@@ -573,7 +575,22 @@
     S.ctx = canvas.getContext('2d');
     S.ctx.imageSmoothingEnabled = false;
     precompute();
+    S.fit();
+    window.addEventListener('resize', S.fit);
     requestAnimationFrame(loop);
+  };
+
+  // 画面铺满屏幕：优先填满，但左右最多裁掉 14%，剩下的高度交给下方地面延伸
+  S.fit = function () {
+    const c = S.canvas, fill = document.getElementById('groundFill');
+    const vw = window.innerWidth, vh = window.innerHeight;
+    if (vw <= 860) { c.removeAttribute('style'); if (fill) fill.removeAttribute('style'); return; }
+    const s = Math.min(Math.max(vw / W, vh / H), vw / (W * 0.86));
+    const w = Math.round(W * s), h = Math.round(H * s);
+    // 矮屏把画面上移（裁掉一点天空），给底部操作栏让出地面，别挡住人物和篝火
+    const k = Math.max(0, Math.min(Math.round(GY * s + 60 - (vh - 150)), Math.round(h * 0.2)));
+    Object.assign(c.style, { width: w + 'px', height: h + 'px', left: Math.round((vw - w) / 2) + 'px', top: -k + 'px' });
+    if (fill) fill.style.top = (h - k) + 'px';
   };
 
   S.sync = function () {
