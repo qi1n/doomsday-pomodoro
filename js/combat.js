@@ -10,9 +10,11 @@
       uid: 'e' + i + U.uid().slice(-4), side: 'E', kind, name: e.name, hp, maxHp: hp,
       atk: Math.round(e.atk * (0.6 + scale * 0.4)), def: e.def, spd: e.spd, crit: 0.05,
       ranged: !!e.ranged, explode: e.explode ? Math.round(e.explode * scale) : 0,
+      isBoss: !!e.boss, fly: !!e.fly, healer: !!e.healer, drain: e.drain || 0,
       act: Math.random() * 60, alive: true, zi: U.ri(0, 2),
     };
   }
+  C.isBoss = k => !!(D.ENEMIES[k] && D.ENEMIES[k].boss);
 
   C.create = function (cfg) {
     const R = G.Run, run = G.S.run;
@@ -29,7 +31,7 @@
     if (cfg.type === 'wave') units.push({ uid: 'wall', side: 'A', isWall: true, name: '围墙', hp: run.wallHp, maxHp: R.wallMax(), def: 2, spd: 0, act: 0, alive: run.wallHp > 0 });
     let hpMul = 1;
     if (cfg.type === 'wave') hpMul *= 1 - 0.08 * (run.buildings.tower || 0) - (R.hasRelic('radio') ? 0.15 : 0);
-    cfg.enemies.forEach((k, i) => units.push(makeEnemy(k, k === 'boss' ? (cfg.bossScale || 1) : cfg.scale, i, hpMul)));
+    cfg.enemies.forEach((k, i) => units.push(makeEnemy(k, C.isBoss(k) ? (cfg.bossScale || 1) : cfg.scale, i, hpMul)));
     const b = { type: cfg.type, title: cfg.title, units, gauge: R.hasRelic('battery') ? 40 : 0, turn: 0, over: false, win: null, bossActs: 0, summoned: false, kills: 0, ammoUsed: 0 };
     return b;
   };
@@ -38,7 +40,7 @@
 
   function dmgCalc(b, src, tgt, mult) {
     let base = src.atk * (mult || 1) * U.rnd(0.85, 1.15);
-    if (src.side === 'A' && tgt.kind === 'boss') base *= 1 + G.Run.perk('bossDmg');
+    if (src.side === 'A' && tgt.isBoss) base *= 1 + G.Run.perk('bossDmg');
     const crit = Math.random() < src.crit;
     if (crit) base *= 1.8;
     let d = Math.max(1, Math.round(base - tgt.def));
@@ -130,22 +132,36 @@
   function enemyAct(b, u) {
     const allies = b.units.filter(x => x.side === 'A' && x.alive && !x.isWall);
     const wall = b.units.find(x => x.isWall && x.alive);
-    if (u.kind === 'boss') {
+    const bc = u.isBoss && D.ENEMIES[u.kind].boss;
+    if (bc) {
       b.bossActs++;
       if (!b.summoned && u.hp < u.maxHp * 0.5) {
         b.summoned = true;
-        const add = [makeEnemy('walker', 1.3, 90, 1), makeEnemy('runner', 1.3, 91, 1)];
+        const add = bc.summon.map((k, i) => makeEnemy(k, 1.3, 90 + i, 1));
         add.forEach(e => b.units.push(e));
         return { t: 'summon', src: u.uid, units: add.map(e => e.uid) };
       }
-      if (b.bossActs % 3 === 0) {
+      if (b.bossActs % bc.every === 0) {
         const targets = b.units.filter(x => x.side === 'A' && x.alive);
-        const hits = targets.map(x => { const r = dmgCalc(b, u, x, 0.55); return hit(b, x, r.d, false); });
+        const hits = targets.map(x => { const r = dmgCalc(b, u, x, bc.aoe); return hit(b, x, r.d, false); });
         return { t: 'aoe', src: u.uid, hits };
+      }
+      if (bc.selfHeal && u.hp < u.maxHp * 0.7 && Math.random() < 0.35) {
+        const amt = Math.round(u.maxHp * bc.selfHeal);
+        u.hp = Math.min(u.maxHp, u.hp + amt);
+        return { t: 'heal', src: u.uid, hits: [{ uid: u.uid, amt, hp: u.hp }] };
+      }
+    }
+    if (u.healer) {
+      const hurt = alive(b, 'E').filter(x => x !== u && x.hp < x.maxHp * 0.6).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+      if (hurt) {
+        const amt = Math.round(u.atk * 2 + 5);
+        hurt.hp = Math.min(hurt.maxHp, hurt.hp + amt);
+        return { t: 'heal', src: u.uid, hits: [{ uid: hurt.uid, amt, hp: hurt.hp }] };
       }
     }
     let tgt;
-    if (u.ranged) tgt = U.pick(allies);
+    if (u.ranged || u.fly) tgt = U.pick(allies);
     else if (wall) tgt = wall;
     else {
       const tanks = allies.filter(x => x.role === 'tank');
@@ -153,7 +169,13 @@
     }
     if (!tgt) return { t: 'wait', src: u.uid };
     const r = dmgCalc(b, u, tgt, 1);
-    return { t: 'atk', src: u.uid, tgt: tgt.uid, kind: u.ranged ? 'acid' : 'claw', hits: [hit(b, tgt, r.d, r.crit)] };
+    const ev = { t: 'atk', src: u.uid, tgt: tgt.uid, kind: u.ranged ? 'acid' : 'claw', hits: [hit(b, tgt, r.d, r.crit)] };
+    if (u.drain && !tgt.isWall) {
+      const amt = Math.max(1, Math.round(r.d * u.drain));
+      u.hp = Math.min(u.maxHp, u.hp + amt);
+      ev.drain = { uid: u.uid, amt, hp: u.hp };
+    }
+    return ev;
   }
 
   // 知识技能：答题结果决定威力

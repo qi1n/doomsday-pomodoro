@@ -22,6 +22,7 @@
       achievements: {},
       shards: 0,
       talents: {},
+      chapterClears: {}, bond: {}, storyRead: {},
       runs: [],
       stats: { reviews: 0, reviewsGood: 0, battlesWon: 0, waves: 0, bosses: 0, kills: 0, skills: 0 },
     };

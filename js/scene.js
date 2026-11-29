@@ -64,6 +64,75 @@
       b.wins.forEach(w => { if (Math.sin(S.t / 3000 + w.p) > -0.2) rect(x + w.x, base - b.h + w.y, 2, 2, mood === 'alarm' ? '#a04030' : '#c09040'); });
     });
   }
+  const chapScene = () => { const c = G.Run.chapter && G.Run.chapter(); return c ? c.scene : 'city'; };
+
+  // 第二章：医院（楼体 + 红十字 + 雨）
+  function hospital(off, mood) {
+    const x = Math.round(150 - off * 0.3), base = HORIZON, h = 78, w = 92;
+    if (x + w < 0 || x > W) return;
+    rect(x, base - h, w, h, mood === 'dawn' ? '#3a3a44' : '#1e2628');
+    rect(x, base - h, w, 2, '#2c3638');
+    rect(x + w / 2 - 14, base - h - 12, 28, 12, '#1e2628');
+    rect(x + w / 2 - 2, base - h - 10, 4, 9, '#c03030'); rect(x + w / 2 - 5, base - h - 7, 10, 3, '#c03030');
+    for (let yy = 8; yy < h - 14; yy += 10) for (let xx = 6; xx < w - 6; xx += 9) {
+      const lit = Math.sin(xx * 3.1 + yy * 1.7 + S.t / 2600) > 0.55;
+      rect(x + xx, base - h + yy, 4, 5, lit ? (mood === 'alarm' ? '#b04838' : '#a8c0b0') : '#121a1a');
+    }
+    rect(x + w / 2 - 8, base - 14, 16, 14, '#0e1414'); rect(x + w / 2 - 10, base - 16, 20, 2, '#3a4a4a');
+  }
+  function rain(t, n) {
+    S.ctx.save(); S.ctx.globalAlpha = 0.35; S.ctx.fillStyle = '#8ab0c8';
+    for (let i = 0; i < n; i++) {
+      const sx = (i * 73 + Math.floor(t / 4) * (1 + (i % 3))) % (W + 40) - 20;
+      const sy = (i * 41 + t / 2.2 * (1 + (i % 2) * 0.3)) % H;
+      S.ctx.fillRect(Math.round(W - sx), Math.round(sy), 1, 4);
+    }
+    S.ctx.restore();
+  }
+  // 第三章：港口（海面 + 吊车 + 集装箱 + 雾）
+  function harbor(off, mood) {
+    const base = HORIZON;
+    rect(0, base - 14, W, 14, mood === 'dawn' ? '#3a4a6a' : '#0e1a26');
+    for (let i = 0; i < 26; i++) { const wx = ((i * 37 - S.t / 90 - off * 0.2) % W + W) % W; rect(wx, base - 12 + (i % 5) * 2, 4, 1, '#2a4058'); }
+    [40, 170, 250].forEach((cx, k) => {
+      const x = Math.round(((cx - off * 0.35) % (W + 80) + W + 80) % (W + 80) - 40), hh = 64 + k * 6;
+      rect(x, base - hh, 3, hh - 14, '#3a3020'); rect(x + 12, base - hh + 8, 3, hh - 22, '#3a3020');
+      rect(x - 18, base - hh, 54, 3, '#8a5a20'); rect(x + 30, base - hh + 3, 1, 18, '#4a4a4a'); rect(x + 28, base - hh + 21, 5, 3, '#5a5a5a');
+      for (let j = 0; j < 4; j++) rect(x + 1, base - hh + 10 + j * 12, 13, 1, '#2a2418');
+    });
+    const cols = ['#8a3a2a', '#2a5a7a', '#6a7a3a', '#7a6a3a'];
+    for (let i = 0; i < 7; i++) {
+      const x = Math.round(((i * 52 - off * 0.6) % (W + 60) + W + 60) % (W + 60) - 30);
+      const c = cols[i % 4], st = i % 3 === 0 ? 2 : 1;
+      for (let s = 0; s < st; s++) { rect(x, base - 10 - s * 10, 26, 10, c); for (let k = 2; k < 26; k += 3) rect(x + k, base - 9 - s * 10, 1, 8, U.shade(c, -0.25)); }
+    }
+  }
+  function fog(t) {
+    const c = S.ctx;
+    c.save();
+    c.fillStyle = '#c8d8e0';
+    for (let i = 0; i < 5; i++) {
+      const span = W + 220, fx = ((t / (70 + i * 23) + i * 131) % span) - 220;
+      const fy = HORIZON - 34 + i * 7, len = 140 + (i % 3) * 30;
+      for (let k = 0; k < 4; k++) {
+        c.globalAlpha = 0.025 + k * 0.012;
+        c.fillRect(Math.round(fx + k * 12), fy + k, len - k * 24, 6 - k);
+      }
+    }
+    c.restore();
+  }
+  function backdrop(off, mood) {
+    const sc = chapScene();
+    city(off * 0.2, mood);
+    if (sc === 'hospital') hospital(off, mood);
+    else if (sc === 'harbor') harbor(off, mood);
+  }
+  function weather(t) {
+    const sc = chapScene();
+    if (sc === 'hospital') rain(t, 70);
+    else if (sc === 'harbor') fog(t);
+  }
+
   function ruins(off) {
     S.bg.near.forEach(b => {
       const x = ((b.x - off) % (W * 2) + W * 2) % (W * 2) - 50;
@@ -74,7 +143,8 @@
     });
   }
   function ground(off, mood) {
-    rect(0, HORIZON, W, H - HORIZON, mood === 'dawn' ? '#3a3024' : '#2a2418');
+    const sc = chapScene();
+    rect(0, HORIZON, W, H - HORIZON, mood === 'dawn' ? '#3a3024' : sc === 'hospital' ? '#22272a' : sc === 'harbor' ? '#2a2a28' : '#2a2418');
     rect(0, HORIZON, W, 1, '#3a3022');
     S.bg.ground.forEach(g => { const x = ((g.x - off) % (W * 2) + W * 2) % (W * 2); if (x < W) rect(x, g.y, 2, 1, g.c); });
   }
@@ -178,7 +248,7 @@
   function campScene(t, mood) {
     const run = G.S.run;
     const b = run ? run.buildings : { tent: 0, wall: 0, garden: 0, tower: 0 };
-    sky(t, mood); city(0, mood); ground(0, mood);
+    sky(t, mood); backdrop(0, mood); ground(0, mood);
     const list = [];
     const tents = 1 + (b.tent || 0);
     const cols = ['#5a6a3a', '#6a5a3a', '#3a5a6a', '#7a4a3a'];
@@ -208,8 +278,12 @@
         return;
       }
       const working = focusing && i % 2 === 0;
-      const pose = mood === 'alarm' ? 'attack' : working ? 'work' : 'idle';
-      list.push({ y: sy, d: () => spr(heroSprite(h, pose, frame(t, working ? 380 : 520, 2, i * 0.37)), sx, sy, { flip: sx > 168 && mood !== 'alarm' && i % 2 === 1 }) });
+      const em = mood === 'night' && !focusing ? emoteOf(t, i) : null;
+      const pose = mood === 'alarm' ? 'attack' : working ? 'work' : focusing ? 'read' : em ? em.pose : 'idle';
+      list.push({ y: sy, d: () => {
+        spr(heroSprite(h, pose, frame(t, working ? 380 : em ? 260 : 520, 2, i * 0.37)), sx, sy, { flip: sx > 168 && mood !== 'alarm' && i % 2 === 1 });
+        if (em) bubble(sx, sy - 28, em.icon, t);
+      } });
     });
     if (G.Run.hasRelic && run && G.Run.hasRelic('dog')) {
       const dx = 150 + Math.sin(t / 2200) * 30;
@@ -217,7 +291,9 @@
     }
     // 围墙外的丧尸
     const want = mood === 'alarm' ? 7 : focusing ? 1 : 2;
-    while (S.campZ.length < want) S.campZ.push({ x: U.ri(290, 340), y: GY + U.ri(-2, 16), dir: -1, kind: U.pick(['walker', 'walker', 'runner', 'bloater']), zi: U.ri(0, 2), spd: U.rnd(0.006, 0.014), ph: Math.random() * 4 });
+    const ch = G.Run.chapter && G.Run.chapter();
+    const zpool = ch ? ch.pool.filter(k => k !== 'spitter') : ['walker', 'runner', 'bloater'];
+    while (S.campZ.length < want) S.campZ.push({ x: U.ri(290, 340), y: GY + U.ri(-2, 16), dir: -1, kind: U.pick(['walker'].concat(zpool)), zi: U.ri(0, 2), spd: U.rnd(0.006, 0.014), ph: Math.random() * 4 });
     if (S.campZ.length > want) S.campZ.length = want;
     S.campZ.forEach(z => {
       z.x += z.dir * z.spd * 16;
@@ -225,15 +301,38 @@
       if (z.x < minX) { z.x = minX; z.dir = mood === 'alarm' ? 0 : 1; }
       if (z.x > 330) z.dir = -1;
       const pose = z.dir === 0 ? (frame(t, 300, 2, z.ph) ? 'attack' : 'idle') : 'walk';
-      list.push({ y: z.y, d: () => spr(P.char(P.zlook(z.kind, z.zi), pose, frame(t, 220, 4, z.ph), z.kind), z.x, z.y, { flip: z.dir <= 0 }) });
+      const fy = z.kind === 'crow' ? 26 + Math.round(Math.sin(t / 300 + z.ph) * 3) : 0;
+      list.push({ y: z.y, d: () => spr(P.enemy(z.kind, pose, frame(t, 220, 4, z.ph), z.zi), z.x, z.y - fy, { flip: z.dir <= 0 }) });
     });
     list.sort((a, c) => a.y - c.y).forEach(o => o.d());
+  }
+
+  // ---------- 队友的小表情 ----------
+  const EMOTES = [
+    { pose: 'wave', icon: 'heart' }, { pose: 'cheer', icon: 'note' }, { pose: 'read', icon: 'book' },
+    { pose: 'idle', icon: 'dots' }, { pose: 'cheer', icon: 'star' }, { pose: 'wave', icon: 'bang' },
+  ];
+  function emoteOf(t, i) {
+    const per = 7000, k = Math.floor((t + i * 2300) / per);
+    if ((t + i * 2300) % per > 2600) return null;
+    const hsh = (k * 2654435761 + i * 97) >>> 0;
+    if (hsh % 3 === 0) return null;
+    return EMOTES[hsh % EMOTES.length];
+  }
+  function bubble(x, y, icon, t) {
+    y = Math.round(y - Math.abs(Math.sin(t / 260)) * 1);
+    rect(x - 5, y - 6, 11, 8, '#0a0f0b'); rect(x - 4, y - 5, 9, 6, '#f0ecd8'); rect(x - 1, y + 2, 2, 1, '#0a0f0b'); rect(x - 1, y + 1, 2, 1, '#f0ecd8');
+    const c = S.ctx;
+    const px = (a, b, col) => { c.fillStyle = col; c.fillRect(x - 3 + a, y - 4 + b, 1, 1); };
+    const shape = { heart: ['0101', '1111', '1111', '0110'], note: ['0011', '0010', '0010', '1110'], book: ['1111', '1011', '1011', '1111'], dots: ['0000', '0000', '1010', '0000'], star: ['0010', '1111', '0110', '1001'], bang: ['0010', '0010', '0000', '0010'] }[icon];
+    const col = { heart: '#e04060', note: '#3a6ad0', book: '#8a4a2a', dots: '#404040', star: '#e0a020', bang: '#d03030' }[icon];
+    shape.forEach((row, b) => [...row].forEach((v, a) => { if (v === '1') { px(a + 1, b, col); if (icon === 'dots') px(a + 3, b, col); } }));
   }
 
   // ---------- 远征行军 ----------
   function walkScene(t) {
     const off = t * 0.02;
-    sky(t, 'night'); city(off * 0.2); ruins(off * 0.5); ground(off);
+    sky(t, 'night'); backdrop(off, 'night'); if (chapScene() === 'city') ruins(off * 0.5); ground(off);
     S.bg.props.forEach(p => { const x = ((p.x - off) % (W * 2) + W * 2) % (W * 2) - 30; if (x < W) prop(p, x); });
     const run = G.S.run;
     const team = run ? run.team.filter(h => !h.injured) : [];
@@ -246,7 +345,7 @@
 
   // ---------- 休息篝火 ----------
   function restScene(t) {
-    sky(t, 'night'); city(0); ruins(80); ground(30);
+    sky(t, 'night'); backdrop(0, 'night'); if (chapScene() === 'city') ruins(80); ground(30);
     fire(160, GY + 10, t, false);
     const run = G.S.run;
     const team = run ? run.team.filter(h => !h.injured) : [];
@@ -264,13 +363,13 @@
     const u = d.u;
     if (u.isWall) return null;
     if (u.side === 'E') {
-      if (u.kind === 'boss') return P.boss(frame(t, 260, 4));
-      const pose = d.pose === 'attack' ? 'attack' : d.pose === 'hurt' ? 'hurt' : 'walk';
-      return P.char(P.zlook(u.kind, u.zi), pose, pose === 'walk' ? frame(t, 260, 4, d.ph) : 0, u.kind);
+      if (u.kind === 'boss' || u.kind === 'maw') return P.enemy(u.kind, 'idle', frame(t, 260, 4));
+      const pose = d.pose === 'attack' ? 'attack' : d.pose === 'hurt' ? 'hurt' : u.kind === 'doctor' ? 'idle' : 'walk';
+      return P.enemy(u.kind, pose, pose === 'walk' || u.kind === 'crow' || u.kind === 'doctor' ? frame(t, u.kind === 'crow' ? 140 : 260, 4, d.ph) : 0, u.zi);
     }
-    if (u.pet) return P.dog(frame(t, 180, 2), d.pose);
+    if (u.pet) return P.dog(frame(t, 180, 2), d.pose === 'cheer' ? 'attack' : d.pose);
     const pose = d.pose || 'idle';
-    return P.char(u.look, pose, pose === 'idle' ? frame(t, 480, 2, d.ph) : 0);
+    return P.char(u.look, pose, pose === 'idle' || pose === 'cheer' ? frame(t, pose === 'cheer' ? 200 : 480, 2, d.ph) : 0);
   }
 
   function layout(b) {
@@ -286,11 +385,11 @@
     return disp;
   }
   function placeEnemy(disp, u, i) {
-    if (u.kind === 'boss') { disp[u.uid] = mkDisp(u, 262, GY + 14); return; }
+    if (u.isBoss) { disp[u.uid] = mkDisp(u, 262, GY + 14); return; }
     const x = 176 + i * 17, y = GY + (i % 2 ? 16 : 4);
     disp[u.uid] = mkDisp(u, x > 306 ? 190 + (i % 7) * 16 : x, x > 306 ? y + 6 : y);
   }
-  function mkDisp(u, x, y) { return { u, x, y, hx: x, ox: 0, oy: 0, flash: 0, hp: u.hp, dying: 0, alpha: 1, pose: 'idle', poseT: 0, ph: Math.random() * 3, kb: 0 }; }
+  function mkDisp(u, x, y) { return { u, x, y, hx: x, ox: 0, oy: 0, flash: 0, hp: u.hp, dying: 0, alpha: 1, pose: 'idle', poseT: 0, ph: Math.random() * 3, kb: 0, fy: u.fly ? 18 : 0 }; }
 
   S.playBattle = function (b, opts) {
     S.mode = 'battle';
@@ -321,7 +420,8 @@
     if (!heal && hits && hits.length) G.SFX.play(hits.some(h => h.crit) ? 'crit' : 'hit');
     if (heal) G.SFX.play('heal');
   }
-  function spriteH(d) { return d.u.isWall ? 26 : d.u.kind === 'boss' ? 42 : d.u.kind === 'brute' ? 32 : d.u.pet ? 10 : 22; }
+  const SH = { boss: 42, maw: 40, doctor: 44, brute: 32, crow: 28 };
+  function spriteH(d) { return d.u.isWall ? 26 : SH[d.u.kind] || (d.u.pet ? 10 : 22); }
 
   function makeAnim(ev) {
     const disp = S.bt.disp;
@@ -343,6 +443,7 @@
         steps.push({ at: 170, fn: () => { src.pose = 'attack'; src.poseT = 260; } });
         steps.push({ at: 230, fn: () => applyHits(ev.hits) });
         if (ev.hits.length > 1) steps.push({ at: 330, fn: () => applyHits([]) });
+        if (ev.drain) steps.push({ at: 340, fn: () => applyHits([ev.drain], true) });
       }
       if (ev.boom) steps.push({ at: dur - 60, fn: () => { S.shake = 6; G.SFX.play('boom'); burst(tgt.x, tgt.y - 10, '#9ab060', 16, 0.1); applyHits(ev.boom); } });
       if (ev.boom) dur += 250;
@@ -393,7 +494,7 @@
     if (!ev) return;
     if (ev.t === 'end') {
       bt.done = true;
-      if (ev.win) Object.values(bt.disp).forEach(d => { if (d.u.side === 'A' && !d.dying) { d.pose = 'attack'; d.poseT = 600; } });
+      if (ev.win) { Object.values(bt.disp).forEach(d => { if (d.u.side === 'A' && !d.dying && !d.u.isWall) { d.pose = 'cheer'; d.poseT = 99999; } }); }
       setTimeout(() => { if (S.bt === bt) { bt.opts.onEnd(ev.win); } }, 900);
       return;
     }
@@ -404,14 +505,14 @@
   function battleScene(t) {
     const bt = S.bt, b = bt.b;
     const mood = b.type === 'fight' ? 'night' : 'alarm';
-    sky(t, mood); city(0, mood);
-    if (b.type === 'fight') ruins(40);
+    sky(t, mood); backdrop(0, mood);
+    if (b.type === 'fight' && chapScene() === 'city') ruins(40);
     ground(0, mood);
     if (b.type !== 'fight') { tent(10, GY - 4, '#5a6a3a'); tent(40, GY - 4, '#6a5a3a'); fire(80, GY + 8, t, true); }
     const ds = Object.values(bt.disp).sort((a, c) => a.y - c.y);
     ds.forEach(d => {
       const u = d.u;
-      const x = d.x + d.ox + d.kb, y = d.y + d.oy;
+      const x = d.x + d.ox + d.kb, y = d.y + d.oy - (d.fy ? d.fy + Math.round(Math.sin(t / 260 + d.ph) * 2) : 0);
       if (u.isWall) {
         const lv = G.S.run.buildings.wall || 0;
         wallSprite(x - 6, y, lv, d.hp / u.maxHp);
@@ -427,9 +528,9 @@
       spr(s, x, y, { flip: u.side === 'E', scale, alpha: d.alpha });
       if (d.flash > 0) spr(s, x, y, { flip: u.side === 'E', scale, white: true, alpha: 0.85 });
       if (d.muzzle > 0) { rect(x + 9, y - 13, 3, 2, '#fff0a0'); rect(x + 12, y - 12, 2, 1, '#ffb040'); }
-      if (u.kind !== 'boss') bar(x, y - spriteH(d) - 2, d.hp, u.maxHp, u.side === 'A' ? '#8fd46f' : '#e06a55', 14);
+      if (!u.isBoss) bar(x, y - (u.fly ? 10 : spriteH(d)) - 2, d.hp, u.maxHp, u.side === 'A' ? '#8fd46f' : '#e06a55', 14);
     });
-    const boss = ds.find(d => d.u.kind === 'boss');
+    const boss = ds.find(d => d.u.isBoss);
     if (boss) { rect(80, 6, 160, 5, '#0a0f0b'); rect(81, 7, Math.max(0, Math.round(158 * boss.hp / boss.u.maxHp)), 3, '#c03050'); }
     S.projs = S.projs.filter(p => {
       p.t += 16; const k = Math.min(1, p.t / p.dur);
@@ -458,6 +559,7 @@
       else if (S.mode === 'walk') walkScene(now);
       else if (S.mode === 'rest') restScene(now);
       else campScene(now, S.mode === 'alarm' ? 'alarm' : S.mode === 'dawn' ? 'dawn' : 'night');
+      weather(now);
     } catch (e) { console.error(e); }
     S.parts = S.parts.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; c.globalAlpha = Math.max(0, p.life / p.max); rect(p.x, p.y, 1, 1, p.col); c.globalAlpha = 1; return p.life > 0; });
     S.nums = S.nums.filter(n => { n.t += dt; const k = n.t / 800; c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; text(n.txt, n.x, n.y - k * 12, n.col, n.big ? 2 : 1); c.globalAlpha = 1; return k < 1; });

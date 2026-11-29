@@ -103,9 +103,13 @@
     { id: 'h50', icon: '⌛', name: '五十小时', desc: '累计专注 50 小时', ok: c => c.min >= 3000 },
     { id: 'lv5', icon: '🎓', name: '学有所成', desc: '任一学科达到 Lv.5', ok: c => c.maxLv >= 5 },
     { id: 'wave', icon: '🧱', name: '守住了', desc: '击退一次尸潮', ok: c => c.waves >= 1 },
-    { id: 'boss', icon: '👑', name: '黎明', desc: '击败变异母体', ok: c => c.bosses >= 1 },
+    { id: 'boss', icon: '👑', name: '黎明', desc: '击败一个章节 BOSS', ok: c => c.bosses >= 1 },
     { id: 'skill', icon: '⚡', name: '知识就是力量', desc: '释放 20 次知识技能', ok: c => c.skills >= 20 },
     { id: 'dog', icon: '🐕', name: '豆包', desc: '收养一只小狗', ok: c => c.dog },
+    { id: 'ch2', icon: '💉', name: '白色医院', desc: '通关第二章', ok: c => c.ch >= 2 },
+    { id: 'ch3', icon: '⛴️', name: '晨星号', desc: '通关第三章 · 全部主线完成', ok: c => c.ch >= 3 },
+    { id: 'bond', icon: '💬', name: '篝火夜谈', desc: '听完一位队员的全部故事', ok: c => c.bondFull },
+    { id: 'ai', icon: '🤖', name: '学习搭子', desc: '用 AI 从笔记生成知识卡', ok: c => c.ai },
   ];
 
   M.checkAch = function () {
@@ -123,6 +127,9 @@
       maxLv: Math.max(1, ...meta.subjects.map(s => M.subjLv(s.min).lv)),
       waves: meta.stats.waves, bosses: meta.stats.bosses, skills: meta.stats.skills,
       dog: !!meta.stats.dog,
+      ch: Math.max(0, ...Object.keys(meta.chapterClears || {}).filter(k => meta.chapterClears[k] > 0).map(Number)),
+      bondFull: Object.values(meta.storyRead || {}).some(n => n >= 3),
+      ai: !!meta.stats.aiCards,
     };
     const got = [];
     M.ACH.forEach(a => {

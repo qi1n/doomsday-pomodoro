@@ -1,7 +1,7 @@
-const CACHE = 'doomsday-pomo-v2-1';
+const CACHE = 'doomsday-pomo-v3-1';
 const FILES = [
   './', './index.html', './css/style.css', './icon.svg', './manifest.webmanifest',
-  './js/util.js', './js/data.js', './js/pixel.js', './js/store.js', './js/meta.js', './js/cards.js',
+  './js/util.js', './js/data.js', './js/story.js', './js/pixel.js', './js/store.js', './js/meta.js', './js/cards.js', './js/ai.js',
   './js/combat.js', './js/run.js', './js/scene.js', './js/ui.js', './js/main.js',
 ];
 
@@ -13,7 +13,7 @@ self.addEventListener('activate', e => {
 });
 // 联网时优先拿最新文件，离线时用缓存
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).pathname.startsWith('/api/')) return;
   e.respondWith(
     fetch(e.request).then(res => {
       const copy = res.clone();

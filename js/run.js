@@ -22,6 +22,57 @@
     : k === 'scrap' ? 1 + R.perk('scrapBonus') + (R.hasRelic('toolbox') ? 0.5 : 0) : 1;
 
   R.youLook = () => Object.assign({}, meta().profile.look, { wpn: 'pistol' });
+
+  // ---------- 章节 ----------
+  R.chapter = () => {
+    const id = run() ? run().chapter || 1 : G.S.ui.chapter || 1;
+    return D.CHAPTERS.find(c => c.id === id) || D.CHAPTERS[0];
+  };
+  R.chapterUnlocked = id => id === 1 || (meta().chapterClears[id - 1] || 0) > 0;
+  R.storyText = t => {
+    const r = run();
+    const mates = r ? r.team.filter(h => h.id !== 'you').map(h => R.heroDef(h.id).name) : [];
+    return t.replace(/\{队1\}|\{name\}/g, mates[0] || '同伴').replace(/\{队2\}/g, mates[1] || mates[0] || '同伴');
+  };
+  R.diary = function () {
+    const r = run(), ch = R.chapter(), list = ch.diary || D.STORY;
+    return list[Math.min(r.pomo, list.length - 1)];
+  };
+
+  // ---------- 羁绊与篝火夜谈 ----------
+  R.bond = id => meta().bond[id] || 0;
+  R.storiesUnlocked = id => D.BOND_STEPS.filter(s => R.bond(id) >= s).length;
+  R.storiesRead = id => meta().storyRead[id] || 0;
+  R.storyPending = () => {
+    const r = run(); if (!r) return [];
+    return r.team.filter(h => h.id !== 'you' && D.HERO_STORIES[h.id] && R.storiesRead(h.id) < R.storiesUnlocked(h.id)).map(h => h.id);
+  };
+  R.readStory = function (id) {
+    const n = R.storiesRead(id);
+    if (n >= R.storiesUnlocked(id)) return null;
+    const st = D.HERO_STORIES[id][n];
+    meta().storyRead[id] = n + 1;
+    const r = run();
+    if (r) {
+      r.sp += 10;
+      const h = r.team.find(x => x.id === id);
+      if (h) gainXp(h, 8);
+    }
+    R.log('篝火夜谈：' + R.heroDef(id).name + '《' + st.title + '》');
+    G.Meta.checkAch().forEach(a => ui().toast('🏆 成就解锁：' + a.name));
+    G.S.save && G.S.save();
+    return st;
+  };
+  function addBond(r) {
+    const news = [];
+    r.team.forEach(h => {
+      if (h.id === 'you') return;
+      const before = R.storiesUnlocked(h.id);
+      meta().bond[h.id] = R.bond(h.id) + 1;
+      if (R.storiesUnlocked(h.id) > before) news.push(R.heroDef(h.id).name);
+    });
+    return news;
+  }
   R.heroStats = function (h) {
     const r = run();
     let s;
@@ -90,10 +141,11 @@
   // ---------- 开局 ----------
   R.setupPicks = () => U.shuffle(G.Meta.unlockedHeroes()).slice(0, 3).map(h => h.id);
 
-  R.startRun = function (length, starter) {
+  R.startRun = function (length, starter, chapter) {
     const t = meta().talents;
+    chapter = chapter && R.chapterUnlocked(chapter) ? chapter : 1;
     const r = {
-      id: U.uid(), started: Date.now(), length, pomo: 0, phase: 'camp',
+      id: U.uid(), started: Date.now(), length, pomo: 0, phase: 'camp', chapter,
       sp: 20, food: 30 + 15 * (t.food || 0), ammo: 20 + 15 * (t.ammo || 0), scrap: 10 + 10 * (t.scrap || 0),
       hope: 0, team: [], relics: [], buildings: { tent: 0, wall: t.wall ? 1 : 0, garden: 0, bench: 0, clinic: 0, tower: 0 },
       wallHp: 0, atkBonus: 0, weaponBuys: 0, log: [], stats: { kills: 0, battles: 0, waves: 0, focusMin: 0 },
@@ -104,14 +156,15 @@
     r.team.push(R.newHero('you'));
     if (starter) r.team.push(R.newHero(starter));
     r.wallHp = R.wallMax();
-    R.log('新的生存开始了：' + length + ' 个番茄钟的远征');
+    const ch = R.chapter();
+    R.log(ch.sub + '「' + ch.name + '」开始：' + length + ' 个番茄钟的远征');
     G.S.ui.setup = null;
     ui().render();
   };
 
   R.focusPreview = function () {
     const r = run(), n = r.pomo + 1;
-    if (n >= r.length) return '⚠ 完成后：最终决战 · 变异母体';
+    if (n >= r.length) return '⚠ 完成后：最终决战 · ' + D.ENEMIES[R.chapter().boss].name;
     if (n % 4 === 0) return '⚠ 完成后：尸潮来袭（长休息 ' + meta().settings.long + ' 分钟）';
     return '完成后：休息 ' + meta().settings.short + ' 分钟 + 远征';
   };
@@ -139,6 +192,7 @@
     if (quality === 3) gains.push(['进入心流', 8]);
     if (note) gains.push(['写下学习笔记', 5]);
     if (cq && ca) gains.push(['制作知识卡', 3]);
+    if (info.aiCards) gains.push(['🤖 整理 AI 知识卡 ×' + info.aiCards, Math.min(10, info.aiCards * 2)]);
     if (R.talent('sp')) gains.push(['天赋 · 系统亲和', 3 * R.talent('sp')]);
     if (R.perk('spBonus')) gains.push(['队员 · 快速学习', R.perk('spBonus')]);
     if (R.hasRelic('tomato')) gains.push(['🍅 番茄发条', 6]);
@@ -165,6 +219,8 @@
     if (R.hasRelic('belt')) { r.ammo += 6; upkeep.push('子弹带 +6 子弹'); }
     if (b.clinic) { R.healAll(0.1 * b.clinic); upkeep.push('医务室 全队回复 ' + 10 * b.clinic + '%'); }
     r.wallHp = Math.min(R.wallMax(), r.wallHp + Math.round(R.wallMax() * 0.15));
+    const bondNews = addBond(r);
+    if (bondNews.length) upkeep.push('💬 和 ' + bondNews.join('、') + ' 更熟了，今晚篝火边有新故事');
 
     r.reward = { gains, total, honor: { min: info.honorMinutes != null ? info.honorMinutes : info.minutes, subj: honor.subj ? honor.subj.name : '', lvUp: honor.lvUp, rankUp: honor.rankUp, ach: honor.ach, kpGain: honor.kpGain }, upkeep, options: rewardOptions(quality), picked: false };
     r.phase = 'reward';
@@ -256,7 +312,8 @@
 
   // ---------- 敌人编组 ----------
   function encounter(budget, maxN, pomo) {
-    const kinds = Object.keys(D.ENEMIES).filter(k => k !== 'boss' && D.ENEMIES[k].from <= pomo);
+    const pool = R.chapter().pool;
+    const kinds = pool.filter(k => D.ENEMIES[k] && !D.ENEMIES[k].boss && D.ENEMIES[k].from <= pomo);
     const list = []; let left = budget;
     while (list.length < maxN) {
       const ranged = list.filter(k => D.ENEMIES[k].ranged).length;
@@ -265,25 +322,27 @@
       const k = U.pick(opts); list.push(k); left -= D.ENEMIES[k].cost;
     }
     if (!list.length) list.push('walker');
-    const order = { brute: 0, bloater: 1, walker: 2, runner: 3, spitter: 4 };
-    return list.sort((a, b) => order[a] - order[b]);
+    const order = { riot: 0, brute: 0, bloater: 1, walker: 2, diver: 2, runner: 3, crow: 3, nurse: 4, spitter: 4 };
+    return list.sort((a, b) => (order[a] || 2) - (order[b] || 2));
   }
   R.enemySummary = list => {
     const c = {};
     list.forEach(k => { c[k] = (c[k] || 0) + 1; });
     return Object.keys(c).map(k => D.ENEMIES[k].name + ' ×' + c[k]).join(' · ');
   };
-  const scaleNow = () => 1 + 0.07 * run().pomo;
+  const chapBonus = () => 0.15 * (R.chapter().id - 1);
+  const scaleNow = () => 1 + 0.07 * run().pomo + chapBonus();
+  const BOSS_ESCORT = { boss: ['walker', 'walker'], doctor: ['nurse', 'riot'], maw: ['diver', 'crow'] };
 
   function makeThreat(type) {
-    const r = run();
+    const r = run(), ch = R.chapter();
     if (type === 'boss') {
-      const enemies = ['boss', 'walker', 'walker'];
+      const enemies = [ch.boss].concat(BOSS_ESCORT[ch.boss] || ['walker', 'walker']);
       if (r.length >= 12) enemies.push('brute');
-      return { type, enemies, title: '最终决战 · 变异母体', text: '通往市中心的路上全是废墟。母体趴在写字楼顶端，像一坨巨大的、呼吸着的阴影。\n\n它抬起头，看向你。一半是人的脸，另一半是不断蠕动的暗红色组织。\n\n系统最后提示：「挺过这一战，就是黎明。」' };
+      return { type, enemies, title: '最终决战 · ' + D.ENEMIES[ch.boss].name, text: R.storyText(ch.bossText) };
     }
     const night = r.pomo / 4;
-    return { type, enemies: encounter(50 + r.pomo * 14, 8, r.pomo), title: '第 ' + night + ' 夜 · 尸潮来袭', text: '天黑得比往常早。地面开始震动，黑影从三个方向涌向营地。\n\n领头的那只穿着消防服，肩上还挂着半截水带。它们撞上围墙，金属发出刺耳的呻吟。\n\n系统警报：尸潮会先冲击围墙。围墙倒了，就轮到人了。' };
+    return { type, enemies: encounter(50 + r.pomo * 14, 8, r.pomo), title: '第 ' + night + ' 夜 · 尸潮来袭', text: R.storyText(ch.waveText) };
   }
 
   // ---------- 远征地图 ----------
@@ -296,6 +355,22 @@
     rest: { icon: '⛺', name: '安全屋', risk: '安全', places: ['锁着的公寓', '地下室', '消防站'] },
   };
   R.NODE = NODE;
+  const CH_PLACES = {
+    hospital: {
+      loot: ['药房仓库', '住院部储物间', '食堂后厨', '自动售货机走廊', '医护休息室'],
+      fight: ['急诊大厅', '住院部三楼', '输液室', '停车场坡道', '太平间外走廊'],
+      event: ['护士站', '儿科病房', '院史陈列室', '天台花园'],
+      survivor: ['值班室', '放射科铅门后', '锅炉房'],
+      rest: ['ICU 隔离间', '档案室', '配电房'],
+    },
+    harbor: {
+      loot: ['集装箱堆场', '鱼市', '船员宿舍', '港务仓库', '渔具店'],
+      fight: ['三号泊位', '冷库通道', '吊车下面', '防波堤', '海关检查站'],
+      event: ['灯塔', '废弃渔船', '海边小学', '航标站'],
+      survivor: ['灯塔顶层', '拖船驾驶室', '海员俱乐部'],
+      rest: ['救生艇棚', '港务塔楼', '冷库办公室'],
+    },
+  };
 
   function genMap() {
     const r = run();
@@ -312,7 +387,8 @@
       if ((count[k] || 0) >= (k === 'loot' || k === 'fight' || k === 'event' ? 2 : 1)) continue;
       count[k] = (count[k] || 0) + 1;
       const t = NODE[k];
-      const node = { type: k, icon: t.icon, place: U.pick(t.places), name: t.name, risk: t.risk };
+      const cp = CH_PLACES[R.chapter().scene];
+      const node = { type: k, icon: t.icon, place: U.pick((cp && cp[k]) || t.places), name: t.name, risk: t.risk };
       if (k === 'fight') {
         node.enemies = encounter(25 + r.pomo * 10, 6, r.pomo);
         node.desc = R.enemySummary(node.enemies);
@@ -572,8 +648,9 @@
       if (win) { meta().stats.bosses++; G.Meta.checkAch(); G.SFX.play('win'); R.end(true); return; }
       r.hope--;
       r.length++;
-      title = '母体退回了巢穴';
-      text = '小队被冲散了，你们狼狈地撤回营地。\n\n希望 -1。母体也受了伤——再完成一次专注，就能再次发起决战。';
+      const bn = D.ENEMIES[R.chapter().boss].name;
+      title = bn + '暂时退去了';
+      text = '小队被冲散了，你们狼狈地撤回营地。\n\n希望 -1。' + bn + '也受了伤——再完成一次专注，就能再次发起决战。';
     } else if (cfg.type === 'wave') {
       if (win) {
         meta().stats.waves++; r.stats.waves++;
@@ -624,7 +701,7 @@
 
   R.fightThreat = function () {
     const r = run(), t = r.threat; if (!t) return;
-    if (t.type === 'boss') R.startBattle({ type: 'boss', title: t.title, enemies: t.enemies, scale: scaleNow(), bossScale: 0.5 + 0.0625 * r.length });
+    if (t.type === 'boss') R.startBattle({ type: 'boss', title: t.title, enemies: t.enemies, scale: scaleNow(), bossScale: 0.5 + 0.0625 * r.length + chapBonus() });
     else R.startBattle({ type: 'wave', title: t.title, enemies: t.enemies, scale: scaleNow() });
   };
   R.fortify = function () {
@@ -704,15 +781,23 @@
   // ---------- 结束 ----------
   R.end = function (win) {
     const r = run();
-    const shards = r.pomo * 2 + r.stats.waves * 4 + (win ? 20 : 0);
+    const ch = R.chapter();
+    const shards = r.pomo * 2 + r.stats.waves * 4 + (win ? 20 + 10 * (ch.id - 1) : 0);
     meta().shards += shards;
-    meta().runs.unshift({ t: Date.now(), length: r.length, pomo: r.pomo, win, kills: r.stats.kills, focusMin: r.stats.focusMin, team: r.team.map(h => h.id) });
+    let unlockedNext = null;
+    if (win) {
+      const first = !meta().chapterClears[ch.id];
+      meta().chapterClears[ch.id] = (meta().chapterClears[ch.id] || 0) + 1;
+      const nx = D.CHAPTERS.find(c => c.id === ch.id + 1);
+      if (first && nx) unlockedNext = nx;
+    }
+    meta().runs.unshift({ t: Date.now(), length: r.length, pomo: r.pomo, win, kills: r.stats.kills, focusMin: r.stats.focusMin, team: r.team.map(h => h.id), chapter: ch.id });
     if (meta().runs.length > 30) meta().runs.length = 30;
-    r.result = { win, shards };
+    r.result = { win, shards, ending: win ? R.storyText(ch.ending) : null, unlocked: unlockedNext ? unlockedNext.sub + '「' + unlockedNext.name + '」' : null };
     r.phase = 'over';
     r.threat = null; r.node = null; r.map = null;
     G.Timer.clearBreak();
-    R.log(win ? '变异母体被击败，营地迎来黎明' : '希望耗尽，这次生存结束了');
+    R.log(win ? D.ENEMIES[ch.boss].name + '被击败，' + ch.sub + '完成' : '希望耗尽，这次生存结束了');
     G.Meta.checkAch().forEach(a => ui().toast('🏆 成就解锁：' + a.name));
     ui().render();
   };

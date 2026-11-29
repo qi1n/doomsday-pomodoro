@@ -72,7 +72,13 @@
     spitter: { name: '吐酸者', hp: 14, atk: 5, def: 0, spd: 9, cost: 11, from: 2, ranged: true },
     bloater: { name: '胖子', hp: 32, atk: 3, def: 0, spd: 5, cost: 12, from: 3, explode: 6 },
     brute: { name: '屠夫', hp: 60, atk: 9, def: 2, spd: 6, cost: 22, from: 4 },
-    boss: { name: '变异母体', hp: 380, atk: 13, def: 3, spd: 8, cost: 999, from: 99 },
+    nurse: { name: '护士', hp: 16, atk: 3, def: 0, spd: 10, cost: 12, from: 1, healer: true },
+    riot: { name: '防暴丧尸', hp: 30, atk: 5, def: 4, spd: 6, cost: 16, from: 2 },
+    crow: { name: '乌鸦', hp: 9, atk: 4, def: 0, spd: 17, cost: 7, from: 0, fly: true },
+    diver: { name: '水鬼', hp: 38, atk: 7, def: 1, spd: 7, cost: 18, from: 3, drain: 0.4 },
+    boss: { name: '变异母体', hp: 380, atk: 13, def: 3, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, summon: ['walker', 'runner'] } },
+    doctor: { name: '白衣主任', hp: 360, atk: 12, def: 4, spd: 9, cost: 999, from: 99, boss: { every: 3, aoe: 0.45, selfHeal: 0.05, summon: ['nurse', 'nurse'] } },
+    maw: { name: '深海巨口', hp: 420, atk: 14, def: 3, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.6, summon: ['crow', 'crow', 'diver'] } },
   };
 
   D.RELICS = {

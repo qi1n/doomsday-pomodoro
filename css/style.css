@@ -261,9 +261,67 @@ summary { cursor: pointer; color: var(--blue); font-size: 12px; }
 
 .foot { text-align: center; color: var(--dim); font-size: 11px; margin: 20px 0; }
 
+/* ---------- 章节 ---------- */
+.chaps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.chap { display: flex; gap: 8px; align-items: center; text-align: left; padding: 8px; }
+.chap div { min-width: 0; }
+.chap small { display: block; color: var(--dim); font-size: 10px; }
+.chap b { display: block; color: var(--green); font-size: 13px; }
+.chap span { display: block; color: var(--dim); font-size: 11px; line-height: 1.35; margin-top: 2px; }
+.chap.on { border-color: var(--amber); background: #2a2a1a; }
+.chap.on b { color: var(--amber); }
+.chap.lock img { filter: brightness(0) opacity(.5); }
+.chap-list { display: flex; flex-direction: column; gap: 6px; }
+.chap-row { display: flex; gap: 10px; align-items: center; font-size: 12px; }
+.chap-row small { display: block; color: var(--dim); font-size: 11px; }
+.chap-row.lock { opacity: .5; }
+.chap-row.lock img { filter: brightness(0) opacity(.5); }
+.unlock-line { border: 2px dashed var(--amber); color: var(--amber); padding: 8px 12px; margin: 0 0 12px; font-size: 13px; }
+
+/* ---------- 篝火夜谈 / 队员档案 ---------- */
+.fireside { border-color: #7a5a30; background: linear-gradient(180deg, #1f1a12, var(--panel)); }
+.story-btn { display: inline-flex; align-items: center; gap: 6px; }
+.story-btn .portrait { border-width: 1px; }
+.story-modal .sm-head { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
+.story-modal h3 small { font-weight: normal; font-size: 11px; }
+.story-modal p.tiny { margin: 2px 0; }
+.hs-story { border: 2px solid var(--line); background: var(--panel2); padding: 6px 10px; margin: 6px 0; font-size: 12px; }
+.hs-story summary { cursor: pointer; color: var(--amber); }
+.hs-story .story-text { margin: 8px 0 2px; }
+.hs-story.lock { color: var(--dim); border-style: dashed; }
+button.hero-mini { padding: 4px 2px; background: transparent; box-shadow: none; border-color: transparent; }
+button.hero-mini:hover:not(:disabled) { border-color: var(--line); }
+.bond-dots { font-style: normal; color: var(--amber); font-size: 8px; letter-spacing: 1px; }
+
+/* ---------- 衣柜 ---------- */
+.wardrobe { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.outfit { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; text-align: center; }
+.outfit b { font-size: 12px; }
+.outfit small { color: var(--dim); font-size: 10px; line-height: 1.25; }
+.outfit.on { border-color: var(--amber); background: #2a2a1a; }
+.outfit.lock img { filter: brightness(0) opacity(.45); }
+.outfit.lock b { color: var(--dim); }
+
+/* ---------- AI ---------- */
+.ai-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 2px 0 8px; }
+.ai-btn { border-color: var(--purple); color: var(--purple); }
+.ai-btn:hover:not(:disabled) { border-color: var(--purple) !important; color: #d0b8f8 !important; }
+.ai-card { border-color: #5a4a7a; }
+.form-grid.ai-form { grid-template-columns: auto minmax(0, 420px); justify-content: stretch; }
+.ai-card a { color: var(--purple); }
+.btn.ghost { border-color: transparent; box-shadow: none; background: transparent; color: var(--dim); text-decoration: none; }
+.modal.wide { max-width: 640px; }
+.pv-list { max-height: 52vh; overflow-y: auto; }
+.pv-row { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; border-bottom: 1px dashed var(--line); padding: 4px 0; }
+.pv-row input[type=checkbox] { width: auto; margin-top: 12px; }
+.pv-row input { margin: 2px 0; padding: 5px 8px; font-size: 12px; }
+.pv-row .pv-q { color: var(--green); }
+.spinner { width: 28px; height: 28px; margin: 14px auto; border: 4px solid var(--line); border-top-color: var(--purple); animation: spin 1s steps(8) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; }
-  .cards3 { grid-template-columns: 1fr; }
+  .cards3, .chaps { grid-template-columns: 1fr; }
   .two, .profile { grid-template-columns: 1fr; }
   .timer.big { font-size: 48px; }
   .stats { margin-left: 0; }

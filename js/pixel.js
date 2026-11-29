@@ -31,18 +31,54 @@
     spitter: [{ skin: '#9ab060', hair: '#3a3a2a', hs: 5, cloth: '#5a6a3a', pants: '#3a3a2a' }],
     bloater: [{ skin: '#7a9060', hair: '#3a3a2a', hs: 5, cloth: '#8a8a6a', pants: '#4a4a3a' }],
     brute: [{ skin: '#6a8050', hair: '#2a2a20', hs: 5, cloth: '#b0a090', pants: '#3a2a2a' }],
+    nurse: [{ skin: '#a0b490', hair: '#3a2a20', hs: 3, cloth: '#e8e8f0', pants: '#e8e8f0' }],
+    riot: [{ skin: '#7a9068', hair: '#2a2a20', hs: 5, cloth: '#2a3040', pants: '#20242c' }],
+    diver: [{ skin: '#8ab0b0', hair: '#203030', hs: 1, cloth: '#304050', pants: '#203040' }],
+    doctor: [{ skin: '#9aa890', hair: '#c8c0b0', hs: 0, cloth: '#f0f0f0', pants: '#4a4a5a' }],
+  };
+
+  // 服装：改底色 + 三个叠加时机（back 在身体之前 / torso 躯干之后 / head 头部之后）
+  const OUTFIT = {
+    school: { cloth: '#f0f0f0', pants: '#2a3a6a',
+      torso: (r, p, o) => { r(o.tx, o.ty, o.tw, 1, '#2a3a6a'); p(o.tx + 3, o.ty + 1, '#d03030'); p(o.tx + 2, o.ty + 2, '#d03030'); p(o.tx + 3, o.ty + 2, '#d03030'); p(o.tx + 3, o.ty + 3, '#b02020'); } },
+    hoodie: { cloth: '#7a8aa0',
+      torso: (r, p, o) => { r(o.tx + 1, o.ty + 3, o.tw - 2, 1, '#5a6a80'); p(o.tx + 2, o.ty + 1, '#f0f0f0'); p(o.tx + 4, o.ty + 1, '#f0f0f0'); },
+      head: (r, p, o) => { r(o.H - 1, o.hy - 2, 7, 2, '#7a8aa0'); r(o.H - 1, o.hy, 2, 6, '#7a8aa0'); r(o.H + 5, o.hy - 1, 1, 2, '#5a6a80'); } },
+    raincoat: { cloth: '#f0c830', pants: '#3a3a5a',
+      torso: (r, p, o) => { r(o.tx, o.ty + o.th, o.tw, 1, '#f0c830'); p(o.tx + 3, o.ty + 1, '#c09820'); p(o.tx + 3, o.ty + 3, '#c09820'); },
+      head: (r, p, o) => { r(o.H - 1, o.hy - 2, 8, 2, '#f0c830'); r(o.H - 1, o.hy, 2, 6, '#f0c830'); r(o.H + 6, o.hy - 1, 1, 2, '#c09820'); } },
+    camo: { cloth: '#5a6a3a', pants: '#4a5a30',
+      torso: (r, p, o) => { p(o.tx + 1, o.ty + 1, '#3a4a2a'); p(o.tx + 4, o.ty + 2, '#7a7a4a'); p(o.tx + 2, o.ty + 4, '#3a4a2a'); p(o.tx + 5, o.ty + 4, '#3a4a2a'); },
+      head: (r, p, o) => { r(o.H, o.hy - 2, 6, 2, '#4a5a30'); r(o.H - 1, o.hy - 1, 8, 1, '#3a4a28'); p(o.H + 2, o.hy - 2, '#6a7a40'); } },
+    lab: { cloth: '#f0f0f0',
+      torso: (r, p, o) => { r(o.tx, o.ty + o.th, o.tw, 2, '#f0f0f0'); r(o.tx + 2, o.ty, 1, 3, '#b8b8b8'); p(o.tx + 4, o.ty + 1, '#3060c0'); } },
+    scholar: { cloth: '#202028', pants: '#202028',
+      torso: (r, p, o) => { r(o.tx - 1, o.ty + o.th, o.tw + 2, 3, '#202028'); r(o.tx, o.ty, o.tw, 1, '#c0a030'); },
+      head: (r, p, o) => { r(o.H - 1, o.hy - 2, 8, 1, '#151518'); r(o.H + 1, o.hy - 1, 4, 1, '#151518'); p(o.H + 7, o.hy - 1, '#e0c040'); p(o.H + 7, o.hy, '#e0c040'); } },
+    hanfu: { cloth: '#f0d8e0', pants: '#c06070',
+      torso: (r, p, o) => { p(o.tx + 2, o.ty, '#c06070'); p(o.tx + 3, o.ty + 1, '#c06070'); p(o.tx + 4, o.ty + 2, '#c06070'); r(o.tx, o.ty + 3, o.tw, 1, '#c06070'); r(o.tx - 1, o.ty + o.th, o.tw + 2, 3, '#f0d8e0'); r(o.tx - 1, o.ty + o.th + 2, o.tw + 2, 1, '#c06070'); },
+      head: (r, p, o) => { p(o.H, o.hy - 2, '#e0c040'); p(o.H - 1, o.hy - 3, '#e0c040'); p(o.H - 2, o.hy - 3, '#d03050'); } },
+    crown: {
+      back: (r, p, o) => { r(o.tx - 2, o.ty, 2, 9, '#a02030'); r(o.tx - 3, o.ty + 4, 1, 5, '#801828'); },
+      head: (r, p, o) => { r(o.H + 1, o.hy - 2, 4, 1, '#f0c040'); p(o.H + 1, o.hy - 3, '#f0c040'); p(o.H + 3, o.hy - 3, '#f0c040'); p(o.H + 4, o.hy - 3, '#f0c040'); p(o.H + 2, o.hy - 2, '#e03050'); } },
+    astro: { cloth: '#e8e8e8', pants: '#e0e0e0',
+      torso: (r, p, o) => { p(o.tx + 2, o.ty + 2, '#d03030'); p(o.tx + 3, o.ty + 2, '#30a0d0'); r(o.tx, o.ty + 4, o.tw, 1, '#b0b0b8'); },
+      head: (r, p, o) => { r(o.H - 1, o.hy - 2, 8, 1, '#d0d8e0'); r(o.H - 1, o.hy - 1, 1, 9, '#d0d8e0'); r(o.H + 6, o.hy - 1, 1, 9, '#d0d8e0'); r(o.H + 2, o.hy + 1, 4, 4, 'rgba(120,180,255,.45)'); p(o.H + 4, o.hy + 1, '#ffffff'); } },
   };
   P.zlook = (kind, i) => { const arr = ZLOOK[kind] || ZLOOK.walker; return arr[(i || 0) % arr.length]; };
 
   function drawHuman(x, L, pose, f, Z) {
     const r = (px, py, w, h, c) => { x.fillStyle = c; x.fillRect(px + OX, py, w, h); };
     const p = (px, py, c) => r(px, py, 1, 1, c);
-    const skin = L.skin, hair = L.hair, cl = L.cloth, pa = L.pants || '#3a3a4a', shoe = '#1a1a1a';
+    const O = (!Z && L.outfit && OUTFIT[L.outfit]) || null;
+    const skin = L.skin, hair = L.hair, shoe = '#1a1a1a';
+    const cl = (O && O.cloth) || L.cloth, pa = (O && O.pants) || L.pants || '#3a3a4a';
     const clD = U.shade(cl, -0.3), skD = U.shade(skin, -0.2);
     const kind = Z || '';
     let by = 0, hx = 0;
     const sit = pose === 'study';
-    if ((pose === 'idle' || pose === 'walk') && f % 2) by = 1;
+    if ((pose === 'idle' || pose === 'walk' || pose === 'read') && f % 2) by = 1;
+    if (pose === 'cheer' && f % 2) by = -1;
     if (sit) by = 2;
     if (pose === 'hurt') hx = -1;
     if (kind === 'runner') hx += 1;
@@ -60,8 +96,12 @@
     if (kind === 'bloater') { tx = 3; tw = 10; ty = ay - 1; th = 7; }
     if (kind === 'runner') { tx = 6; tw = 5; }
 
+    if (O && O.back) O.back(r, p, { tx, ty, tw, th });
+
     // 后臂
-    if (Z) r(10, ay + 2, 5, 1, skD);
+    if (kind === 'riot') r(5, ay + 1, 1, 4, clD);
+    else if (Z) r(10, ay + 2, 5, 1, skD);
+    else if (pose === 'cheer') { r(4, ay - 3, 1, 3, clD); p(4, ay - 4, skD); }
     else if (pose === 'walk') { const s = f % 4 === 0 ? -1 : f % 4 === 2 ? 1 : 0; r(4 + s, ay, 1, 4, clD); p(4 + s, ay + 4, skD); }
     else { r(4, ay, 1, 4, clD); p(4, ay + 4, skD); }
 
@@ -70,7 +110,12 @@
     if (Z) { p(tx + 2, ty + 2, skin); p(tx + 4, ty + 4, skin); p(tx + 1, ty + 4, '#6a2020'); }
     if (kind === 'bloater') { r(tx + 3, ty + 2, 5, 3, U.shade(skin, 0.1)); p(tx + 5, ty + 3, '#5a7040'); }
     if (kind === 'brute') { r(tx + 1, ty + 1, tw - 2, th - 2, '#c0b0a0'); p(tx + 3, ty + 2, '#8a2020'); p(tx + 2, ty + 3, '#8a2020'); }
-    if (!Z && L.wpn === 'med') { p(tx + 3, ty + 1, '#d03030'); p(tx + 2, ty + 2, '#d03030'); p(tx + 3, ty + 2, '#d03030'); p(tx + 4, ty + 2, '#d03030'); p(tx + 3, ty + 3, '#d03030'); }
+    if (!Z && L.wpn === 'med' && !O) { p(tx + 3, ty + 1, '#d03030'); p(tx + 2, ty + 2, '#d03030'); p(tx + 3, ty + 2, '#d03030'); p(tx + 4, ty + 2, '#d03030'); p(tx + 3, ty + 3, '#d03030'); }
+    if (O && O.torso) O.torso(r, p, { tx, ty, tw, th });
+    if (kind === 'riot') { r(tx + 1, ty, tw - 1, 3, '#4a5468'); r(tx + 1, ty + 3, tw - 1, 1, '#1a1e28'); }
+    if (kind === 'nurse') { r(tx, ty + th, tw, 2, '#e8e8f0'); p(tx + 3, ty + 1, '#d06070'); }
+    if (kind === 'diver') { r(tx, ty + 2, tw, 1, '#507088'); p(tx + 2, ty + th, '#80b0d0'); }
+    if (kind === 'doctor') { r(tx, ty + th, tw, 3, '#f0f0f0'); r(tx + 2, ty, 1, 4, '#b0b0b0'); r(tx + 3, ty + 1, 2, 1, '#303030'); p(tx + 4, ty + 3, '#303030'); p(tx + 1, ty + 4, '#8a2020'); p(tx + 4, ty + 5, '#8a2020'); }
 
     // 头
     const hy = 2 + by, H = 5 + hx;
@@ -89,8 +134,13 @@
       p(H + 4, hy + 3, '#ff4030'); p(H + 2, hy + 3, '#601010');
       r(H + 3, hy + 5, 3, 1, '#3a1010');
       if (pose === 'attack') r(H + 3, hy + 5, 3, 2, '#3a1010');
+      if (kind === 'riot') { r(H - 1, hy - 2, 8, 4, '#3a4050'); r(H + 2, hy + 2, 5, 2, 'rgba(150,190,210,.55)'); }
+      if (kind === 'nurse') { r(H + 1, hy - 2, 4, 1, '#f0f0f0'); p(H + 2, hy - 2, '#d03030'); }
+      if (kind === 'diver') { r(H + 1, hy + 2, 5, 2, '#202830'); p(H + 3, hy + 2, '#80c0e0'); p(H + 5, hy + 2, '#80c0e0'); p(H - 1, hy + 8, '#80b0d0'); }
+      if (kind === 'doctor') { r(H + 1, hy - 1, 3, 2, '#e8e8e8'); p(H + 2, hy - 1, '#a0c0e0'); r(H + 1, hy + 3, 5, 1, '#303030'); }
     } else {
-      p(H + 2, hy + 3, '#101010'); p(H + 4, hy + 3, '#101010');
+      const ey = pose === 'read' || sit ? hy + 4 : hy + 3;
+      p(H + 2, ey, '#101010'); p(H + 4, ey, '#101010');
       p(H + 4, hy + 5, skD);
       if (pose === 'hurt') { p(H + 2, hy + 3, skD); r(H + 3, hy + 5, 2, 1, '#6a3030'); }
       const ac = L.accColor;
@@ -99,10 +149,18 @@
       if (L.acc === 3) { r(H, hy - 2, 6, 2, ac || clD); r(H + 5, hy - 1, 3, 1, ac || clD); }
       if (L.acc === 4) { p(H + 1, hy - 2, '#f8a0c0'); p(H, hy - 1, '#f8a0c0'); p(H + 2, hy - 1, '#f8a0c0'); p(H + 1, hy - 1, '#ffe060'); }
       if (L.acc === 5) { r(H + 2, hy + 5, 4, 2, hair); p(H + 4, hy + 5, '#3a2a20'); }
+      if (O && O.head) O.head(r, p, { H, hy });
     }
 
     // 前臂与武器
-    if (Z) {
+    if (kind === 'riot') {
+      const sx = pose === 'attack' ? 13 : 11;
+      r(sx, ay - 2, 3, 9, '#5a6878'); r(sx, ay - 2, 1, 9, '#8a98a8'); r(sx + 1, ay + 1, 1, 2, '#2a3040');
+    } else if (kind === 'doctor') {
+      r(11, ay + 1, 3, 1, skin);
+      if (pose === 'attack') { r(14, ay, 5, 2, '#d0e8f0'); r(19, ay, 1, 1, '#c0c0c0'); r(14, ay, 1, 2, '#8a2030'); }
+      else { r(13, ay - 3, 2, 5, '#d0e8f0'); p(13, ay - 4, '#c0c0c0'); }
+    } else if (Z) {
       if (pose === 'attack') r(11, ay, 6, 2, skin); else r(11, ay + 1, 4, 1, skin);
       p(pose === 'attack' ? 16 : 14, ay + 1, skD);
       if (kind === 'brute') { r(15, ay - 2, 1, 3, '#7a6a5a'); r(15, ay - 4, 3, 2, '#c0c8d0'); }
@@ -110,6 +168,12 @@
       r(11, ay + 1, 3, 1, cl); p(14, ay + 1, skin); weapon(r, p, L.wpn, 14, ay + 1, true);
     } else if (sit) {
       r(11, ay + 2, 2, 1, cl); p(13, ay + 2 - (f % 2), skin); p(14, ay + 1 - (f % 2), '#e0c040');
+    } else if (pose === 'cheer') {
+      r(11, ay - 3, 1, 3, cl); p(11, ay - 4, skin);
+    } else if (pose === 'wave') {
+      if (f % 2) { r(11, ay - 3, 1, 3, cl); p(11, ay - 4, skin); } else { r(12, ay - 3, 1, 3, cl); p(13, ay - 4, skin); }
+    } else if (pose === 'read') {
+      r(11, ay + 1, 2, 1, cl); r(12, ay - 1, 4, 3, '#e8dcb0'); r(13, ay - 1, 1, 3, '#8a4a2a'); p(f % 2 ? 15 : 12, ay, '#b0a080');
     } else if (pose === 'work') {
       if (f % 2) { r(11, ay - 2, 1, 3, cl); p(11, ay - 3, skin); weapon(r, p, L.wpn, 11, ay - 3, true); }
       else { r(11, ay + 1, 3, 1, cl); p(14, ay + 1, skin); weapon(r, p, L.wpn, 14, ay + 1, true); }
@@ -137,7 +201,7 @@
     }
   }
 
-  function lookKey(L) { return [L.skin, L.hair, L.hs, L.cloth, L.pants, L.acc, L.accColor, L.wpn].join('|'); }
+  function lookKey(L) { return [L.skin, L.hair, L.hs, L.cloth, L.pants, L.acc, L.accColor, L.wpn, L.outfit || ''].join('|'); }
 
   // 返回 {c, ax, ay}：ax/ay 为脚底中心在画布里的坐标
   P.char = function (L, pose, f, zkind) {
@@ -198,6 +262,77 @@
     return s;
   };
 
+  // ---------- 乌鸦（飞行，ay 为离地前的悬停基准） ----------
+  P.crow = function (f) {
+    const key = 'crow:' + (f % 2);
+    let s = cache.get(key);
+    if (s) return s;
+    const c = mk(13, 9), x = c.getContext('2d');
+    const r = (px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px, py, w, h); };
+    r(3, 4, 6, 2, '#1a1a22'); r(8, 3, 3, 2, '#1a1a22'); p2(10, 3, '#ff3020'); r(11, 4, 2, 1, '#d0a030');
+    if (f % 2) { r(2, 1, 4, 3, '#2a2a34'); r(1, 0, 2, 1, '#2a2a34'); } else { r(2, 6, 4, 2, '#2a2a34'); r(1, 7, 2, 1, '#2a2a34'); }
+    r(0, 4, 3, 1, '#1a1a22');
+    function p2(px, py, col) { r(px, py, 1, 1, col); }
+    s = { c: outline(c), ax: 7, ay: 10 };
+    cache.set(key, s);
+    return s;
+  };
+
+  // ---------- BOSS：深海巨口 ----------
+  P.maw = function (f) {
+    const key = 'maw:' + (f % 4);
+    let s = cache.get(key);
+    if (s) return s;
+    const W = 50, H = 40, c = mk(W, H), x = c.getContext('2d');
+    const p = (px, py, col) => { x.fillStyle = col; x.fillRect(px, py, 1, 1); };
+    const open = f % 4 < 2 ? 1 : 0;
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+      const dx = (xx - 26) / 22, dy = (yy - 24) / 14;
+      const d = dx * dx + dy * dy;
+      if (d < 1) {
+        let col = d > 0.75 ? '#1a3040' : '#2a4a5a';
+        if (yy > 28) col = '#5a7a80';
+        if (((xx * 11 + yy * 7) % 19) === 0) col = '#3a6070';
+        p(xx, yy, col);
+      }
+    }
+    // 尾鳍
+    for (let i = 0; i < 9; i++) { p(47 + (i % 3), 18 + i, '#1a3040'); p(48, 16 + i, '#2a4a5a'); }
+    // 嘴
+    const my = 25, mh = 5 + open * 4;
+    for (let yy = 0; yy < mh; yy++) for (let xx = 0; xx < 18 - yy; xx++) p(4 + xx + yy, my - (mh >> 1) + yy, '#100810');
+    for (let i = 0; i < 8; i++) { p(6 + i * 2, my - (mh >> 1), '#e8e0d0'); p(7 + i * 2, my - (mh >> 1) + mh - 1, '#e8e0d0'); }
+    // 眼和灯笼
+    p(20, 16, '#ffe040'); p(21, 16, '#ffe040'); p(20, 17, '#a08020');
+    const lx = 10 + Math.round(Math.sin(f) * 1);
+    for (let i = 0; i < 8; i++) p(22 - i, 10 - Math.round(i * 0.8), '#2a4a5a');
+    p(lx + 4, 3, '#fff8a0'); p(lx + 5, 3, '#fff8a0'); p(lx + 4, 4, '#ffd040'); p(lx + 5, 4, '#ffd040');
+    p(lx + 3, 3, 'rgba(255,240,160,.5)'); p(lx + 6, 4, 'rgba(255,240,160,.5)');
+    s = { c: outline(c), ax: 26, ay: H + 1 };
+    cache.set(key, s);
+    return s;
+  };
+
+  // ---------- BOSS：白衣主任（放大的人形） ----------
+  P.doctor = function (f, pose) {
+    const key = 'doc:' + f + ':' + pose;
+    let s = cache.get(key);
+    if (s) return s;
+    const b = P.char(ZLOOK.doctor[0], pose || 'idle', f, 'doctor');
+    s = { c: scaled(b.c, 2), ax: b.ax * 2, ay: b.ay * 2 };
+    cache.set(key, s);
+    return s;
+  };
+
+  // 统一的敌人精灵入口（场景用）
+  P.enemy = function (kind, pose, f, i) {
+    if (kind === 'boss') return P.boss(f);
+    if (kind === 'maw') return P.maw(f);
+    if (kind === 'doctor') return P.doctor(f % 2, pose);
+    if (kind === 'crow') return P.crow(f);
+    return P.char(P.zlook(kind, i), pose, f, kind);
+  };
+
   // ---------- 小狗 豆包 ----------
   P.dog = function (f, pose) {
     const key = 'dog:' + f + ':' + pose;
@@ -253,6 +388,20 @@
       if (L.acc === 3) { r(2, 1, 8, 2, L.accColor || U.shade(L.cloth, -0.3)); }
       if (L.acc === 4) { p(8, 2, '#f8a0c0'); p(9, 1, '#f8a0c0'); p(9, 2, '#ffe060'); }
       if (L.acc === 5) { r(3, 7, 6, 2, hair); p(5, 7, '#3a2020'); p(6, 7, '#3a2020'); }
+      const o = L.outfit;
+      if (o) {
+        const O = OUTFIT[o] || {};
+        if (O.cloth) r(2, 9, 8, 3, O.cloth);
+        if (o === 'school') { p(5, 10, '#d03030'); p(6, 10, '#d03030'); p(6, 11, '#b02020'); r(2, 9, 3, 1, '#2a3a6a'); r(7, 9, 3, 1, '#2a3a6a'); }
+        if (o === 'hoodie') { r(2, 1, 8, 2, '#7a8aa0'); r(2, 3, 1, 6, '#7a8aa0'); r(9, 3, 1, 6, '#7a8aa0'); }
+        if (o === 'raincoat') { r(2, 1, 8, 2, '#f0c830'); r(2, 3, 1, 6, '#f0c830'); r(9, 3, 1, 6, '#f0c830'); }
+        if (o === 'camo') { r(2, 1, 8, 2, '#4a5a30'); r(1, 3, 10, 1, '#3a4a28'); p(4, 10, '#3a4a2a'); p(8, 11, '#3a4a2a'); }
+        if (o === 'lab') { r(5, 9, 2, 3, '#b8b8b8'); p(8, 10, '#3060c0'); }
+        if (o === 'scholar') { r(1, 1, 10, 1, '#151518'); r(3, 2, 6, 1, '#151518'); p(10, 2, '#e0c040'); p(10, 3, '#e0c040'); }
+        if (o === 'hanfu') { p(5, 9, '#c06070'); p(6, 10, '#c06070'); p(7, 11, '#c06070'); p(3, 1, '#e0c040'); p(2, 0, '#d03050'); }
+        if (o === 'crown') { r(4, 0, 4, 1, '#f0c040'); p(4, 0, '#f0c040'); p(6, 0, '#e03050'); r(0, 9, 2, 3, '#a02030'); r(10, 9, 2, 3, '#a02030'); }
+        if (o === 'astro') { r(2, 2, 8, 1, '#d0d8e0'); r(2, 2, 1, 8, '#d0d8e0'); r(9, 2, 1, 8, '#d0d8e0'); r(4, 4, 4, 3, 'rgba(120,180,255,.4)'); p(7, 4, '#ffffff'); }
+      }
       return c.toDataURL();
     });
   };
@@ -263,6 +412,9 @@
   P.zombieURL = function (kind, scale) {
     return toURL('zu:' + kind + scale, () => {
       if (kind === 'boss') return scaled(P.boss(0).c, Math.max(1, (scale || 3) - 2)).toDataURL();
+      if (kind === 'maw') return scaled(P.maw(0).c, Math.max(1, (scale || 3) - 2)).toDataURL();
+      if (kind === 'doctor') return scaled(P.char(ZLOOK.doctor[0], 'idle', 0, 'doctor').c, Math.max(1, (scale || 3) - 1)).toDataURL();
+      if (kind === 'crow') return scaled(P.crow(0).c, scale || 3).toDataURL();
       return scaled(P.char(P.zlook(kind, 0), 'idle', 0, kind).c, scale || 3).toDataURL();
     });
   };

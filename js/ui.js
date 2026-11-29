@@ -126,13 +126,27 @@
 
   function setupView() {
     const ui = S().ui;
-    if (!ui.setup) ui.setup = { length: 8, picks: R().setupPicks(), pick: null };
+    if (!ui.setup) {
+      const top = D.CHAPTERS.filter(c => R().chapterUnlocked(c.id)).pop();
+      const fresh = top && !meta().chapterClears[top.id] ? top.id : (ui.chapter || 1);
+      ui.setup = { length: 8, picks: R().setupPicks(), pick: null, chapter: R().chapterUnlocked(fresh) ? fresh : 1 };
+    }
     const st = ui.setup;
     if (!st.pick) st.pick = st.picks[0];
+    ui.chapter = st.chapter;
     const lens = [[4, '短途', '约 2 小时 · 直接决战'], [8, '标准', '约 4 小时 · 1 次尸潮'], [12, '远征', '约 6 小时 · 2 次尸潮']];
     const first = !meta().sessions.length && !meta().runs.length;
-    return '<section class="card">' + head(first ? '序章 · 醒来' : '新的生存', 'NEW RUN') +
-      '<p class="story-text">' + esc(first ? D.STORY[0].text : '你又一次在废墟里醒来。上一次的记忆还在——你学过的一切，都还在。\n\n系统：「知识战力已继承。选择这次远征的长度和第一位同伴。」') + '</p>' +
+    const ch = D.CHAPTERS.find(c => c.id === st.chapter);
+    const intro = first ? D.STORY[0].text : ch.diary ? ch.diary[0].text : '你又一次在废墟里醒来。上一次的记忆还在——你学过的一切，都还在。\n\n系统：「知识战力已继承。选择这次远征的长度和第一位同伴。」';
+    const chaps = D.CHAPTERS.map(c => {
+      const ok = R().chapterUnlocked(c.id), clr = meta().chapterClears[c.id] || 0;
+      return '<button class="chap' + (st.chapter === c.id ? ' on' : '') + (ok ? '' : ' lock') + '" data-a="setupChap" data-v="' + c.id + '"' + (ok ? '' : ' disabled') + '>' +
+        img(P.zombieURL(c.boss, 3), 44, 'body') + '<div><small>' + c.sub + (clr ? ' · 通关 ×' + clr : '') + '</small><b>' + (ok ? esc(c.name) : '🔒 ' + esc(c.name)) + '</b>' +
+        '<span>' + (ok ? esc(c.desc) : '通关' + D.CHAPTERS[c.id - 2].sub + '后解锁') + '</span></div></button>';
+    }).join('');
+    return '<section class="card">' + head(first ? '序章 · 醒来' : ch.sub + ' · ' + esc(ch.name), 'NEW RUN') +
+      '<p class="story-text">' + esc(intro) + '</p>' +
+      '<h3 class="sub">主线章节</h3><div class="chaps">' + chaps + '</div>' +
       '<h3 class="sub">远征长度（一次远征 = 若干个番茄钟）</h3><div class="seg">' +
       lens.map(l => '<button class="' + (st.length === l[0] ? 'on' : '') + '" data-a="setupLen" data-v="' + l[0] + '"><b>' + l[1] + ' · ' + l[0] + ' 钟</b><small>' + l[2] + '</small></button>').join('') + '</div>' +
       '<h3 class="sub">选择第一位同伴</h3><div class="cards3">' + st.picks.map(id => heroCard(R().heroDef(id), 'setupPick', st.pick === id)).join('') + '</div>' +
@@ -155,27 +169,42 @@
       '<p class="tiny dim">每完成一次专注 +1 碎片，每局结束时按进度再结算。天赋永久生效。</p>' + rows + '</section>';
   }
 
-  function campText(r) {
-    const st = D.STORY[Math.min(r.pomo, D.STORY.length - 1)];
-    const names = r.team.filter(h => h.id !== 'you').map(h => R().heroDef(h.id).name);
-    const fb = ['身边的人', '另一个人', '有人'];
-    return { title: st.title, text: st.text.replace(/\{队(\d)\}/g, (m, d) => names[d - 1] || fb[d - 1] || '有人') };
+  function campText() {
+    const st = R().diary();
+    return { title: st.title, text: R().storyText(st.text) };
+  }
+
+  // 篝火夜谈：羁绊达到门槛的队员会讲自己的故事
+  function storyPanel() {
+    const ids = R().storyPending();
+    if (!ids.length) return '';
+    return '<section class="card fireside">' + head('💬 篝火夜谈', 'STORIES') +
+      '<p class="tiny dim">一起度过的番茄钟越多，大家越愿意说起自己的过去。听一个故事：SP +10，队员经验 +8。</p><div class="chips">' +
+      ids.map(id => { const d = R().heroDef(id); return '<button class="chip-btn story-btn" data-a="story" data-v="' + id + '">' + portrait(d.look, 22) + ' 听' + esc(d.name) + '讲（' + (R().storiesRead(id) + 1) + '/3）</button>'; }).join('') +
+      '</div></section>';
+  }
+  function showStory(id, st, idx) {
+    const d = R().heroDef(id);
+    const m = UI.modal('<div class="story-modal"><div class="sm-head">' + portrait(d.look, 56) + img(P.charURL(d.look, 'read', 0, 3), 66, 'body') +
+      '<div><small class="dim">' + esc(d.name) + ' 的故事 · ' + (idx + 1) + '/3</small><h3>' + esc(st.title) + '</h3></div></div>' +
+      '<p class="story-text">' + esc(st.text) + '</p><div class="btn-row end"><button class="primary" data-m="ok">火堆噼啪作响</button></div></div>');
+    m.el.addEventListener('click', e => { if (e.target.closest('[data-m]') || e.target === m.el) m.close(); });
   }
 
   function campView() {
     const r = run(), set = meta().settings, ui = S().ui;
-    const st = campText(r);
+    const st = campText();
     const subj = meta().subjects.map(s => {
       const lv = G.Meta.subjLv(s.min).lv;
       return '<button class="chip-btn' + (meta().lastSubject === s.id ? ' on' : '') + '" data-a="subject" data-v="' + s.id + '" style="--c:' + s.color + '">' + esc(s.name) + ' <small>Lv.' + lv + '</small></button>';
     }).join('');
     const lens = [15, 25, 30, 45, 50].map(m => '<option value="' + m + '"' + (set.focus === m ? ' selected' : '') + '>' + m + ' 分钟</option>').join('');
-    let html = '<section class="card">' + head(esc(st.title), '第 ' + (r.pomo + 1) + ' / ' + r.length + ' 钟') +
+    let html = '<section class="card">' + head(esc(st.title), R().chapter().sub + ' · 第 ' + (r.pomo + 1) + ' / ' + r.length + ' 钟') +
       '<p class="story-text">' + esc(st.text) + '</p>' +
       '<div class="focus-setup"><div class="label">这一钟学什么？</div><div class="chips">' + subj + '</div>' +
       '<input id="goalInput" maxlength="60" placeholder="这一钟的小目标（可选），例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
       '<div class="btn-row"><button class="primary big" data-a="startFocus">▶ 开始专注</button><select data-c="focusLen" title="专注时长">' + lens + '</select></div>' +
-      '<div class="preview">' + esc(R().focusPreview()) + '</div></div></section>';
+      '<div class="preview">' + esc(R().focusPreview()) + '</div></div></section>' + storyPanel();
     const sub = ui.sub || 'shop';
     const st2 = k => sub === k ? ' on' : '';
     html += '<section class="card"><div class="subtabs"><button class="' + st2('shop') + '" data-a="sub" data-v="shop">系统商城 · SP</button><button class="' + st2('build') + '" data-a="sub" data-v="build">营地建设 · 材料</button><button class="' + st2('team') + '" data-a="sub" data-v="team">招募幸存者 · 食物</button></div>';
@@ -218,7 +247,8 @@
     return '<section class="card">' + head('✓ 专注完成', 'REFLECT') +
       '<p class="dim">📚 ' + esc(subjName(info.subjectId)) + (info.goal ? ' · 目标：' + esc(info.goal) : '') + (info.distractions ? ' · 分心 ' + info.distractions + ' 次' : '') + '</p>' +
       '<label class="label">这一钟学到了什么？<small>会记进「学习日志」，写下来有额外 SP</small></label>' +
-      '<textarea id="rfNote" rows="3" maxlength="300" placeholder="一句话也行，例如：搞懂了二次函数顶点式的推导"></textarea>' +
+      '<textarea id="rfNote" rows="3" maxlength="1500" placeholder="一句话也行，例如：搞懂了二次函数顶点式的推导"></textarea>' +
+      '<div class="ai-line"><button class="ai-btn" data-a="aiReflect">🤖 让 AI 把这段笔记变成知识卡</button><span class="tiny dim" id="aiRfInfo">' + (info.aiCards ? '已加入 ' + info.aiCards + ' 张 AI 知识卡' : G.AI.ready() ? '笔记写得越具体，卡片越好' : '还没配置 AI，会先用离线规则拆分') + '</span></div>' +
       '<label class="label">专注状态如何？</label><div class="seg q-seg">' + qb(1, '😵 走神较多') + qb(2, '🙂 还不错') + qb(3, '🔥 心流') + '</div>' +
       '<details class="mk-card"><summary>＋ 顺手做一张知识卡（之后会在战斗里考你）</summary><input id="rfQ" maxlength="200" placeholder="问题，例如：persevere 是什么意思？"><input id="rfA" maxlength="200" placeholder="答案，例如：坚持不懈"></details>' +
       '<div class="btn-row"><button class="primary big" data-a="submitReflect">领取奖励 →</button></div></section>';
@@ -291,7 +321,7 @@
   function restView() {
     return '<section class="card">' + head('休息中', 'REST') + breakBar('休息时间') +
       '<p class="story-text">小队回到了临时落脚点。火堆噼啪作响，有人已经打起了盹。\n\n' + esc(U.pick(D.REST_LINES)) + '</p>' +
-      '<div class="btn-row"><button data-a="restReview">🃏 顺便复习几张知识卡（每张 +2 SP）</button><button class="primary" data-a="endBreak">回到营地</button></div></section>';
+      '<div class="btn-row"><button data-a="restReview">🃏 顺便复习几张知识卡（每张 +2 SP）</button><button class="primary" data-a="endBreak">回到营地</button></div></section>' + storyPanel();
   }
 
   function threatView() {
@@ -299,7 +329,7 @@
     const kinds = [...new Set(t.enemies)];
     return '<section class="card threat">' + head('⚠ ' + esc(t.title), t.type === 'boss' ? 'FINAL' : 'WARNING') + breakBar('长休息') +
       '<p class="story-text">' + esc(t.text) + '</p>' +
-      '<div class="enemy-row">' + kinds.map(k => '<div class="enemy">' + img(P.zombieURL(k, 3), k === 'boss' ? 72 : 54, 'body') + '<small>' + D.ENEMIES[k].name + ' ×' + t.enemies.filter(x => x === k).length + '</small></div>').join('') + '</div>' +
+      '<div class="enemy-row">' + kinds.map(k => '<div class="enemy">' + img(P.zombieURL(k, 3), G.Combat.isBoss(k) ? 72 : 54, 'body') + '<small>' + D.ENEMIES[k].name + ' ×' + t.enemies.filter(x => x === k).length + '</small></div>').join('') + '</div>' +
       (t.type === 'wave' ? '<p class="dim">围墙 ' + r.wallHp + '/' + R().wallMax() + ' · 子弹 ' + r.ammo + '</p>' : '<p class="dim">子弹 ' + r.ammo + ' · 希望 ' + r.hope + '</p>') +
       '<div class="btn-row"><button class="warn big" data-a="fightThreat">' + (t.type === 'boss' ? '决战！' : '守住营地！') + '</button>' +
       (t.type === 'wave' ? '<button data-a="fortify"' + (r.scrap < 10 || r.wallHp >= R().wallMax() ? ' disabled' : '') + '>加固围墙（10 材料，回满）</button>' : '') + '</div>' +
@@ -307,9 +337,10 @@
   }
 
   function overView() {
-    const r = run(), res = r.result;
-    return '<section class="card">' + head(res.win ? '终章 · 黎明' : '这次生存结束了', res.win ? 'VICTORY' : 'GAME OVER') +
-      '<p class="story-text">' + (res.win ? '母体倒下了。\n\n它的身体在燃烧，黑色的血顺着墙面流下来。天边泛白，幸存者们站在废墟上，第一次看见真正的晨光。\n\n系统最后一行字：「学习结束。你已经把这局游戏通关了。」' : '希望耗尽了。小队散落在城市各处。\n\n但系统没有关闭。你学过的每一分钟都被记录了下来——下一次醒来，你会更强。') + '</p>' +
+    const r = run(), res = r.result, ch = R().chapter();
+    return '<section class="card">' + head(res.win ? ch.sub + '完成 · ' + esc(ch.name) : '这次生存结束了', res.win ? 'VICTORY' : 'GAME OVER') +
+      '<p class="story-text">' + esc(res.win ? (res.ending || R().storyText(ch.ending)) : '希望耗尽了。小队散落在城市各处。\n\n但系统没有关闭。你学过的每一分钟都被记录了下来——下一次醒来，你会更强。') + '</p>' +
+      (res.unlocked ? '<div class="unlock-line">🔓 新章节解锁：<b>' + esc(res.unlocked) + '</b></div>' : '') +
       '<div class="stat-grid"><div><b>' + r.pomo + '</b><small>完成番茄钟</small></div><div><b>' + r.stats.focusMin + '</b><small>专注分钟</small></div><div><b>' + r.stats.kills + '</b><small>击杀</small></div><div><b>+' + res.shards + '</b><small>记忆碎片</small></div></div>' +
       '<div class="btn-row"><button class="primary big" data-a="newRun">开始新的生存</button><button data-a="tab" data-v="honor">去荣誉殿堂看看</button></div></section>';
   }
@@ -337,6 +368,11 @@
       '<input id="cQ" maxlength="200" placeholder="问题 / 正面"><input id="cA" maxlength="200" placeholder="答案 / 背面">' +
       '<div class="btn-row"><button class="primary" data-a="addCard">添加</button></div>' +
       '<details><summary>批量导入（每行一张：问题 | 答案）</summary><textarea id="cBulk" rows="6" placeholder="abandon | 放弃\npersevere | 坚持不懈\n勾股定理 | a²+b²=c²"></textarea><button data-a="bulkCard">导入到当前学科</button></details></section>' +
+      '<section class="card ai-card">' + head('🤖 AI 出题 · 笔记变卡片', 'AI') +
+      '<p class="tiny dim">把课堂笔记、课本段落、单词表贴进来，AI 会整理成问答卡，加入前你可以逐张修改。' + (G.AI.ready() ? '当前模型：' + esc(G.AI.cfg().model) : '还没配置 AI 接口（去<a href="#" data-a="tab" data-v="settings">设置</a>里填），现在会用离线规则拆分「术语：解释」格式的内容。') + '</p>' +
+      '<textarea id="aiText" rows="6" maxlength="6000" placeholder="例如：\n光合作用：植物利用光能把二氧化碳和水合成有机物，并释放氧气。\n叶绿体是光合作用的场所……">' + esc(ui.aiText || '') + '</textarea>' +
+      '<div class="btn-row"><button data-a="aiNotes">📓 用最近的学习笔记</button><select id="aiN">' + [5, 10, 15].map(n => '<option value="' + n + '"' + ((ui.aiN || 10) === n ? ' selected' : '') + '>' + n + ' 张</option>').join('') + '</select>' +
+      '<button class="primary" data-a="aiGen">生成知识卡（加入上面选的学科）</button></div></section>' +
       '<section class="card"><div class="row-head"><h3 class="sub">全部卡片</h3><select data-c="cardFilter"><option value="">全部学科</option>' + meta().subjects.map(s => '<option value="' + s.id + '"' + (filter === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></div>' +
       (list.length ? list.map(c => '<div class="row card-row"><div><b>' + esc(c.q) + '</b><small>' + esc(c.a) + '</small></div><span class="tiny">' + esc(subjName(c.subj)) + '<br>' + stars(c.box) + '</span><button class="ghost" data-a="delCard" data-v="' + c.id + '">删</button></div>').join('') : '<p class="dim">还没有卡片。专注结束时也可以顺手做一张。</p>') +
       '</section></div>';
@@ -363,8 +399,16 @@
       lastDay = day;
       return dh + '<div class="j-row"><span class="tiny dim">' + U.hhmm(s.t) + '</span><span class="tag">' + esc(subjName(s.subj)) + '</span><span>' + (s.note ? esc(s.note) : '<span class="dim">' + (s.goal ? esc(s.goal) : '（没有写笔记）') + '</span>') + '</span><span>' + ['', '😵', '🙂', '🔥'][s.q] + ' ' + s.min + "'</span></div>";
     }).join('') || '<p class="dim">完成第一次专注后，这里会开始记录你的学习轨迹。</p>';
-    const runs = m.runs.slice(0, 10).map(x => '<div class="row"><div>' + (x.win ? '👑 通关' : '💀 失败') + ' · ' + x.length + ' 钟远征<small>' + U.dateLabel(x.t) + ' · 完成 ' + x.pomo + ' 钟 · 击杀 ' + x.kills + '</small></div><span>' + x.team.map(id => id === 'you' ? '' : img(P.portrait(R().heroDef(id).look), 20, 'portrait')).join('') + '</span></div>').join('') || '<p class="dim">还没有完成过一局。</p>';
-    const heroes = D.HEROES.map(d => { const ok = d.rank <= rk.i; return '<div class="hero-mini' + (ok ? '' : ' lock') + '" title="' + esc(ok ? d.name + ' · ' + d.perkName + '：' + d.perkDesc : '军衔「' + D.RANKS[d.rank].name + '」解锁') + '">' + (ok ? portrait(d.look, 32) : '<span class="q">?</span>') + '<small>' + (ok ? esc(d.name) : D.RANKS[d.rank].name) + '</small></div>'; }).join('');
+    const runs = m.runs.slice(0, 10).map(x => '<div class="row"><div>' + (x.win ? '👑 通关' : '💀 失败') + ' · ' + (x.chapter ? D.CHAPTERS[x.chapter - 1].sub + ' · ' : '') + x.length + ' 钟远征<small>' + U.dateLabel(x.t) + ' · 完成 ' + x.pomo + ' 钟 · 击杀 ' + x.kills + '</small></div><span>' + x.team.map(id => id === 'you' ? '' : img(P.portrait(R().heroDef(id).look), 20, 'portrait')).join('') + '</span></div>').join('') || '<p class="dim">还没有完成过一局。</p>';
+    const heroes = D.HEROES.map(d => {
+      const ok = d.rank <= rk.i, read = R().storiesRead(d.id);
+      return '<button class="hero-mini' + (ok ? '' : ' lock') + '"' + (ok ? ' data-a="heroInfo" data-v="' + d.id + '"' : ' disabled') + ' title="' + esc(ok ? d.name + ' · 点击查看档案' : '军衔「' + D.RANKS[d.rank].name + '」解锁') + '">' +
+        (ok ? portrait(d.look, 32) : '<span class="q">?</span>') + '<small>' + (ok ? esc(d.name) : D.RANKS[d.rank].name) + '</small>' + (ok ? '<i class="bond-dots">' + '●'.repeat(read) + '○'.repeat(3 - read) + '</i>' : '') + '</button>';
+    }).join('');
+    const chaps = D.CHAPTERS.map(c => {
+      const ok = R().chapterUnlocked(c.id), clr = m.chapterClears[c.id] || 0;
+      return '<div class="chap-row' + (ok ? '' : ' lock') + '">' + img(P.zombieURL(c.boss, 3), 40, 'body') + '<div><b>' + c.sub + ' · ' + esc(c.name) + '</b><small>' + (clr ? '✔ 已通关 ' + clr + ' 次' : ok ? '进行中' : '🔒 未解锁') + ' · BOSS：' + D.ENEMIES[c.boss].name + '</small></div></div>';
+    }).join('');
     return '<div class="layout one">' +
       '<section class="card honor-hero"><div class="medal-big">' + img(P.medal(rk.i), 80) + '</div><div class="hh-info"><small class="dim">当前军衔</small><h2>' + esc(rk.name) + '</h2><p class="dim">' + esc(rk.desc) + '</p>' +
       (rk.next ? bar(rk.pct, 1, 'var(--amber)', '距「' + esc(rk.next.name) + '」还差 ' + rk.toNext + ' 分钟') : '<p class="amber">已达最高军衔</p>') + '</div></section>' +
@@ -372,7 +416,8 @@
       '<p class="tiny dim">知识战力 = 各学科（等级 − 1）之和 + 军衔 × 2。它决定主角的生命、攻击和知识技能的威力——学得越多，在末日里就越强。</p></section>' +
       '<section class="card"><h3 class="sub">学习热力图 · 近 17 周</h3><div class="heat">' + heat + '</div><div class="heat-legend tiny dim">少 <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> 多</div></section>' +
       '<section class="card"><h3 class="sub">学科等级</h3>' + subj + '<div class="form-row"><input id="newSubj" maxlength="12" placeholder="新学科名称，例如：日语 / 考研政治"><button data-a="addSubject">添加学科</button></div></section>' +
-      '<section class="card"><h3 class="sub">幸存者名册（晋升军衔解锁）</h3><div class="hero-grid">' + heroes + '</div></section>' +
+      '<section class="card"><h3 class="sub">主线进度</h3><div class="chap-list">' + chaps + '</div></section>' +
+      '<section class="card"><h3 class="sub">幸存者名册（晋升军衔解锁 · 点头像看个人故事）</h3><div class="hero-grid">' + heroes + '</div></section>' +
       '<section class="card"><h3 class="sub">成就 · ' + Object.keys(m.achievements).length + '/' + G.Meta.ACH.length + '</h3><div class="ach-grid">' + ach + '</div></section>' +
       '<section class="card"><h3 class="sub">学习日志</h3><div class="journal">' + journal + '</div></section>' +
       '<section class="card"><h3 class="sub">生存档案</h3>' + runs + '</section>' + talentsCard() + '</div>';
@@ -387,12 +432,18 @@
     const opt = (key, names) => '<div class="chips">' + names.map((n, i) => '<button class="chip-btn' + (L[key] === i ? ' on' : '') + '" data-a="look" data-v="' + key + ':' + i + '">' + n + '</button>').join('') + '</div>';
     return '<div class="layout one">' +
       '<section class="card">' + head('角色 · 捏一个你', 'PROFILE') + '<div class="profile">' +
-      '<div class="pf-preview">' + img(P.portrait(L), 72, 'portrait') + img(P.charURL(Object.assign({}, L, { wpn: 'pistol' }), 'idle', 0, 4), 88, 'body') + img(P.charURL(Object.assign({}, L, { wpn: 'pistol' }), 'study', 0, 4), 88, 'body') + '</div>' +
+      '<div class="pf-preview">' + img(P.portrait(L), 72, 'portrait') + img(P.charURL(Object.assign({}, L, { wpn: 'pistol' }), 'idle', 0, 4), 88, 'body') + img(P.charURL(Object.assign({}, L, { wpn: 'pistol' }), 'study', 0, 4), 88, 'body') + img(P.charURL(Object.assign({}, L, { wpn: 'pistol' }), 'cheer', 1, 4), 88, 'body') + '</div>' +
       '<div class="pf-form"><label class="label">名字</label><input data-c="profileName" maxlength="8" value="' + esc(m.profile.name) + '">' +
       '<label class="label">发型</label>' + opt('hs', D.HAIR_STYLES) + '<label class="label">发色</label>' + sw('hair', D.HAIRS) +
       '<label class="label">肤色</label>' + sw('skin', D.SKINS) + '<label class="label">上衣</label>' + sw('cloth', D.CLOTHS) +
       '<label class="label">裤子</label>' + sw('pants', ['#3a3a5a', '#2a2a2a', '#4a5a7a', '#5a4a3a', '#6a6a6a', '#3a5a4a']) +
-      '<label class="label">配饰</label>' + opt('acc', D.ACCS) + '</div></div></section>' +
+      '<label class="label">配饰</label>' + opt('acc', D.ACCS) + '</div></div>' +
+      '<h3 class="sub">衣柜 · 用学习换来的服装</h3><div class="wardrobe">' + D.OUTFITS.map(o => {
+        const ok = o.ok(m), on = (L.outfit || '') === o.id;
+        return '<button class="outfit' + (on ? ' on' : '') + (ok ? '' : ' lock') + '" data-a="outfit" data-v="' + o.id + '" title="' + esc(ok ? o.name : '解锁条件：' + o.hint) + '">' +
+          img(P.charURL(Object.assign({}, L, { outfit: o.id, wpn: '' }), 'idle', 0, 3), 54, 'body') + '<b>' + (ok ? '' : '🔒 ') + esc(o.name) + '</b><small>' + esc(o.hint) + '</small></button>';
+      }).join('') + '</div></section>' +
+      aiSettings() +
       '<section class="card">' + head('番茄钟', 'TIMER') +
       '<div class="form-grid"><span>专注时长</span>' + sel('focus', [15, 25, 30, 45, 50], '分钟') + '<span>短休息</span>' + sel('short', [3, 5, 10], '分钟') + '<span>长休息（尸潮/决战前）</span>' + sel('long', [10, 15, 20, 30], '分钟') + '</div>' +
       tog('sound', '音效') + tog('voice', '语音播报「学习结束，加点成功」') + tog('notify', '桌面通知（切到别的窗口时提醒）') +
@@ -403,6 +454,60 @@
       '<div class="btn-row"><button data-a="export">导出存档</button><label class="btn">导入存档<input type="file" accept=".json" data-c="import" hidden></label>' +
       (run() ? '<button class="ghost" data-a="abandonRun">放弃当前这局</button>' : '') + '<button class="ghost danger" data-a="resetAll">清空全部数据</button></div></section>' +
       '<section class="card">' + head('原版', 'LEGACY') + '<p class="dim tiny">女朋友最初做的单文件版本保存在 legacy 文件夹里，<a href="legacy/末日生存系统.html" target="_blank">点这里打开原版</a>。</p></section></div>';
+  }
+
+  function aiSettings() {
+    const c = G.AI.cfg(), pre = G.AI.PRESETS.find(p => p.id === c.preset) || G.AI.PRESETS[0];
+    const served = /^https?:/.test(location.protocol);
+    return '<section class="card">' + head('🤖 AI 学习助手', 'AI') +
+      '<p class="dim tiny">填好以后，可以在「知识卡」页和专注结束时，让 AI 把笔记整理成知识卡。支持所有 OpenAI 兼容接口。' +
+      'API Key 只保存在这台电脑的浏览器里，<b>不会</b>跟着存档导出。</p>' +
+      (served ? '' : '<p class="tiny amber">⚠ 现在是直接双击打开的网页，很多 AI 服务会拦截这种请求。建议用「启动游戏.bat」打开（它会帮你转发请求）。</p>') +
+      '<div class="form-grid ai-form"><span>服务商</span><select data-c="aiPreset">' + G.AI.PRESETS.map(p => '<option value="' + p.id + '"' + (p.id === c.preset ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>' +
+      '<span>接口地址</span><input data-c="aiField" data-v="base" value="' + esc(c.base) + '" placeholder="https://.../v1">' +
+      '<span>模型</span><input data-c="aiField" data-v="model" value="' + esc(c.model) + '" placeholder="模型名称">' +
+      '<span>API Key</span><input type="password" data-c="aiField" data-v="key" value="' + esc(c.key) + '" placeholder="' + (c.preset === 'ollama' ? '本地 Ollama 不需要' : 'sk-...') + '" autocomplete="off"></div>' +
+      '<div class="btn-row"><button data-a="aiTest">测试连接</button>' + (pre.site ? '<a class="btn ghost" href="' + pre.site + '" target="_blank" rel="noopener">去申请 Key ↗</a>' : '') + '<span class="tiny dim" id="aiTestOut"></span></div></section>';
+  }
+
+  // AI 生成的卡片先预览，可改可删，确认后再加入
+  UI.cardPreview = function (cards, subjectId, note) {
+    return new Promise(res => {
+      const rows = cards.map((c, i) => '<div class="pv-row"><input type="checkbox" checked data-i="' + i + '"><div><input class="pv-q" value="' + esc(c.q) + '"><input class="pv-a" value="' + esc(c.a) + '"></div></div>').join('');
+      const m = UI.modal('<h3>🤖 生成了 ' + cards.length + ' 张卡片 · ' + esc(subjName(subjectId)) + '</h3>' + (note ? '<p class="tiny amber">' + esc(note) + '</p>' : '') +
+        '<p class="tiny dim">AI 也会出错，加入前看一眼：可以直接改文字，取消勾选的不会加入。</p><div class="pv-list">' + rows + '</div>' +
+        '<div class="btn-row end"><button data-m="no">不要了</button><button class="primary" data-m="ok">加入选中的卡片</button></div>', 'wide');
+      m.el.addEventListener('click', e => {
+        const b = e.target.closest('[data-m]'); if (!b) return;
+        let n = 0;
+        if (b.dataset.m === 'ok') {
+          m.el.querySelectorAll('.pv-row').forEach(row => {
+            if (!row.querySelector('input[type=checkbox]').checked) return;
+            if (G.Cards.add(subjectId, row.querySelector('.pv-q').value, row.querySelector('.pv-a').value)) n++;
+          });
+          if (n) { meta().stats.aiCards = (meta().stats.aiCards || 0) + n; G.Meta.checkAch().forEach(a => UI.toast('🏆 成就解锁：' + a.name)); S().save(); }
+        }
+        m.close(); res(n);
+      });
+    });
+  };
+  async function makeCards(text, subjectId, n) {
+    text = (text || '').trim();
+    if (text.length < 4) { UI.toast('先写点笔记内容吧'); return 0; }
+    let cards, note = '';
+    if (G.AI.ready()) {
+      const wait = UI.modal('<div class="center"><h3>🤖 AI 正在出题……</h3><p class="dim">通常需要 5～20 秒</p><div class="spinner"></div></div>');
+      try { cards = await G.AI.genCards({ text, subject: subjName(subjectId), n }); }
+      catch (e) { cards = G.AI.offlineSplit(text, n); note = 'AI 出错了：' + e.message + (cards.length ? '。下面是离线规则拆出来的卡片。' : ''); }
+      wait.close();
+    } else {
+      cards = G.AI.offlineSplit(text, n);
+      note = '还没配置 AI，下面是按「术语：解释」规则拆出来的。去设置里填上 AI 接口，效果会好很多。';
+    }
+    if (!cards.length) { UI.toast(note || '没拆出卡片：试试「术语：解释」这种一行一条的格式'); return 0; }
+    const added = await UI.cardPreview(cards, subjectId, note);
+    if (added) UI.toast('加入了 ' + added + ' 张知识卡');
+    return added;
   }
 
   // ---------- 渲染 ----------
@@ -445,7 +550,8 @@
     const name = uid => { const u = b.units.find(x => x.uid === uid); return u ? u.name : '?'; };
     let line = '';
     if (ev.t === 'atk') line = name(ev.src) + ' → ' + name(ev.tgt) + '：' + ev.hits.map(h => h.dmg + (h.crit ? '（暴击）' : '')).join(' + ') + (ev.hits.some(h => h.kill) ? ' ✝' : '') + (ev.boom ? ' 💥 爆炸！' : '');
-    if (ev.t === 'heal') line = name(ev.src) + ' 治疗 ' + name(ev.hits[0].uid) + ' +' + ev.hits[0].amt;
+    if (ev.t === 'atk' && ev.drain) line += ' 🩸 吸血 +' + ev.drain.amt;
+    if (ev.t === 'heal') line = name(ev.src) + (ev.src === ev.hits[0].uid ? ' 给自己注射药剂 +' : ' 治疗 ' + name(ev.hits[0].uid) + ' +') + ev.hits[0].amt;
     if (ev.t === 'aoe') line = name(ev.src) + ' 猛击全场！';
     if (ev.t === 'summon') line = name(ev.src) + ' 召唤了援军！';
     if (ev.t === 'skill') line = '⚡ 知识技能（' + { good: '完美', ok: '一般', bad: '勉强' }[ev.grade] + '）：全体 ' + (ev.hits[0] ? ev.hits[0].dmg : 0) + ' 伤害' + (ev.heals.length ? '，全队治疗' : '');
@@ -507,7 +613,60 @@
   A.recruitPick = v => R().recruitPick(v);
   A.setupLen = v => { S().ui.setup.length = Number(v); UI.render(); };
   A.setupPick = v => { S().ui.setup.pick = v; UI.render(); };
-  A.startRun = () => { const st = S().ui.setup; R().startRun(st.length, st.pick); };
+  A.setupChap = v => { const id = Number(v); if (!R().chapterUnlocked(id)) return; S().ui.setup.chapter = id; S().ui.chapter = id; G.SFX.play('click'); UI.render(); };
+  A.startRun = () => { const st = S().ui.setup; R().startRun(st.length, st.pick, st.chapter); };
+  A.story = v => {
+    const idx = R().storiesRead(v), st = R().readStory(v);
+    if (!st) return;
+    G.SFX.play('chime');
+    UI.render();
+    showStory(v, st, idx);
+  };
+  A.heroInfo = v => {
+    const d = R().heroDef(v); if (!d) return;
+    const bond = R().bond(v), read = R().storiesRead(v), steps = D.BOND_STEPS, next = steps.find(s => s > bond);
+    const stories = (D.HERO_STORIES[v] || []).map((st, i) => i < read
+      ? '<details class="hs-story"><summary>📖 ' + esc(st.title) + '</summary><p class="story-text">' + esc(st.text) + '</p></details>'
+      : '<div class="hs-story lock">' + (bond >= steps[i] ? '💬 已解锁，带 ' + esc(d.name) + ' 出征时在营地篝火边听' : '🔒 羁绊 ' + steps[i] + ' 解锁') + '</div>').join('');
+    const m = UI.modal('<div class="story-modal"><div class="sm-head">' + portrait(d.look, 56) + img(P.charURL(d.look, 'idle', 0, 3), 66, 'body') +
+      '<div><h3>' + esc(d.name) + ' <small class="dim">' + esc(d.title) + ' · ' + D.ROLE_NAMES[d.role] + '</small></h3><p class="tiny">' + esc(d.perkName + '：' + d.perkDesc) + '</p><p class="tiny dim">' + esc(d.quote) + '</p></div></div>' +
+      '<label class="label">羁绊 ' + bond + (next ? ' · 下一个故事在 ' + next : ' · 已满') + '<small>带着 TA 每完成一个番茄钟 +1</small></label>' + bar(next ? bond : 1, next || 1, 'var(--amber)') +
+      stories + '<div class="btn-row end"><button class="primary" data-m="ok">关闭</button></div></div>');
+    m.el.addEventListener('click', e => { if (e.target.closest('[data-m]') || e.target === m.el) m.close(); });
+  };
+  A.outfit = v => {
+    const o = D.OUTFITS.find(x => x.id === v); if (!o) return;
+    if (!o.ok(meta())) { UI.toast('🔒 ' + o.name + '：' + o.hint); return; }
+    meta().profile.look.outfit = v; G.SFX.play('pick'); UI.render();
+  };
+  A.aiReflect = async () => {
+    const r = run(), info = r && r.focusInfo; if (!info) return;
+    const el = $('rfNote'), n = await makeCards(el ? el.value : '', info.subjectId || meta().lastSubject, 5);
+    if (!n || run() !== r) return;
+    info.aiCards = (info.aiCards || 0) + n;
+    const out = $('aiRfInfo'); if (out) out.textContent = '已加入 ' + info.aiCards + ' 张 AI 知识卡（领取奖励时有 SP 加成）';
+  };
+  A.aiNotes = () => {
+    const sid = ($('cSubj') || {}).value;
+    const notes = meta().sessions.filter(s => s.note && (!sid || s.subj === sid)).sort((a, b) => b.t - a.t).slice(0, 8).map(s => s.note.trim());
+    if (!notes.length) { UI.toast('这个学科还没有学习笔记'); return; }
+    const t = $('aiText'); if (t) t.value = notes.join('\n');
+  };
+  A.aiGen = async (v, el) => {
+    const t = $('aiText'), sid = $('cSubj').value, n = Number(($('aiN') || {}).value || 10);
+    S().ui.aiText = t.value; S().ui.aiN = n; S().ui.cardSubj = sid;
+    el.disabled = true;
+    const added = await makeCards(t.value, sid, n);
+    el.disabled = false;
+    if (added) { S().ui.aiText = ''; UI.render(); }
+  };
+  A.aiTest = async (v, el) => {
+    const out = $('aiTestOut'); if (out) out.textContent = '连接中……';
+    el.disabled = true;
+    try { const t = await G.AI.test(); if (out) out.textContent = '✔ 连接成功：' + t; }
+    catch (e) { if (out) out.textContent = '✘ ' + e.message; }
+    el.disabled = false;
+  };
   A.newRun = () => R().newRun();
   A.talent = v => R().buyTalent(v);
   A.abandonRun = async () => { if (await UI.confirm('放弃当前这局？', '本局按当前进度结算记忆碎片，学习记录不受影响。', '放弃')) { R().abandon(); S().ui.tab = 'camp'; UI.render(); } };
@@ -572,6 +731,8 @@
       UI.render();
     },
     cardSubj: v => { S().ui.cardSubj = v; },
+    aiPreset: v => { G.AI.usePreset(v); UI.render(); },
+    aiField: (v, el) => { G.AI.setCfg({ [el.dataset.v]: v.trim() }); },
     cardFilter: v => { S().ui.cardFilter = v; UI.render(); },
     subjName: (v, el) => { const s = G.Meta.subject(el.dataset.v); if (s && v.trim()) { s.name = v.trim(); S().save(); } },
     profileName: v => { meta().profile.name = v.trim() || '你'; S().save(); $('topbar').innerHTML = topbar(); },
