@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -11,14 +11,19 @@
 </head>
 <body>
 <div class="game">
-  <header class="topbar" id="topbar"></header>
-  <nav class="tabs" id="tabs"></nav>
-  <section class="stage-card" id="stageWrap">
-    <canvas id="stage"></canvas>
-    <div class="stage-hud" id="stageHud"></div>
-  </section>
-  <main id="main"></main>
-  <div class="foot">进度自动保存在本机浏览器 · 学到的东西会变成你的战斗力</div>
+  <header class="topbar"><div class="tb" id="topbar"></div><nav class="tabs" id="tabs"></nav></header>
+  <div class="app-body" id="body">
+    <div class="left">
+      <div class="stage-cell" id="stageWrap">
+        <section class="stage-card">
+          <canvas id="stage"></canvas>
+          <div class="stage-hud" id="stageHud"></div>
+        </section>
+      </div>
+      <main id="main"></main>
+    </div>
+    <aside class="col-side" id="side"></aside>
+  </div>
 </div>
 <div id="modalRoot"></div>
 <div id="toastRoot"></div>
