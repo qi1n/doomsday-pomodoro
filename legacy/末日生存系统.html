@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>末日生存：系统觉醒 · 像素版</title>
+<style>
+  :root {
+    --bg:#0e1410; --panel:#161f18; --panel2:#1d2a20; --line:#3d5a42;
+    --ink:#c3dcc0; --dim:#7d9c80; --green:#8fd46f; --amber:#e8b860;
+    --red:#e06a55; --blue:#6aa8d8; --shadow:#0a0f0b;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--ink); font-family:"Courier New",Consolas,monospace;
+    font-size:14px; line-height:1.75; letter-spacing:.3px;
+    image-rendering:pixelated;
+    background-image:linear-gradient(rgba(140,210,120,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(140,210,120,.025) 1px,transparent 1px);
+    background-size:24px 24px;
+  }
+  .game { max-width:980px; margin:0 auto; padding:16px; }
+  .topbar { background:var(--panel); border:3px solid var(--line); box-shadow:4px 4px 0 var(--shadow); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .brand { color:var(--green); font-weight:bold; font-size:16px; text-shadow:2px 2px 0 var(--shadow); }
+  .brand span { color:var(--red); }
+  .brand small { color:var(--dim); font-size:11px; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; font-size:12px; }
+  .stats b { color:var(--amber); }
+  .chapter { color:var(--dim); font-size:12px; }
+  .chapter b { color:var(--green); }
+  .card { background:var(--panel); border:3px solid var(--line); box-shadow:4px 4px 0 var(--shadow); padding:22px 24px; margin-top:16px; }
+  .story-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; border-bottom:2px dashed var(--line); padding-bottom:10px; margin-bottom:16px; }
+  .story-head h2 { font-size:16px; font-weight:bold; color:var(--green); margin:0; text-shadow:2px 2px 0 var(--shadow); }
+  .story-head small { font-size:11px; color:var(--dim); }
+  .story-text { white-space:pre-line; margin:0 0 16px; }
+  .choice { display:block; width:100%; text-align:left; background:var(--panel2); border:2px solid var(--line); color:var(--ink); padding:8px 12px 8px 26px; font:inherit; font-size:13px; position:relative; margin-bottom:8px; cursor:pointer; }
+  .choice:before { content:"›"; position:absolute; left:10px; color:var(--green); }
+  .choice:hover:not(:disabled) { border-color:var(--green); background:#243528; }
+  .choice.attack:before { content:"!"; color:var(--red); }
+  .choice.attack:hover:not(:disabled) { border-color:var(--red); }
+  .choice:disabled { opacity:.4; cursor:not-allowed; }
+  button { font:inherit; font-size:12px; cursor:pointer; background:var(--panel2); border:2px solid var(--line); color:var(--ink); padding:6px 10px; box-shadow:2px 2px 0 var(--shadow); }
+  button:hover:not(:disabled) { border-color:var(--green); color:var(--green); }
+  button:active:not(:disabled) { transform:translate(2px,2px); box-shadow:none; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button.primary { background:var(--green); border-color:var(--green); color:#0e1410; font-weight:bold; }
+  button.warn { background:var(--red); border-color:var(--red); color:#fff; font-weight:bold; }
+  button.ghost { border:none; box-shadow:none; background:transparent; color:var(--dim); }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .meters { font-family:"Courier New",monospace; font-size:13px; margin:4px 0 12px; }
+  .meter { margin-bottom:8px; }
+  .meter b { color:var(--red); }
+  .meter.my b { color:var(--green); }
+  .preview { background:#2a2416; border-left:4px solid var(--amber); padding:8px 12px; margin:0 0 14px; font-size:12px; color:var(--amber); }
+  .scene { background:#14241a; border-left:4px solid var(--green); padding:8px 12px; margin:0 0 14px; font-size:12px; color:var(--green); }
+  .toast { position:fixed; left:50%; top:20px; transform:translateX(-50%); background:var(--green); color:#0e1410; border:3px solid #0e1410; padding:10px 20px; font-weight:bold; font-size:14px; z-index:200; box-shadow:4px 4px 0 var(--shadow); }
+  .panels { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+  .panel { background:var(--panel); border:3px solid var(--line); box-shadow:4px 4px 0 var(--shadow); padding:14px 16px; }
+  .panel h3 { font-size:12px; font-weight:bold; color:var(--amber); margin:0 0 10px; letter-spacing:1px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px dashed var(--line); font-size:12px; }
+  .row:last-child { border-bottom:none; }
+  .row small { color:var(--dim); font-size:11px; display:block; }
+  .row.locked { opacity:.4; }
+  .price { color:var(--amber); white-space:nowrap; }
+  .req { font-size:12px; color:var(--dim); margin-bottom:10px; }
+  .req .ok { color:var(--green); }
+  .req .no { color:var(--red); }
+  .log { max-height:150px; overflow-y:auto; font-size:12px; }
+  .log div { padding:2px 0; color:var(--dim); border-bottom:1px dashed #243528; }
+  .team { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .hero-card { text-align:center; background:var(--panel2); border:2px solid var(--line); padding:10px; cursor:pointer; width:100%; color:var(--ink); }
+  .hero-card:hover { border-color:var(--amber); }
+  .hero-card canvas { image-rendering:pixelated; width:48px; height:48px; background:#0a0f0b; border:2px solid var(--line); }
+  .hero-card .hn { color:var(--green); font-weight:bold; font-size:13px; }
+  .hero-card .ht { color:var(--dim); font-size:11px; }
+  .hero-card .hp { color:var(--amber); font-size:12px; }
+  .hero-card .hk { color:var(--blue); font-size:11px; }
+  .hero-card .hq { color:var(--dim); font-size:11px; font-style:italic; }
+  .cards3 { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; background:var(--panel2); border:2px solid var(--line); padding:3px 8px; font-size:11px; color:var(--green); }
+  .chip canvas { image-rendering:pixelated; width:24px; height:24px; }
+  .perk { font-size:11px; color:var(--amber); }
+  .timer-card { padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .timer { font-size:30px; font-weight:bold; color:var(--green); letter-spacing:2px; text-shadow:2px 2px 0 var(--shadow); }
+  .timer.resting { color:var(--amber); }
+  .timer-mode { color:var(--dim); font-size:12px; }
+  .hidden { display:none !important; }
+  .foot { text-align:center; color:var(--dim); font-size:11px; margin:18px 0; }
+
+  .confirm-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:16px; z-index:150; }
+  .confirm { background:var(--panel); border:3px solid var(--line); box-shadow:6px 6px 0 var(--shadow); max-width:420px; width:100%; padding:22px; }
+  .confirm h3 { color:var(--red); margin:0 0 10px; }
+  .confirm p { color:var(--dim); font-size:12px; }
+
+  .ruins { position:relative; height:180px; background:linear-gradient(#1a2a20 0%,#1a2a20 62%,#2a2018 62%,#2a2018 100%); border:2px solid var(--line); overflow:hidden; margin:10px 0; }
+  .building { position:absolute; bottom:62px; background:#2a3a2e; border:2px solid #3d5a42; }
+  .b1 { left:10px; width:36px; height:70px; }
+  .b2 { left:52px; width:24px; height:100px; }
+  .b3 { right:20px; width:44px; height:84px; }
+  .b4 { right:74px; width:26px; height:56px; }
+  .win { position:absolute; width:8px; height:8px; background:var(--amber); }
+  .rubble { position:absolute; bottom:62px; width:12px; height:8px; background:#4a3a2e; }
+  .walkers { position:absolute; inset:0; }
+  .pixel-man { position:absolute; bottom:62px; left:20px; width:18px; height:34px; animation:walk 8s linear infinite alternate; }
+  .pm-head { position:absolute; top:0; left:4px; width:10px; height:10px; background:#d8b088; border:2px solid #0a0f0b; }
+  .pm-hair { position:absolute; top:-2px; left:3px; width:12px; height:5px; background:#4a3020; }
+  .pm-body { position:absolute; top:11px; left:3px; width:12px; height:12px; background:#3a6a4a; border:2px solid #0a0f0b; }
+  .pm-arm { position:absolute; top:12px; width:4px; height:10px; background:#d8b088; border:1px solid #0a0f0b; }
+  .pm-arm.l { left:-1px; animation:swingL .5s linear infinite alternate; }
+  .pm-arm.r { right:-1px; animation:swingR .5s linear infinite alternate; }
+  .pm-leg { position:absolute; bottom:0; width:5px; height:10px; background:#3a3a5a; border:1px solid #0a0f0b; }
+  .pm-leg.l { left:4px; animation:swingL .5s linear infinite alternate; }
+  .pm-leg.r { right:4px; animation:swingR .5s linear alternate infinite; }
+  @keyframes walk { from{left:14px;} to{left:calc(100% - 40px);} }
+  @keyframes swingL { from{transform:rotate(-18deg);} to{transform:rotate(18deg);} }
+  @keyframes swingR { from{transform:rotate(18deg);} to{transform:rotate(-18deg);} }
+  .loot { color:var(--amber); font-size:12px; }
+  @media (max-width:760px){ .panels{grid-template-columns:1fr;} .cards3{grid-template-columns:1fr;} .card{padding:16px;} }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="topbar">
+    <div class="brand">末日生存：<span>系统觉醒</span> <small>PIXEL EDITION</small></div>
+    <div class="stats">
+      <span>SP <b id="tbSp">0</b></span> · <span>食物 <b id="tbFood">0</b></span> ·
+      <span>子弹 <b id="tbBullets">0</b></span> · <span>战力 <b id="tbPower">5</b></span> ·
+      <span>队员 <b id="tbTeam">0</b></span> · <span>口粮 <b id="tbRation">0</b></span> · <span>基地 <b id="tbLevel">Lv.1</b></span>
+    </div>
+    <div class="chapter" id="tbChapter">第 1 章 · 末日降临 <b>0 / 16</b></div>
+  </div>
+
+  <section class="card">
+    <div class="story-head"><h2 id="storyTitle">序章 · 醒来</h2><small id="storyTag">SYSTEM LOG</small></div>
+    <p class="story-text" id="storyText"></p>
+    <div class="meters hidden" id="meters"></div>
+    <div class="scene hidden" id="scene"></div>
+    <div class="preview hidden" id="preview"></div>
+    <div class="choices" id="choices"></div>
+  </section>
+
+  <section class="card timer-card">
+    <div class="timer-left">
+      <div class="timer" id="timer">25:00</div>
+      <div class="timer-mode" id="timerMode">待机 · 开始专注推进剧情</div>
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="btnStart">开始专注</button>
+      <button id="btnPause" disabled>暂停</button>
+      <button id="btnReset">重置计时</button>
+      <button class="ghost" id="btnSound">🔊 提示音：开</button>
+      <button class="ghost restart" id="btnRestart" title="清空全部进度从零开始">↺ 一键重开</button>
+      <button class="ghost" id="btnSkip" title="跳过当前计时">试玩快进 →</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="restCard">
+    <div class="story-head"><h2>☀ 休息时间 · 废墟搜寻</h2><small id="restClock">05:00</small></div>
+    <div class="ruins">
+      <div class="building b1"></div><div class="building b2"></div>
+      <div class="building b3"></div><div class="building b4"></div>
+      <div class="win" style="left:22px;bottom:112px"></div>
+      <div class="win" style="left:62px;bottom:140px"></div>
+      <div class="win" style="right:30px;bottom:126px"></div>
+      <div class="rubble" style="left:120px"></div><div class="rubble" style="left:180px;bottom:66px"></div>
+      <div class="rubble" style="right:120px"></div>
+      <div class="walkers" id="walkers"></div>
+    </div>
+    <div class="loot" id="lootList">搜寻人数 1 人（只有你）· 每分钟约 1 份物资……</div>
+  </section>
+
+  <div class="panels">
+    <section class="panel"><h3>系统商城 · 花 SP</h3><div id="shopList"></div></section>
+    <section class="panel">
+      <h3>营地行动 · 花食物</h3>
+      <div class="row"><div>搭建帐篷<small>容量 +3</small></div><span class="price">35 食物</span><button data-build="tent">建</button></div>
+      <div class="row"><div>修建围墙<small>防御 +8</small></div><span class="price">50 食物</span><button data-build="wall">建</button></div>
+      <div class="row"><div>招募队员<small>抽三名，三选一</small></div><span class="price">25 食物</span><button data-build="recruit">抽</button></div>
+      <div class="row"><div>升级基地<small id="upgradeHint">Lv.2：防御+3，解锁战术步枪</small></div><span class="price">80 食物</span><button data-build="upgrade">升</button></div>
+    </section>
+    <section class="panel"><h3>基地增益 · 当前 Lv.<span id="perkLevel">1</span></h3><div id="perkList" style="font-size:12px"></div></section>
+    <section class="panel">
+      <h3>最终任务</h3><div class="req" id="reqList"></div>
+      <button class="warn" id="btnBoss" style="width:100%" disabled>决战 · 变异母体</button>
+      <div style="font-size:11px;color:var(--dim);margin-top:8px">尸潮前一步有预警，抓紧整备。</div>
+    </section>
+    <section class="panel"><h3>小队成员</h3><div class="team" id="teamList"></div><div class="perk" id="teamPerks"></div></section>
+    <section class="panel"><h3>生存记录</h3><div class="log" id="log"></div></section>
+  </div>
+  <div class="foot">进度自动保存在本机浏览器 · 每个番茄钟 = 25 分钟专注 + 5 分钟废墟搜寻 · 16 钟 ≈ 8 小时通关</div>
+</div>
+
+<script>
+const TOTAL=16, SP_PER=30, STORAGE='doomsday-text-game-v5';
+const CHAPTERS={1:'第 1 章 · 末日降临',5:'第 2 章 · 建立营地',9:'第 3 章 · 武装起来',13:'第 4 章 · 最终决战'};
+const SHOP=[
+  {key:'food',name:'压缩食物包',desc:'食物 +30',price:10,lv:1},
+  {key:'pistol',name:'手枪',desc:'武器战力 +6',price:25,lv:1},
+  {key:'rifle',name:'突击步枪',desc:'武器战力 +15',price:50,lv:1},
+  {key:'ammo',name:'子弹箱',desc:'子弹 +30',price:12,lv:1},
+  {key:'tactical',name:'战术步枪',desc:'武器战力 +22',price:60,lv:2},
+  {key:'heavy',name:'重型机枪',desc:'武器战力 +35',price:100,lv:3}
+];
+const PERKS={
+  1:['初始营地：战力 +5','可兑换基础武器'],
+  2:['围墙防御 +3','解锁战术步枪（60 SP / 战力 +22）','战力 +10'],
+  3:['基地容量 +2','解锁重型机枪（100 SP / 战力 +35）','每个番茄钟额外 +5 SP','战力 +15']
+};
+const HEROES=[
+  {id:'ajie',name:'阿杰',title:'退伍军人',power:8,key:'bossDmg',val:0.1,perk:'枪法精准',desc:'BOSS 战伤害 +10%',quote:'"给我一把枪，我能守住这道门。"'},
+  {id:'xiaoman',name:'小满',title:'医学生',power:3,key:'partyHp',val:25,perk:'战地医疗',desc:'小队生命 +25',quote:'"我还没执照，但缝伤口我熟。"'},
+  {id:'laochen',name:'老陈',title:'猎户',power:6,key:'searchFood',val:25,perk:'野外生存',desc:'搜寻额外 +25 食物',quote:'"什么能吃，我一眼就知道。"'},
+  {id:'lili',name:'莉莉',title:'拳击手',power:7,key:'waveDef',val:12,perk:'近身格斗',desc:'尸潮防御 +12',quote:'"靠近了，我保证它们站不起来。"'},
+  {id:'dazhuang',name:'大壮',title:'搬运工',power:5,key:'fortify',val:10,perk:'天生神力',desc:'加固额外 −10 威胁',quote:'"给我一小时，我能垒三堵墙。"'},
+  {id:'aming',name:'阿明',title:'修车工',power:4,key:'wallDef',val:4,perk:'机械维修',desc:'围墙防御 +4',quote:'"废铁在我手里也能变成防线。"'},
+  {id:'xiaowen',name:'晓雯',title:'前警察',power:7,key:'ammoSave',val:2,perk:'射击训练',desc:'BOSS 战少耗 2 子弹',quote:'"我以前配枪，现在也一样。"'},
+  {id:'laozhou',name:'老周',title:'厨师',power:3,key:'foodSave',val:5,perk:'精打细算',desc:'搜寻补给少耗 5 食物',quote:'"一罐头分成三顿，我学了三十年。"'},
+  {id:'tiezhu',name:'铁柱',title:'保安',power:6,key:'capacity',val:1,perk:'守护本能',desc:'基地容量 +1',quote:'"我守过夜班，知道怎么熬到天亮。"'},
+  {id:'xiaoya',name:'小雅',title:'研究生',power:4,key:'spBonus',val:3,perk:'快速学习',desc:'每个番茄钟额外 +3 SP',quote:'"给我时间，什么都能学明白。"'}
+];
+const SCENES={
+  1:'营地现状 · Lv.1 临时据点：几顶帐篷、一圈歪斜的铁丝网、一盏忽明忽暗的应急灯。挡得住零散丧尸，挡不住成群的东西。',
+  2:'营地现状 · Lv.2 加固营地：墙体加厚，探照灯扫过围墙，指挥中心红灯常亮。战术步枪已解锁，算得上一处真正的据点。',
+  3:'营地现状 · Lv.3 要塞：岗哨、双层铁丝网、备用发电机，重型机枪已上架，每钟还能多领 5 点系统补给。这里是小型堡垒。'
+};
+const EVENTS={
+  1:{title:'系统觉醒',type:'story',text:'你在公寓楼的地板上醒来，后脑勺贴着冰凉的水泥地。广播里只有沙沙的电流声，夹杂着主持人断裂的半句话：「请不要外出……重复，请不要……」\n\n窗外没有车声，没有鸟叫。只有远处隐约的、不像人类的嘶吼。楼下停着一辆撞开的路虎，血迹一直拖到单元门口。\n\n手机屏幕自己亮了，一行冷白色的字浮出来：\n\n「生存系统已激活。」\n「规则一：每完成一次 25 分钟专注，获得 30 生存点。」\n「规则二：生存点兑换物资，物资建造营地，营地招募幸存者。」\n「规则三：基地可升至 Lv.3，等级越高，武器越强。」\n「专注结束后有 5 分钟休息，小队会去废墟搜寻物资。」\n\n你不知道是谁在做这一切。但你决定，先照做。'},
+  2:{title:'商城开放',type:'story',text:'系统界面像水印一样浮在视网膜上：食物、枪械、子弹，明码标价，随着基地等级提升还会解锁更好的货。\n\n楼下便利店早空了。货架被刮得干干净净，收银机大敞着，里面的钱一分没动——这年头，钱已经没用了。\n\n你撕下一页报纸，背面写着歪歪扭扭的字：「别去市中心。」\n\n系统提示：「食物是硬通货。既能吃，也能建造营地、招募人手。先买食物包。」'},
+  3:{title:'楼道里的响动',type:'action',text:'楼道尽头的防火门后有动静。你趴在猫眼里看了很久——几只落单的丧尸在楼梯间晃荡，动作迟缓。它们身上穿着病号服，其中一只胸牌上写着「3 床」。\n\n系统标记：可清理目标。这是一场小型遭遇战——你的小队和丧尸群会互相造成伤害，直到一方倒下。\n\n⚠ 系统预警：远处天际线有黑影移动，像一条黑色的潮水。下一次专注结束后，将有【小型尸群】逼近营地。'},
+  4:{title:'第一波尸潮（小）',type:'wave',threat:40,text:'天黑得比往常早。街上传来拖沓的脚步声，越来越近。\n\n路灯下，十几个摇晃的身影正朝这栋楼移动。它们走得不快，但方向出奇地一致。其中一只停在路灯下抬头看了你一眼——它的眼睛是全白的。\n\n系统警报：小型尸群（威胁 40）正在接近。\n「正面迎击需要战力与弹药。加固围墙削弱威胁，撤退保住人但丢物资。」'},
+  5:{title:'红点：三层超市',type:'action',text:'清晨，地图上一个红点引起你的注意：三层超市，直线距离 600 米。那里应该有食物和药品。\n\n楼下街道已经被尸群占据过一轮，昨夜的痕迹还在：翻倒的垃圾桶、一地碎玻璃。\n\n{队1}蹲在窗边抽了半根烟：「去可以，得带够路上吃的。空着肚子跑不动。」\n\n系统提示：组队搜索消耗 20 食物作补给，预计带回 90 食物。'},
+  6:{title:'营地成形',type:'story',text:'营地终于有了营地的样子。\n\n几顶帐篷挤在楼道里，中间空出一块地摆着折叠桌。你用报废公交车的钢板和铁丝网封住楼梯口，应急灯忽明忽暗。\n\n有人把半块巧克力递给你，没说话。有人蹲在角落擦拭捡来的砍刀。有人在墙上画地图，用红笔圈出三个大大的叉——那是不能去的地方。\n\n夜里，你听见有人小声打呼噜。在这栋楼里，打呼噜比任何音乐都好听。'},
+  7:{title:'操场那边',type:'action',text:'学校操场传来零散的撞击声。隔着两条街，你看见几个身影在围栏边徘徊，其中一个还会小跑。\n\n它们似乎在追逐什么。一个更小的影子在围栏后面闪了一下——是个孩子。\n\n系统标记：可清理目标。趁它们还没聚群，去清理掉。这会是一场硬仗。\n\n⚠ 系统预警：街口方向出现密集热源。下一次专注结束后，将有【中型尸群】从三个方向逼近。当前弹药可能不足。'},
+  8:{title:'第二波尸潮（中）',type:'wave',threat:80,text:'地面开始震动。这次不是几只，是一片。\n\n三个方向的身影同时出现在街口，像潮水一样涌向这栋楼。领头的那只穿着消防服，肩上挂着半截水带。它们撞上第一道铁丝网，金属发出刺耳的呻吟。\n\n{队1}把弹匣拍进枪里，只说了两个字：「稳住。」\n\n系统警报：中型尸群（威胁 80）正在合围。'},
+  9:{title:'指挥中心',type:'story',text:'系统解锁了楼顶的配电室作为指挥中心。\n\n你推开门，配电箱上的红灯闪了两下，整栋楼的应急灯同时亮起。地图上，附近街道、建筑、障碍物的轮廓一点点浮现，尸群密度用深浅不一的红色标出。\n\n{队1}趴在地图前看了很久：「如果能升到 Lv.3，这东西应该能标得更细。」\n\n系统提示：「指挥中心可升至 Lv.3。Lv.2 加固墙体并解锁战术步枪；Lv.3 建成要塞，解锁重型机枪。」'},
+  10:{title:'亮着灯的药房',type:'action',text:'药房还亮着灯——不是电灯，是应急灯在闪。\n\n门半开着，里面一片狼藉。柜台后面有药架，地上散落着包装盒和打碎的输液瓶。门口趴着一只，不动了，手还保持着推门的姿势。\n\n{队1}翻过一个药盒，眼睛亮了一下：「阿莫西林，还没过期。」\n\n系统提示：组队搜索消耗 20 食物作补给，预计带回 90 食物。'},
+  11:{title:'地铁口',type:'action',text:'地铁口涌出零星丧尸，它们被声音吸引，正在往这边聚。\n\n系统标记：可清理目标。再不清扫，它们就会变成下一波尸潮的核心。\n\n⚠ 系统预警：多个方向同时聚集，规模超过上次。远处传来低沉的、不成调的哼鸣声。下一次专注结束后，将有【中型尸群】来袭。\n\n{队1}把两块钢板扛上肩：「这次得多垒点。」'},
+  12:{title:'第三波尸潮（中）',type:'wave',threat:120,text:'路灯一盏盏熄灭。\n\n黑影从街角挤过来，数量比上次多了一倍。它们踩碎路边的汽车玻璃，声音刺耳。其中有几只跑得很快，动作协调，像是被什么东西指挥着。\n\n然后你看见了他。人群后面，一个高大的身影站在公交车顶上，一动不动，只是看着这栋楼。它比普通丧尸高出整整一头。\n\n系统警报：中型尸群（威胁 120）正在合围。\n「检测到异常个体，建议升到 Lv.3 后再正面迎击。」'},
+  13:{title:'武装起来',type:'story',text:'你把手里的步枪检查了第三遍。枪管有划痕，弹匣磨损严重，但它还能用。弹药箱整齐码在墙角。\n\n{队1}把战术步枪的图纸摊在桌上——那是基地升到 Lv.2 后解锁的。「这枪稳，适合打远处的东西。」旁边压着另一张图纸，上面是重型机枪，角上写着「Lv.3 解锁」。\n\n系统提示：最终目标已标出——市中心的变异母体。\n「决战要求：基地 Lv.3、4 名队员、战力 75、子弹 140。」\n「在那之前，你还要经历最后一波尸潮。」'},
+  14:{title:'最后补给',type:'action',text:'批发市场，铁门半掩，里面堆着成箱的罐头、饮料，也许还有弹药。但这一带的丧尸密度是整座城市最高的，地图上红得发黑。\n\n{队1}推了推眼镜：「最后一次了。拿够就走，别贪。」\n\n系统提示：这是决战前最后一次搜索机会，消耗 20 食物作补给，预计带回 90 食物。\n\n⚠ 系统预警：整条街都在震动，远处有巨大的阴影在移动。下一次专注结束后，将有【大型尸潮】来袭。请务必备足子弹，把基地升到 Lv.3。'},
+  15:{title:'大波尸潮来袭',type:'wave',threat:180,text:'整条街都在晃动。\n\n黑压压的尸群淹没了路口，像一片移动的海。其中有巨大的东西在缓缓移动，每一步都让地面颤抖——是那个站在公交车顶上的身影。\n\n它抬起头，看向你的窗户。你终于看清了它的脸：一半是人的模样，另一半是不断蠕动的、暗红色的组织。\n\n系统警报：大型尸潮（威胁 180）。\n「检测到母体先行体。挺过这一波，你就能见到它本体。」'},
+  16:{title:'黎明之前',type:'story',text:'通往市中心的路上全是废墟。\n\n汽车叠在一起，路边散落着行李箱和照片。你在一辆公交车顶上看见了母体的轮廓——它趴在一栋写字楼顶端，像一坨巨大的、呼吸着的阴影。\n\n{队2}小声问：「我们真的要上去吗？」没人回答。\n\n{队1}检查弹匣，{队2}把砍刀绑在背上，{队3}把最后一块钢板卸下来。你回头看了一眼——远处的营地还亮着灯，Lv.3 的探照灯在晨雾里扫出一道白光。\n\n那是你建起来的东西。\n\n系统最后提示：确认装备，打开最终任务。决战要求基地 Lv.3、4 名队员、战力 75、子弹 140。'}
+};
+const PREVIEWS={
+  2:'下回预告 · 商城开放：无消耗，可提前囤货。',
+  3:'下回预告 · 外出清剿：这是一场回合制战斗，会互相扣血，需要足够子弹和战力。',
+  4:'下回预告 · 小型尸潮（威胁 40）：迎击约耗 7 子弹，加固需 30 食物。',
+  5:'下回预告 · 组队搜索：需要 20 食物作补给，预计带回 90 食物。',
+  6:'下回预告 · 剧情：无消耗。队员口粮照常扣除。',
+  7:'下回预告 · 外出清剿：又是一场遭遇战，敌人比上次强，务必备好弹药。',
+  8:'下回预告 · 中型尸潮（威胁 80）：迎击约耗 14 子弹，加固需 30 食物。',
+  9:'下回预告 · 剧情：无消耗。可考虑升级基地。',
+  10:'下回预告 · 组队搜索：需要 20 食物作补给，预计带回 90 食物。',
+  11:'下回预告 · 外出清剿：Hard 难度遭遇战，敌人更凶，先补弹再上。',
+  12:'下回预告 · 中型尸潮（威胁 120）：迎击约耗 20 子弹，加固需 30 食物。',
+  13:'下回预告 · 剧情：无消耗。距决战仅剩三钟，建议完成 Lv.3 升级。',
+  14:'下回预告 · 最后补给搜索：需要 20 食物作补给，预计带回 90 食物。',
+  15:'下回预告 · 大型尸潮（威胁 180）：迎击约耗 30 子弹，加固需 30 食物。请备好。',
+  16:'下回预告 · 剧情：无消耗。之后可发起决战，需 Lv.3、4 人、140 子弹、战力 75。'
+};
+const LOOT=[
+  {t:'找到一罐可乐',v:1},{t:'找到没过期的面包',v:3},{t:'找到半盒饼干',v:2},
+  {t:'找到一袋薯片',v:1},{t:'找到瓶装水和能量棒',v:3},{t:'找到一包巧克力',v:2},
+  {t:'翻出几罐粥',v:2},{t:'找到一盒牛奶',v:1}
+];
+
+function fresh(){return{sp:0,food:0,bullets:0,weapon:0,team:[],capacity:2,defense:0,level:1,pomodoros:0,threatMod:0,pending:null,battle:null,bossHp:320,partyHp:0,won:false,log:[]};}
+let state=load();
+let timer={running:false,remaining:1500,handle:null,mode:'focus'};
+let rest=null;
+function load(){try{const r=localStorage.getItem(STORAGE);if(r)return Object.assign(fresh(),JSON.parse(r));}catch(e){}return fresh();}
+function save(){localStorage.setItem(STORAGE,JSON.stringify(state));}
+function hero(id){return HEROES.find(h=>h.id===id);}
+function bonus(key){return state.team.reduce((s,id)=>{const h=hero(id);return h&&h.key===key?s+h.val:s;},0);}
+function power(){let p=state.weapon+state.defense+state.level*5;state.team.forEach(id=>{const h=hero(id);if(h)p+=h.power;});return p+bonus('wallDef');}
+function spGain(){return SP_PER+bonus('spBonus')+(state.level>=3?5:0);}
+function capacity(){return state.capacity+bonus('capacity');}
+function ration(){return state.team.length;}
+function partyMax(){return state.team.reduce((s,id)=>s+hero(id).power*2,0)+state.level*15+bonus('partyHp')+30;}
+function log(s){const d=new Date();state.log.unshift('['+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'] '+s);if(state.log.length>50)state.log.length=50;}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function resolveText(t){const n=state.team.map(id=>hero(id).name),f=['你','一名队员','另一个人'];return t.replace(/\{队(\d)\}/g,(m,d)=>n[Number(d)-1]||f[Number(d)-1]||'有人');}
+
+function avatar(id,size){
+  const h=[...id].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+  const skin=['#e0b890','#c99a70','#a07450','#f0c8a0'][h%4];
+  const hair=['#3a2a20','#5a4030','#201810','#7a5a30'][(h>>3)%4];
+  const cloth=['#3a6a4a','#4a5a7a','#7a4a3a','#5a5a3a'][(h>>6)%4];
+  const acc=(h>>9)%3;
+  const c=document.createElement('canvas');c.width=12;c.height=12;
+  const x=c.getContext('2d');x.fillStyle='#0a0f0b';x.fillRect(0,0,12,12);
+  const p=(a,b,col)=>{x.fillStyle=col;x.fillRect(a,b,1,1);};
+  for(let i=3;i<=8;i++)for(let j=2;j<=4;j++)p(i,j,hair);
+  for(let i=3;i<=8;i++)for(let j=4;j<=7;j++)p(i,j,skin);
+  p(4,6,'#101010');p(7,6,'#101010');
+  p(5,8,'#8a4040');p(6,8,'#8a4040');
+  for(let i=2;i<=9;i++)for(let j=9;j<=11;j++)p(i,j,cloth);
+  if(acc===0){for(let i=2;i<=9;i++)p(i,2,'#2a3a2a');}
+  else if(acc===1){p(3,6,'#202020');p(8,6,'#202020');p(4,6,'#c0e0c0');p(7,6,'#c0e0c0');}
+  else{for(let i=3;i<=8;i++)p(i,3,'#8a3030');}
+  return c.toDataURL();
+}
+function avatarHTML(id,size){return '<img src="'+avatar(id,12)+'" width="'+size+'" height="'+size+'" style="image-rendering:pixelated;border:2px solid var(--line);background:#0a0f0b">';}
+
+function bar(label,val,max,mine){
+  const r=Math.max(0,Math.min(1,max?val/max:0)),f=Math.round(r*20);
+  return '<div class="meter '+(mine?'my':'')+'">'+label+' <b>'+'█'.repeat(f)+'</b>'+'░'.repeat(20-f)+' '+Math.max(0,val)+'/'+max+'</div>';
+}
+
+function render(){
+  document.getElementById('tbSp').textContent=state.sp;
+  document.getElementById('tbFood').textContent=state.food;
+  document.getElementById('tbBullets').textContent=state.bullets;
+  document.getElementById('tbPower').textContent=power();
+  document.getElementById('tbTeam').textContent=state.team.length+'/'+capacity();
+  document.getElementById('tbRation').textContent=ration();
+  document.getElementById('tbLevel').textContent='Lv.'+state.level;
+  const ch=Object.keys(CHAPTERS).filter(k=>state.pomodoros+1>=Number(k)).pop()||1;
+  document.getElementById('tbChapter').innerHTML=(CHAPTERS[ch]||CHAPTERS[1])+' <b>'+state.pomodoros+' / '+TOTAL+'</b>';
+  document.getElementById('timer').textContent=fmt(timer.remaining);
+  document.getElementById('timer').classList.toggle('resting',timer.mode==='rest');
+  document.getElementById('log').innerHTML=state.log.map(x=>'<div>'+x+'</div>').join('')||'<div>暂无记录。</div>';
+
+  document.getElementById('shopList').innerHTML=SHOP.map(s=>{
+    const open=state.level>=s.lv,dis=!open||state.sp<s.price;
+    return '<div class="row'+(open?'':' locked')+'"><div>'+s.name+'<small>'+(open?s.desc:'基地 Lv.'+s.lv+' 解锁')+'</small></div><span class="price">'+s.price+' SP</span><button data-buy="'+s.key+'"'+(dis?' disabled':'')+'>买</button></div>';
+  }).join('');
+  document.getElementById('perkLevel').textContent=state.level;
+  document.getElementById('perkList').innerHTML=(PERKS[state.level]||[]).map(x=>'· '+x).join('<br>');
+  document.getElementById('upgradeHint').textContent=state.level===1?'Lv.2：防御+3，解锁战术步枪':state.level===2?'Lv.3：容量+2，解锁重机枪，SP+5':'已达最高等级';
+  document.querySelectorAll('[data-build]').forEach(b=>{
+    const k=b.dataset.build;
+    b.disabled=k==='recruit'?(state.food<25||state.team.length>=capacity()):k==='upgrade'?(state.food<80||state.level>=3):state.food<({tent:35,wall:50})[k];
+    if(k==='upgrade'&&state.level>=3)b.textContent='满级';
+  });
+
+  const tl=document.getElementById('teamList');tl.innerHTML='';
+  state.team.forEach(id=>{const h=hero(id),chip=document.createElement('span');chip.className='chip';chip.innerHTML=avatarHTML(id,24)+h.name+' 战力'+h.power;tl.appendChild(chip);});
+  if(!state.team.length)tl.innerHTML='<span style="color:var(--dim);font-size:12px">还没有队员，去招募吧。</span>';
+  document.getElementById('teamPerks').innerHTML=state.team.length?'特性：'+state.team.map(id=>{const h=hero(id);return h.perk+'（'+h.desc+'）';}).join('，')+'<br>每钟口粮消耗 '+ration()+' 食物（不足只警告不折损）。':'';
+
+  const reqs=[['16 个番茄钟',state.pomodoros>=TOTAL],['基地 Lv.3',state.level>=3],['队员 ≥ 4',state.team.length>=4],['战力 ≥ 75',power()>=75],['子弹 ≥ 140',state.bullets>=140]];
+  document.getElementById('reqList').innerHTML=reqs.map(r=>'<div class="'+(r[1]?'ok':'no')+'">'+(r[1]?'✓ ':'○ ')+r[0]+'</div>').join('');
+  document.getElementById('btnBoss').disabled=!reqs.every(r=>r[1])||state.won||!!state.battle;
+  document.getElementById('btnBoss').textContent=state.won?'任务完成':'决战 · 变异母体';
+
+  const locked=!!state.pending||!!state.battle||!!rest;
+  document.getElementById('btnStart').disabled=locked||timer.running;
+  document.getElementById('btnPause').disabled=!timer.running;
+  document.getElementById('btnSkip').disabled=locked&&!rest;
+  document.getElementById('restCard').classList.toggle('hidden',!rest);
+  renderStory();
+  save();
+}
+
+function renderStory(){
+  const title=document.getElementById('storyTitle'),text=document.getElementById('storyText');
+  const choices=document.getElementById('choices'),meters=document.getElementById('meters');
+  const tag=document.getElementById('storyTag'),preview=document.getElementById('preview'),scene=document.getElementById('scene');
+  meters.classList.add('hidden');meters.innerHTML='';preview.classList.add('hidden');preview.textContent='';scene.classList.add('hidden');scene.textContent='';
+  if(rest)return;
+
+  if(state.battle){
+    const b=state.battle;
+    title.textContent=b.type==='boss'?'最终决战 · 变异母体':'遭遇战 · 游荡的尸群';
+    tag.textContent=b.type==='boss'?'BOSS BATTLE':'COMBAT';
+    text.textContent=b.type==='boss'?'母体在废墟中央缓缓站起。你的小队举起枪。':'丧尸嘶吼着扑上来。小队举枪迎击——双方互相造成伤害，直到一方倒下。';
+    meters.classList.remove('hidden');
+    meters.innerHTML=bar('敌人生命',b.hp,b.max,false)+bar('小队生命',b.party,b.partyMax,true);
+    const cost=b.type==='boss'?Math.max(1,8-bonus('ammoSave')):5;
+    const dmg=b.type==='boss'?Math.floor(power()*(1+bonus('bossDmg'))):power();
+    choices.innerHTML='<button class="choice attack" data-act="strike">开火 · 消耗 '+cost+' 子弹（当前 '+state.bullets+'）· 造成 '+dmg+' 伤害</button><button class="choice" data-act="retreat">撤退整备（保留进度）</button>';
+    return;
+  }
+  if(state.pending){
+    const e=state.pending;
+    title.textContent=e.title;
+    tag.textContent=e.type==='wave'?'WARNING':e.type==='action'?'FIELD ACTION':e.type==='recruit'?'NEW SURVIVORS':'SYSTEM LOG';
+    text.textContent=resolveText(e.text);
+    if(SCENES[state.level]&&!['recruit','result'].includes(e.type)){scene.textContent=SCENES[state.level];scene.classList.remove('hidden');}
+    if(PREVIEWS[state.pomodoros]&&!state.won){preview.textContent=PREVIEWS[state.pomodoros];preview.classList.remove('hidden');}
+    if(e.type==='story'||e.type==='result'){choices.innerHTML='<button class="choice" data-act="continue">继续</button>';}
+    else if(e.type==='action'){
+      const sweep=[3,7,11].includes(e.key);
+      if(sweep){
+        const can=state.bullets>=10&&power()>=20;
+        choices.innerHTML='<button class="choice attack" data-act="sweep"'+(can?'':' disabled')+'>派队清剿 · 消耗 10 子弹（当前 '+state.bullets+'）· 需战力 20（当前 '+power()+'）· 回合制战斗</button><button class="choice" data-act="pass">按兵不动（下次威胁 +10）</button>';
+      }else{
+        const cost=Math.max(0,20-bonus('foodSave')),can=state.food>=cost;
+        choices.innerHTML='<button class="choice" data-act="search"'+(can?'':' disabled')+'>组队搜索 · 消耗 '+cost+' 食物（当前 '+state.food+'）· 带回 '+(90+bonus('searchFood'))+' 食物</button><button class="choice" data-act="pass">按兵不动（下次威胁 +10）</button>';
+      }
+    }else if(e.type==='wave'){
+      const threat=Math.max(10,e.threat+state.threatMod),ammo=Math.ceil(threat/6),canFort=state.food>=30;
+      choices.innerHTML='<button class="choice attack" data-act="fight">正面迎击 · 威胁 '+threat+' · 消耗约 '+ammo+' 子弹（当前 '+state.bullets+'）</button><button class="choice" data-act="fortify"'+(canFort?'':' disabled')+'>加固围墙 · 消耗 30 食物（当前 '+state.food+'）· 威胁 −'+(30+bonus('fortify'))+'</button><button class="choice" data-act="flee">弃营撤退（损失 30 食物）</button>';
+    }else if(e.type==='recruit'){
+      choices.innerHTML='<div class="cards3">'+e.picks.map(h=>'<button class="hero-card" data-pick="'+h.id+'">'+avatarHTML(h.id,48)+'<div class="hn">'+h.name+'</div><div class="ht">'+h.title+'</div><div class="hp">战力 +'+h.power+'</div><div class="hk">'+h.perk+'</div><div class="hk">'+h.desc+'</div><div class="hq">'+h.quote+'</div></button>').join('')+'</div>';
+    }
+    return;
+  }
+  title.textContent=state.won?'终章 · 黎明':'生存日志';
+  tag.textContent='SYSTEM LOG';
+  text.textContent=state.won?'母体倒下了。\n\n它的身体在燃烧，黑色的血顺着墙面流下来。天边泛白，幸存者们站在废墟上，第一次看见真正的晨光。\n\n系统最后一行字：「学习结束。你已经把这局游戏通关了。」':'你坐在营地中央，翻开系统的日志页。\n\n已积累 '+state.sp+' 生存点，战斗力 '+power()+'，队员 '+state.team.length+' 人。\n\n开始一次专注，下一段剧情就会解锁。';
+  choices.innerHTML='';
+}
+function result(title,text){state.pending={type:'result',title,text};render();}
+
+function tick(){
+  timer.remaining--;
+  document.getElementById('timer').textContent=fmt(timer.remaining);
+  if(timer.mode==='focus')document.getElementById('timerMode').textContent='专注中 · 别切走';
+  else if(rest){
+    document.getElementById('timerMode').textContent='休息中 · 小队正在废墟搜寻';
+    document.getElementById('restClock').textContent=fmt(timer.remaining);
+    if(timer.remaining===rest.nextAt&&rest.tick<5){restLoot();rest.nextAt-=60;}
+  }
+  if(timer.remaining<=0){
+    clearInterval(timer.handle);timer.running=false;
+    if(timer.mode==='focus'){complete();}
+    else{endRest();}
+  }
+}
+function startTimer(){
+  if(timer.running||state.pending||state.battle||rest)return;
+  timer.mode='focus';timer.running=true;timer.handle=setInterval(tick,1000);
+  document.getElementById('timerMode').textContent='专注中 · 别切走';
+  log('开始 25 分钟专注');render();
+}
+function pauseTimer(){clearInterval(timer.handle);timer.running=false;document.getElementById('timerMode').textContent='已暂停';render();}
+function resetTimer(){clearInterval(timer.handle);timer.running=false;timer.mode='focus';timer.remaining=1500;rest=null;document.getElementById('timerMode').textContent='待机 · 开始专注推进剧情';render();}
+
+let soundOn=localStorage.getItem('doomsday-sound')!=='off';
+let audioCtx=null;
+function playChime(){
+  if(!soundOn)return;
+  try{
+    if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    const now=audioCtx.currentTime;
+    [[0,523.25],[0.18,659.25],[0.36,783.99]].forEach(function(n){
+      const osc=audioCtx.createOscillator(),g=audioCtx.createGain();
+      osc.type='square';osc.frequency.value=n[1];
+      g.gain.setValueAtTime(0,now+n[0]);g.gain.linearRampToValueAtTime(0.12,now+n[0]+0.03);
+      g.gain.exponentialRampToValueAtTime(0.001,now+n[0]+0.4);
+      osc.connect(g);g.connect(audioCtx.destination);osc.start(now+n[0]);osc.stop(now+n[0]+0.45);
+    });
+    if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance('学习结束，加点成功');u.lang='zh-CN';u.rate=0.95;u.volume=0.9;speechSynthesis.cancel();speechSynthesis.speak(u);}
+  }catch(e){}
+}
+function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;document.body.appendChild(el);setTimeout(()=>el.remove(),2600);}
+
+function complete(){
+  clearInterval(timer.handle);
+  state.pomodoros++;
+  const gain=spGain();state.sp+=gain;
+  playChime();toast('✓ 学习结束 · 加点成功 +'+gain+' SP');
+  log('完成第 '+state.pomodoros+' 个番茄钟，+'+gain+' SP');
+  const need=ration();
+  if(need>0){if(state.food>=need){state.food-=need;log('队员口粮消耗 '+need+' 食物');}else{state.food=0;log('口粮不足！队员饿着肚子，但撑过去了');}}
+  const e=EVENTS[state.pomodoros];
+  if(e)state.pending=Object.assign({key:state.pomodoros},e);
+  beginRest();
+}
+let lastWalkerCount=-1;
+function searchers(){return 1+state.team.length;}
+function renderWalkers(){
+  const box=document.getElementById('walkers');
+  if(!box)return;
+  const n=searchers(), colors=['#3a6a4a','#4a5a7a','#7a4a3a','#5a5a3a','#3a5a6a','#6a4a6a'];
+  let html='';
+  for(let i=0;i<n;i++){
+    html+='<div class="pixel-man" style="animation-delay:-'+(i*1.6).toFixed(1)+'s;bottom:'+(62+(i%3)*3)+'px">'+
+      '<div class="pm-hair"></div><div class="pm-head"></div>'+
+      '<div class="pm-body" style="background:'+colors[i%colors.length]+'"></div>'+
+      '<div class="pm-arm l"></div><div class="pm-arm r"></div>'+
+      '<div class="pm-leg l"></div><div class="pm-leg r"></div></div>';
+  }
+  box.innerHTML=html;
+  lastWalkerCount=n;
+}
+function beginRest(){
+  timer.mode='rest';timer.remaining=300;timer.running=true;
+  rest={tick:0,total:0,lines:[],nextAt:240};
+  clearInterval(timer.handle);
+  timer.handle=setInterval(tick,1000);
+  document.getElementById('timerMode').textContent='休息中 · 小队正在废墟搜寻';
+  document.getElementById('lootList').innerHTML='搜寻人数 '+searchers()+' 人（你'+(state.team.length?' + '+state.team.length+' 名队员':'')+'）· 每分钟约 '+searchers()+' 份物资……';
+  document.getElementById('restClock').textContent='05:00';
+  renderWalkers();
+  log('进入 5 分钟休息，'+searchers()+' 人外出搜寻物资');
+  render();
+}
+function restLoot(){
+  if(!rest)return;
+  rest.tick++;
+  const per=searchers();
+  let gained=0;const found=[];
+  if(rest.total>=20){
+    rest.lines.unshift('第 '+rest.tick+' 分钟：废墟已搜刮干净，没有更多物资了');
+  }else{
+    for(let i=0;i<per;i++){
+      const item=LOOT[Math.floor(Math.random()*LOOT.length)];
+      let v=1;
+      if(20-rest.total-v<0)v=Math.max(0,20-rest.total);
+      if(v>0){rest.total+=v;state.food+=v;gained+=v;found.push(item.t);}
+    }
+    rest.lines.unshift('第 '+rest.tick+' 分钟：'+found.join('、')+'，食物 +'+gained);
+  }
+  if(rest.lines.length>5)rest.lines.length=5;
+  document.getElementById('lootList').innerHTML='搜寻人数 '+searchers()+' 人 · 每人每分钟 1 份<br>'+rest.lines.join('<br>');
+  toast(gained? '🔍 '+per+' 人搜寻 · 食物 +'+gained : '🔍 废墟已搜空');
+  if(searchers()!==lastWalkerCount)renderWalkers();
+  render();
+}
+function endRest(){
+  clearInterval(timer.handle);timer.running=false;
+  if(rest){log('搜寻结束，共带回 '+rest.total+' 食物');}
+  rest=null;timer.mode='focus';timer.remaining=1500;
+  document.getElementById('timerMode').textContent='待机 · 开始专注推进剧情';
+  render();
+}
+function skipAction(){
+  if(rest){
+    const remain=5-rest.tick;
+    for(let i=0;i<remain;i++)restLoot();
+    endRest();return;
+  }
+  if(timer.mode==='focus'&&!timer.running)complete();
+}
+
+function buy(k){
+  const s=SHOP.find(x=>x.key===k);
+  if(!s||state.level<s.lv||state.sp<s.price)return;
+  state.sp-=s.price;
+  if(k==='food')state.food+=30;
+  if(k==='pistol')state.weapon+=6;
+  if(k==='rifle')state.weapon+=15;
+  if(k==='tactical')state.weapon+=22;
+  if(k==='heavy')state.weapon+=35;
+  if(k==='ammo')state.bullets+=30;
+  log('商城：'+s.name+'（-'+s.price+' SP）');render();
+}
+function build(k){
+  if(k==='recruit'){
+    if(state.food<25||state.team.length>=capacity())return;
+    state.food-=25;
+    const pool=HEROES.filter(h=>!state.team.includes(h.id)).sort(()=>Math.random()-0.5).slice(0,3);
+    if(!pool.length)return;
+    state.pending={type:'recruit',title:'营地门口来了三个人',picks:pool,text:'傍晚，三个人站在营地门口。一个背着旧军用包，一个抱着医疗箱，还有一个手里拎着工具袋。\n\n他们都说自己能派上用场。你手里的食物只够留下一个人。'};
+    render();return;
+  }
+  if(k==='upgrade'){
+    if(state.food<80||state.level>=3)return;
+    state.food-=80;state.level++;
+    if(state.level===2){state.defense+=3;result('基地升级 · Lv.2','指挥中心完成加固，墙体加厚，探照灯重新亮起。\n\n增益：围墙防御 +3，战力 +10，解锁【战术步枪】（60 SP / 战力 +22）。');}
+    else{result('基地升级 · Lv.3','营地扩建成真正的要塞，重型机枪已上架。\n\n增益：容量 +2，战力 +15，解锁【重型机枪】，此后每钟额外 +5 SP。');}
+    return;
+  }
+  const m={tent:[35,'帐篷搭好，容量 +3'],wall:[50,'围墙修好，防御 +8']};
+  if(state.food<m[k][0])return;
+  state.food-=m[k][0];
+  if(k==='tent')state.capacity+=3;else state.defense+=8;
+  log(m[k][1]);render();
+}
+
+function startBattle(type,key){
+  if(type==='boss'){
+    state.battle={type:'boss',hp:320,max:320,party:partyMax(),partyMax:partyMax(),name:'变异母体'};
+  }else{
+    const hp={3:42,7:60,11:82}[key]||50;
+    state.battle={type:'sweep',hp,max:hp,party:partyMax(),partyMax:partyMax(),name:'游荡的尸群',key};
+  }
+  log((type==='boss'?'最终决战':'遭遇战')+'开始');render();
+}
+function strike(){
+  const b=state.battle;if(!b)return;
+  const cost=b.type==='boss'?Math.max(1,8-bonus('ammoSave')):5;
+  let dmg=b.type==='boss'?Math.floor(power()*(1+bonus('bossDmg'))):power(),note='';
+  if(state.bullets>=cost)state.bullets-=cost;
+  else{dmg=Math.floor(dmg*0.4);note='（弹药不足，火力衰减）';}
+  b.hp-=dmg;
+  const back=b.type==='boss'?Math.max(10,30-state.defense):Math.max(4,10-state.defense+Math.floor(Math.random()*4));
+  b.party-=back;
+  if(b.hp<=0){
+    state.battle=null;
+    if(b.type==='boss'){state.won=true;log('变异母体被击败，营地迎来黎明');render();return;}
+    state.sp+=25;state.food+=30;
+    log('清剿成功：+25 SP，+30 食物');
+    result('清剿完成','小队消灭了尸群，从附近找到 30 份食物，系统奖励 25 生存点。\n\n我方最后一击造成 '+dmg+' 伤害' +note+'。');
+    return;
+  }
+  if(b.party<=0){
+    state.battle=null;
+    let lost=false;if(state.team.length){state.team.pop();lost=true;}
+    log((b.type==='boss'?'决战':'清剿')+'失利'+(lost?'，损失 1 名队员':''));
+    result(b.type==='boss'?'小队被打散':'清剿失利','我方造成 '+dmg+' 伤害'+note+'，敌人反击 '+back+' 点。'+(lost?'一名队员没能回来。':'')+'\n\n撤回营地，整备后再来。');
+    return;
+  }
+  log((b.type==='boss'?'决战':'清剿')+'：造成 '+dmg+' 伤害，受 '+back+' 反击');render();
+}
+
+function act(a){
+  if(state.battle){
+    if(a==='retreat'){state.battle=null;log('战斗撤退');render();return;}
+    if(a==='strike'){strike();}
+    return;
+  }
+  if(!state.pending)return;
+  const e=state.pending;
+  if(a==='continue'){state.pending=null;render();return;}
+  if(e.type==='recruit'){
+    const h=hero(a);if(!h)return;
+    state.team.push(h.id);state.pending=null;
+    log(h.name+' 加入小队（战力 +'+h.power+'）');
+    result('新队员：'+h.name,h.title+' · 战力 +'+h.power+'\n\n'+h.perk+'：'+h.desc+'\n\n'+h.quote);return;
+  }
+  if(e.type==='action'){
+    if(a==='pass'){state.threatMod+=10;result('按兵不动','你决定留在营地。\n\n但落单的丧尸聚成了小群，下次尸潮威胁 +10。');log('跳过行动，威胁 +10');return;}
+    if([3,7,11].includes(e.key)){
+      if(state.bullets<10){result('弹药不足','弹匣里凑不出十发子弹，小队无法出发。');return;}
+      state.bullets-=10;state.pending=null;
+      startBattle('sweep',e.key);return;
+    }
+    const cost=Math.max(0,20-bonus('foodSave'));
+    if(state.food<cost){result('补给不足','出发需要 '+cost+' 份食物作补给，你现在拿不出来。');return;}
+    state.food=state.food-cost+90+bonus('searchFood');state.sp+=10;
+    result('搜索归来','小队在目标建筑里找到大量罐头，带回 '+(90+bonus('searchFood'))+' 份食物。系统奖励 10 生存点。');
+    log('组队搜索成功');return;
+  }
+  if(e.type==='wave'){
+    const threat=Math.max(10,e.threat+state.threatMod);
+    if(a==='fortify'){
+      if(state.food<30){result('食物不足','没有余粮加固围墙。');return;}
+      state.food-=30;
+      const nt=Math.max(10,threat-30-bonus('fortify'));
+      state.threatMod-=30+bonus('fortify');
+      state.pending=Object.assign({},e,{text:'围墙已经加固，尸潮威胁降至 '+nt+'。\n\n现在可以选择迎击，或者继续整备。'});
+      log('加固围墙，当前威胁 '+nt);render();return;
+    }
+    if(a==='flee'){state.food=Math.max(0,state.food-30);result('撤出营地','你们带着能带走的东西撤进楼道。损失 30 份食物，但人都在。');log('弃营撤退');return;}
+    if(a==='fight'){
+      const def=power()+state.bullets*0.6+bonus('waveDef');
+      if(def>=threat){
+        const c=Math.ceil(threat/6);state.bullets-=c;const rw=Math.floor(threat/4);state.sp+=rw;
+        result('尸潮击退','枪声持续了十几分钟。天亮时，围墙外堆满了尸体。\n\n消耗 '+c+' 发子弹，系统奖励 '+rw+' 生存点。');
+        log('击退尸潮（威胁 '+threat+'）');
+      }else{
+        let lost=false;if(state.team.length){state.team.pop();lost=true;}
+        state.food=Math.max(0,state.food-20);
+        result('防线失守','火力和人力都不够，尸群冲破了防线。'+(lost?'一名队员被拖走。':'')+'\n\n损失 20 份食物。');
+        log('防线失守（威胁 '+threat+'）');
+      }
+      return;
+    }
+  }
+}
+
+function askRestart(){
+  const back=document.createElement('div');back.className='confirm-backdrop';
+  back.innerHTML='<div class="confirm"><h3>确定要重开吗？</h3><p>这将清空全部进度：番茄钟、SP、物资、队员、基地等级与剧情，全部回到起点。此操作不可撤销。</p><div class="btn-row" style="justify-content:flex-end"><button id="btnCancelRestart">取消</button><button class="warn" id="btnConfirmRestart">确认重开</button></div></div>';
+  document.body.appendChild(back);
+  document.getElementById('btnCancelRestart').onclick=()=>back.remove();
+  back.onclick=e=>{if(e.target===back)back.remove();};
+  document.getElementById('btnConfirmRestart').onclick=()=>{
+    clearInterval(timer.handle);timer.running=false;timer.mode='focus';timer.remaining=1500;rest=null;
+    document.getElementById('timerMode').textContent='待机 · 开始专注推进剧情';
+    document.getElementById('restCard').classList.add('hidden');
+    state=fresh();save();back.remove();render();
+  };
+}
+
+document.getElementById('btnStart').onclick=startTimer;
+document.getElementById('btnPause').onclick=pauseTimer;
+document.getElementById('btnReset').onclick=resetTimer;
+document.getElementById('btnSkip').onclick=skipAction;
+document.getElementById('btnBoss').onclick=()=>startBattle('boss');
+document.getElementById('btnRestart').onclick=askRestart;
+const sb=document.getElementById('btnSound');
+function us(){sb.textContent=soundOn?'🔊 提示音：开':'🔇 提示音：关';}
+sb.onclick=()=>{soundOn=!soundOn;localStorage.setItem('doomsday-sound',soundOn?'on':'off');us();if(soundOn)playChime();};
+us();
+document.getElementById('choices').onclick=e=>{
+  const pick=e.target.closest('[data-pick]');if(pick){act(pick.dataset.pick);return;}
+  const b=e.target.closest('[data-act]');if(b)act(b.dataset.act);
+};
+document.getElementById('shopList').onclick=e=>{const b=e.target.closest('[data-buy]');if(b)buy(b.dataset.buy);};
+document.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>build(b.dataset.build));
+
+if(state.pomodoros>0&&state.pomodoros<TOTAL&&!state.pending&&!state.battle){render();toast('提示：完成专注后会自动进入 5 分钟休息搜寻');}
+render();
+</script>
+</body>
+</html>
