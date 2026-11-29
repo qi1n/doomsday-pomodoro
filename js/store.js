@@ -9,8 +9,15 @@
       created: Date.now(),
       profile: { name: '你', look: { skin: '#f0c8a0', hair: '#3a2a20', hs: 2, cloth: '#3a6a4a', pants: '#3a3a5a', acc: 4, wpn: 'pistol' } },
       settings: { focus: 25, short: 5, long: 15, sound: true, voice: true, notify: false, strict: false, debug: false, speed: 1,
-        ritual: true, calm: true, ambient: 'fire', ambVol: 2, presence: 'soft' },
+        ritual: true, calm: true, ambient: 'fire', ambVol: 2, presence: 'soft', recall: true, weekGoal: 600 },
       focusLog: [], combo: { day: '', n: 0 },
+      nohitN: 0, tickets: 0, redeemed: [], weekReport: '', albums: [],
+      coupons: [
+        { id: 'c1', name: '🧋 一杯奶茶', cost: 4 },
+        { id: 'c2', name: '📺 看一集剧', cost: 3 },
+        { id: 'c3', name: '🍰 一块蛋糕', cost: 6 },
+        { id: 'c4', name: '🛍 给自己买个小东西', cost: 15 },
+      ],
       totalMin: 0,
       sessions: [],
       subjects: [
@@ -31,6 +38,13 @@
   }
 
   const S = { meta: defaultMeta(), run: null, timer: { mode: null }, ui: { tab: 'camp', sub: 'shop', quality: 2 } };
+  // 给学科分配一个还没被占用的岗位
+  S.freePost = function () {
+    const n = G.D.SUBJ_POSTS.length, used = S.meta.subjects.map(s => s.post).filter(p => p != null);
+    for (let i = 0; i < n; i++) if (!used.includes(i)) return i;
+    return used.length % n;
+  };
+  S.meta.subjects.forEach(s => { if (s.post == null) s.post = S.freePost(); });
 
   S.load = function () {
     try {
@@ -47,6 +61,7 @@
         if (seen.has(s.color)) s.color = pal.find(c => !seen.has(c)) || s.color;
         seen.add(s.color);
       });
+      S.meta.subjects.forEach(s => { if (s.post == null) s.post = S.freePost(); });
       S.run = d.run || null;
       S.timer = d.timer || { mode: null };
     } catch (e) { console.warn('读取存档失败', e); }
@@ -79,6 +94,7 @@
   S.resetAll = function () {
     localStorage.removeItem(KEY);
     S.meta = defaultMeta(); S.run = null; S.timer = { mode: null };
+    S.meta.subjects.forEach(s => { if (s.post == null) s.post = S.freePost(); });
     S.saveNow();
   };
 

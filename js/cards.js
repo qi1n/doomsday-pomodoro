@@ -45,12 +45,18 @@
     const meta = m();
     meta.stats.reviews++;
     if (g === 'good') meta.stats.reviewsGood++;
-    if (card.builtin) return;
+    if (card.builtin) return { due: false, star: false };
+    const due = K.isDue(card);
     card.reviews++;
     if (g === 'good') { card.good++; card.box = Math.min(5, card.box + 1); card.due = Date.now() + BOX_DAYS[card.box] * DAY; }
     else if (g === 'ok') { card.due = Date.now() + Math.max(10 * 60000, BOX_DAYS[card.box] * DAY / 2); }
     else { card.box = 1; card.due = Date.now() + 5 * 60000; }
+    const star = card.box >= 5 && !card.star;
+    if (star) card.star = Date.now();
+    return { due, star };
   };
+  // 按记忆曲线到期的卡：新卡和刚答错的卡（第 1 盒）不算，避免刚做完就翻倍刷分
+  K.isDue = c => !c.builtin && c.reviews > 0 && c.box >= 2 && c.due <= Date.now();
 
   K.stats = function () {
     const all = m().cards, boxes = [0, 0, 0, 0, 0];

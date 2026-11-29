@@ -87,7 +87,7 @@
   };
   T.abandon = function () {
     const t = tm();
-    if (t.mode === 'focus') { logFocus(false, t.total / 60); G.Meta.comboReset(); }
+    if (t.mode === 'focus') { logFocus(false, t.total / 60); G.Meta.comboReset(); G.S.meta.nohitN = 0; }
     G.S.timer = { mode: null };
     G.Ambient.stop();
     const r = run();
@@ -98,7 +98,7 @@
   T.voidFocus = function () {
     const t = tm(), r = run();
     logFocus(false, t.total / 60);
-    G.Meta.comboReset();
+    G.Meta.comboReset(); G.S.meta.nohitN = 0;
     G.S.timer = { mode: null };
     G.Ambient.stop();
     if (!r || r.phase !== 'focus') { G.UI.render(); return; }
@@ -120,6 +120,10 @@
       checks: checks.length, missed, awayMin: Math.round(strictAway) };
     if (!skipped) logFocus(true, t.total / 60);
     info.combo = missed ? G.Meta.comboReset() : G.Meta.comboBump();
+    // 无伤：没暂停、没分心、抽查全答、没离开
+    info.nohit = !skipped && !t.pausedOnce && !t.distractions && !missed && !strictAway;
+    G.S.meta.nohitN = info.nohit ? (G.S.meta.nohitN || 0) + 1 : 0;
+    info.nohitN = G.S.meta.nohitN;
     G.S.timer = { mode: null };
     G.Ambient.stop();
     G.UI.presence();

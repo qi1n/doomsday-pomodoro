@@ -25,7 +25,47 @@
   // 知识战力：学得越多，主角越强
   M.knowledgePower = function () {
     const subj = m().subjects.reduce((s, x) => s + (M.subjLv(x.min).lv - 1), 0);
-    return subj + M.rank().i * 2;
+    return subj + M.rank().i * 2 + Math.floor(M.stars() / 3);
+  };
+  // 升到过第 5 盒的卡（永久计入，之后忘了也不收回）
+  M.stars = () => m().cards.filter(c => c.star).length;
+
+  // 学科岗位：返回已开张的岗位和档位
+  M.post = function (s) {
+    const p = D.SUBJ_POSTS[s.post || 0], lv = M.subjLv(s.min).lv;
+    return { p, lv: lv >= D.POST_LV ? Math.min(5, lv - D.POST_LV + 1) : 0 };
+  };
+  M.activePosts = () => m().subjects.map(s => Object.assign({ s }, M.post(s))).filter(x => x.lv > 0);
+
+  // 周：以周一为起点
+  M.weekStart = function (t) {
+    const d = new Date(t || Date.now()); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    return d;
+  };
+  M.weekKey = t => U.dayKey(M.weekStart(t));
+  M.weekStats = function (t) {
+    const a = M.weekStart(t).getTime(), b = a + 7 * 86400000;
+    const ss = m().sessions.filter(s => s.t >= a && s.t < b);
+    const bySubj = {};
+    ss.forEach(s => { bySubj[s.subj] = (bySubj[s.subj] || 0) + s.min; });
+    return {
+      from: a, to: b - 1, min: ss.reduce((x, s) => x + s.min, 0), count: ss.length,
+      days: new Set(ss.map(s => U.dayKey(s.t))).size, bySubj,
+      goals: ss.filter(s => s.gd === 2).length, nohit: ss.filter(s => s.nh).length,
+      notes: ss.filter(s => s.note).sort((x, y) => (y.gd || 0) - (x.gd || 0) || y.min - x.min).slice(0, 4),
+    };
+  };
+
+  // 纪念册：按累计时长切成若干册
+  M.albumVolumes = function () {
+    const ss = m().sessions.slice().sort((a, b) => a.t - b.t), out = [];
+    let cum = 0, vi = 0, cur = [];
+    ss.forEach(s => {
+      cur.push(s); cum += s.min;
+      while (vi < D.ALBUM_HOURS.length && cum >= D.ALBUM_HOURS[vi] * 60) { out.push({ h: D.ALBUM_HOURS[vi], list: cur }); cur = []; vi++; }
+    });
+    return { done: out, cur, next: D.ALBUM_HOURS[vi] || null, cum };
   };
 
   M.byDay = function () {
@@ -78,7 +118,7 @@
     const before = { rank: M.rank().i, kp: M.knowledgePower() };
     const subj = M.subject(s.subjectId) || meta.subjects[0];
     const lvBefore = subj ? M.subjLv(subj.min).lv : 1;
-    const rec = { id: U.uid(), t: Date.now(), min: s.minutes, subj: subj ? subj.id : null, goal: s.goal || '', note: s.note || '', q: s.quality || 2, dis: s.distractions || 0, paused: !!s.paused, gd: s.goal ? s.goalDone || 0 : undefined };
+    const rec = { id: U.uid(), t: Date.now(), min: s.minutes, subj: subj ? subj.id : null, goal: s.goal || '', note: s.note || '', q: s.quality || 2, dis: s.distractions || 0, paused: !!s.paused, gd: s.goal ? s.goalDone || 0 : undefined, nh: s.nohit || undefined };
     if (s.minutes > 0) {
       meta.sessions.push(rec);
       meta.totalMin += s.minutes;
@@ -92,7 +132,17 @@
       const hero = D.HEROES.find(h => h.rank === r.i);
       if (hero) res.rankUp.hero = hero;
     }
-    if (subj) { const lv = M.subjLv(subj.min).lv; if (lv > lvBefore) res.lvUp = { name: subj.name, lv, title: M.subjTitle(lv) }; }
+    if (subj) {
+      const lv = M.subjLv(subj.min).lv;
+      if (lv > lvBefore) {
+        res.lvUp = { name: subj.name, lv, title: M.subjTitle(lv) };
+        const po = M.post(subj);
+        if (po.lv) res.lvUp.post = { icon: po.p.icon, name: po.p.name, flavor: po.p.flavor, lv: po.lv, opened: lv === D.POST_LV };
+      }
+    }
+    D.ALBUM_HOURS.forEach(h => {
+      if (meta.totalMin >= h * 60 && !meta.albums.includes(h)) { meta.albums.push(h); res.album = h; }
+    });
     res.kpGain = M.knowledgePower() - before.kp;
     res.ach = M.checkAch();
     return res;

@@ -45,7 +45,7 @@
     return new Promise(res => {
       const card = G.Cards.next(opts.subjectId, opts.exclude);
       UI.lastCard = card;
-      const subj = card.builtin ? '系统常识题（去「知识卡」页添加你自己的卡片）' : subjName(card.subj) + ' · 第 ' + card.box + ' 盒';
+      const subj = card.builtin ? '系统常识题（去「知识卡」页添加你自己的卡片）' : subjName(card.subj) + ' · 第 ' + card.box + ' 盒' + (G.Cards.isDue(card) ? ' · 📅 到期复习，SP 翻倍' : '');
       const m = UI.modal(
         '<h3>' + esc(opts.title || '⚡ 知识技能') + '</h3>' +
         '<div class="q-subj">' + esc(subj) + '</div>' +
@@ -59,7 +59,8 @@
         const q = b.dataset.q;
         if (q === 'show') { m.el.querySelector('.q-ans').classList.remove('hidden'); m.el.querySelector('.q-show').classList.add('hidden'); m.el.querySelector('.q-grade').classList.remove('hidden'); G.SFX.play('click'); return; }
         if (q === 'cancel') { m.close(); res(null); return; }
-        G.Cards.grade(card, q);
+        UI.lastGrade = G.Cards.grade(card, q);
+        if (UI.lastGrade.star) UI.toast('⭐ 「' + card.q.slice(0, 16) + '」成了五星卡' + (G.Meta.stars() % 3 === 0 ? '，知识战力 +1' : '（每 3 张五星卡 +1 知识战力）'));
         G.Meta.checkAch().forEach(a => UI.toast('🏆 成就解锁：' + a.name));
         S().save();
         m.close(); res(q);
@@ -739,16 +740,17 @@
     const g = $('bGauge'); if (g) g.style.width = '0%';
   };
   A.restReview = async () => {
-    let n = 0;
+    let n = 0, sp = 0;
     const r = run();
     const seen = [];
     for (let i = 0; i < 5; i++) {
       const g = await UI.quiz({ title: '休息复习 ' + (i + 1) + '/5', subjectId: meta().lastSubject, cancel: true, exclude: seen });
       if (!g || !run() || run() !== r) break;
       seen.push(UI.lastCard.id);
-      r.sp += 2; n++;
+      const v = UI.lastGrade && UI.lastGrade.due ? 4 : 2;
+      r.sp += v; sp += v; n++;
     }
-    if (n) UI.toast('复习了 ' + n + ' 张卡片，SP +' + n * 2);
+    if (n) UI.toast('复习了 ' + n + ' 张卡片，SP +' + sp);
     UI.render();
   };
   A.buy = v => R().buy(v);
@@ -832,16 +834,17 @@
   A.delCard = v => { G.Cards.remove(v); UI.render(); };
   A.review = async () => {
     const seen = [];
-    let n = 0, good = 0;
+    let n = 0, good = 0, sp = 0;
     const total = Math.min(20, meta().cards.length);
     for (let i = 0; i < total; i++) {
       const g = await UI.quiz({ title: '复习 ' + (i + 1) + '/' + total, subjectId: S().ui.cardFilter || meta().lastSubject, cancel: true, exclude: seen });
       if (!g) break;
       n++; if (g === 'good') good++;
-      if (run() && run().phase !== 'over') run().sp += 1;
+      const v = UI.lastGrade && UI.lastGrade.due ? 2 : 1;
+      if (run() && run().phase !== 'over') { run().sp += v; sp += v; }
       seen.push(UI.lastCard.id);
     }
-    if (n) UI.toast('复习 ' + n + ' 张，记得 ' + good + ' 张' + (run() ? '，SP +' + n : ''));
+    if (n) UI.toast('复习 ' + n + ' 张，记得 ' + good + ' 张' + (sp ? '，SP +' + sp : ''));
     UI.render();
   };
   function addSubject(v) {

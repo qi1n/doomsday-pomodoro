@@ -140,6 +140,25 @@
   D.MEDAL_COLORS = ['#8a6a4a', '#a07a50', '#b08850', '#a0a8b0', '#c0c8d0', '#e0b040', '#f0d060', '#60c0a0', '#a080e0', '#f080b0'];
 
   D.SUBJ_TITLES = ['入门', '学徒', '熟练', '精通', '专家', '大师', '宗师'];
+  // 学科岗位：学科升到 Lv.3 开张，之后每升一级效果 +1 档（最多 5 档）
+  D.POST_LV = 3;
+  D.SUBJ_POSTS = [
+    { icon: '📻', name: '电台', flavor: '你能听懂外面的广播了，系统顺着信号送来补给', give: n => ({ sp: 3 * n }) },
+    { icon: '🔧', name: '工坊', flavor: '照着书上的图纸，废铁也能变成材料', give: n => ({ scrap: 3 * n }) },
+    { icon: '🌱', name: '温室', flavor: '算清了光照和水量，菜长得更快', give: n => ({ food: 4 * n }) },
+    { icon: '🎯', name: '靶场', flavor: '弹道和角度都算明白了，复装子弹不再浪费', give: n => ({ ammo: 4 * n }) },
+    { icon: '🩺', name: '诊所', flavor: '读懂了药品说明书，伤员恢复得更快', give: n => ({ heal: 5 * n }) },
+    { icon: '🗺️', name: '地图室', flavor: '把城市的路线整理成了地图，搜刮效率更高', give: n => ({ food: 2 * n, scrap: 2 * n }) },
+  ];
+  D.RES_NAMES = { sp: 'SP', food: '食物', ammo: '子弹', scrap: '材料' };
+  // 物资箱
+  D.CRATES = {
+    c: { icon: '📦', name: '木箱', w: 75 },
+    r: { icon: '🧰', name: '军用箱', w: 22 },
+    e: { icon: '🎁', name: '系统空投', w: 3 },
+  };
+  // 学习纪念册：累计小时数
+  D.ALBUM_HOURS = [10, 25, 50, 100, 200, 350, 500];
   D.SUBJ_COLORS = ['#8fd46f', '#6aa8d8', '#e8b860', '#e06a55', '#c080e0', '#60c0b0', '#f090b0', '#d0d060'];
 
   D.TALENTS = {
