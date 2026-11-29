@@ -211,7 +211,7 @@
     const subj = meta().subjects.map(s => {
       const lv = G.Meta.subjLv(s.min).lv;
       return '<button class="chip-btn' + (meta().lastSubject === s.id ? ' on' : '') + '" data-a="subject" data-v="' + s.id + '" style="--c:' + s.color + '">' + esc(s.name) + ' <small>Lv.' + lv + '</small></button>';
-    }).join('');
+    }).join('') + '<button class="chip-btn add" data-a="newSubject" title="添加学科">＋</button>';
     const cur = ui.focusOnce || set.focus;
     const lens = [15, 25, 30, 45, 50].map(m => '<option value="' + m + '"' + (cur === m ? ' selected' : '') + '>' + m + ' 分钟</option>').join('');
     const rec = G.Meta.recommendLen(), combo = G.Meta.combo();
@@ -411,17 +411,43 @@
     const subj = m.subjects.map(s => {
       const L = G.Meta.subjLv(s.min);
       return '<div class="subj-row"><span class="dot" style="background:' + s.color + '"></span><input class="subj-name" data-c="subjName" data-v="' + s.id + '" value="' + esc(s.name) + '" maxlength="12">' +
-        '<b>Lv.' + L.lv + '</b><small>' + G.Meta.subjTitle(L.lv) + '</small>' + bar(L.into, L.span, s.color, Math.round(s.min / 6) / 10 + ' 小时') +
+        '<b>Lv.' + L.lv + '</b><small>' + G.Meta.subjTitle(L.lv) + '</small>' + bar(L.into, L.span, s.color) + '<span class="subj-h">' + U.fmtMin(s.min) + '</span>' +
         '<button class="ghost" data-a="delSubject" data-v="' + s.id + '" title="删除学科">×</button></div>';
     }).join('');
     const ach = G.Meta.ACH.map(a => { const got = m.achievements[a.id]; return '<div class="ach' + (got ? ' on' : '') + '" title="' + esc(a.desc) + '"><span>' + (got ? a.icon : '🔒') + '</span><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small></div>'; }).join('');
-    const notes = m.sessions.slice().sort((a, b) => b.t - a.t).slice(0, 40);
+    const sub = S().ui.hsub || 'study';
+    const tabs = '<div class="subtabs honor-tabs">' + [['study', '📖 学习记录'], ['ach', '🏆 成就 ' + Object.keys(m.achievements).length + '/' + G.Meta.ACH.length], ['camp', '⛺ 营地档案']]
+      .map(([k, n]) => '<button class="' + (sub === k ? 'on' : '') + '" data-a="hsub" data-v="' + k + '">' + n + '</button>').join('') + '</div>';
+    if (sub === 'ach') return tabs + '<section class="card"><div class="ach-grid">' + ach + '</div></section>';
+    if (sub === 'camp') return tabs + campArchive();
+
+    const notes = m.sessions.slice().sort((a, b) => b.t - a.t).slice(0, 60);
+    const dayMin = {};
+    notes.forEach(s => { const k = U.dateLabel(s.t); dayMin[k] = (dayMin[k] || 0) + s.min; });
+    const color = id => { const s = G.Meta.subject(id); return s ? s.color : '#888'; };
     let lastDay = '';
     const journal = notes.map(s => {
-      const day = U.dateLabel(s.t), dh = day !== lastDay ? '<div class="j-day">' + day + '</div>' : '';
+      const day = U.dateLabel(s.t), dh = day !== lastDay ? '<div class="j-day"><span>' + day + '</span><small>' + U.fmtMin(dayMin[day]) + '</small></div>' : '';
       lastDay = day;
-      return dh + '<div class="j-row"><span class="tiny dim">' + U.hhmm(s.t) + '</span><span class="tag">' + esc(subjName(s.subj)) + '</span><span>' + (s.note ? esc(s.note) : '<span class="dim">' + (s.goal ? esc(s.goal) : '（没有写笔记）') + '</span>') + '</span><span>' + ['', '😵', '🙂', '🔥'][s.q] + ' ' + s.min + "'</span></div>";
+      return dh + '<div class="j-row"><span class="tiny dim">' + U.hhmm(s.t) + '</span><span class="tag" style="--c:' + color(s.subj) + '">' + esc(subjName(s.subj)) + '</span><span class="j-note">' + (s.note ? esc(s.note) : '<span class="dim">' + (s.goal ? esc(s.goal) : '（没有写笔记）') + '</span>') + '</span><span class="j-min">' + ['', '😵', '🙂', '🔥'][s.q] + ' ' + s.min + "'</span></div>";
     }).join('') || '<p class="dim">完成第一次专注后，这里会开始记录你的学习轨迹。</p>';
+    const week = days.slice(-7), wMax = Math.max(60, ...week.map(d => d.min)), wSum = week.reduce((a, d) => a + d.min, 0);
+    const WD = ['一', '二', '三', '四', '五', '六', '日'];
+    const bars = week.map(d => '<div class="wk-col" title="' + d.k + '：' + d.min + ' 分钟"><small>' + (d.min ? d.min : '') + '</small><i style="height:' + Math.round(d.min / wMax * 100) + '%"></i><span>' + WD[d.dow] + '</span></div>').join('');
+    return tabs +
+      '<section class="card honor-top"><div class="medal-big">' + img(P.medal(rk.i), 64) + '</div><div class="hh-info"><small class="dim">当前军衔</small><h2>' + esc(rk.name) + '</h2>' +
+      (rk.next ? bar(rk.pct, 1, 'var(--amber)', '距「' + esc(rk.next.name) + '」还差 ' + rk.toNext + ' 分钟') : '<p class="amber">已达最高军衔</p>') + '</div>' +
+      '<div class="stat-grid"><div><b>' + h + '<small>h</small>' + mm + '<small>m</small></b><small>累计专注</small></div><div><b>' + U.fmtMin(td.min) + '</b><small>今日 · ' + td.count + ' 钟</small></div><div><b>' + U.fmtMin(wSum) + '</b><small>近 7 天</small></div><div><b>' + G.Meta.streak() + '</b><small>连续打卡（天）</small></div><div><b class="amber">' + G.Meta.knowledgePower() + '</b><small>知识战力</small></div></div></section>' +
+      '<div class="honor-cols"><div class="mcol">' +
+      '<section class="card"><h3 class="sub">学科</h3>' + subj + '<div class="form-row"><input id="newSubj" maxlength="12" placeholder="新学科，例如：德语 / 日语"><button data-a="addSubject">＋ 添加</button></div>' +
+      '<p class="tiny dim">知识战力 = 各学科（等级 − 1）之和 + 军衔 × 2，决定主角在末日里有多强。</p></section>' +
+      '<section class="card"><h3 class="sub">近 7 天 · 每天专注分钟</h3><div class="wk">' + bars + '</div></section>' +
+      '<section class="card"><h3 class="sub">学习热力图 · 近 17 周</h3><div class="heat">' + heat + '</div><div class="heat-legend tiny dim">少 <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> 多</div></section>' +
+      '</div><div class="mcol"><section class="card"><h3 class="sub">学习日志 · ' + m.sessions.length + ' 次专注</h3><div class="journal">' + journal + '</div></section></div></div>';
+  }
+
+  function campArchive() {
+    const m = meta(), rk = G.Meta.rank();
     const runs = m.runs.slice(0, 10).map(x => '<div class="row"><div>' + (x.win ? '👑 通关' : '💀 失败') + ' · ' + (x.chapter ? D.CHAPTERS[x.chapter - 1].sub + ' · ' : '') + x.length + ' 钟远征<small>' + U.dateLabel(x.t) + ' · 完成 ' + x.pomo + ' 钟 · 击杀 ' + x.kills + '</small></div><span>' + x.team.map(id => id === 'you' ? '' : img(P.portrait(R().heroDef(id).look), 20, 'portrait')).join('') + '</span></div>').join('') || '<p class="dim">还没有完成过一局。</p>';
     const heroes = D.HEROES.map(d => {
       const ok = d.rank <= rk.i, read = R().storiesRead(d.id);
@@ -432,18 +458,11 @@
       const ok = R().chapterUnlocked(c.id), clr = m.chapterClears[c.id] || 0;
       return '<div class="chap-row' + (ok ? '' : ' lock') + '">' + img(P.zombieURL(c.boss, 3), 40, 'body') + '<div><b>' + c.sub + ' · ' + esc(c.name) + '</b><small>' + (clr ? '✔ 已通关 ' + clr + ' 次' : ok ? '进行中' : '🔒 未解锁') + ' · BOSS：' + D.ENEMIES[c.boss].name + '</small></div></div>';
     }).join('');
-    return '<div class="layout cols">' +
-      '<section class="card honor-hero"><div class="medal-big">' + img(P.medal(rk.i), 80) + '</div><div class="hh-info"><small class="dim">当前军衔</small><h2>' + esc(rk.name) + '</h2><p class="dim">' + esc(rk.desc) + '</p>' +
-      (rk.next ? bar(rk.pct, 1, 'var(--amber)', '距「' + esc(rk.next.name) + '」还差 ' + rk.toNext + ' 分钟') : '<p class="amber">已达最高军衔</p>') + '</div></section>' +
-      '<section class="card"><div class="stat-grid"><div><b>' + h + '<small>h</small>' + mm + '<small>m</small></b><small>累计专注</small></div><div><b>' + m.sessions.length + '</b><small>专注次数</small></div><div><b>' + G.Meta.streak() + '</b><small>连续打卡（天）</small></div><div><b>' + td.count + '</b><small>今日番茄</small></div><div><b class="amber">' + G.Meta.knowledgePower() + '</b><small>知识战力</small></div><div><b>' + m.shards + '</b><small>记忆碎片</small></div></div>' +
-      '<p class="tiny dim">知识战力 = 各学科（等级 − 1）之和 + 军衔 × 2。它决定主角的生命、攻击和知识技能的威力——学得越多，在末日里就越强。</p></section>' +
-      '<section class="card"><h3 class="sub">学习热力图 · 近 17 周</h3><div class="heat">' + heat + '</div><div class="heat-legend tiny dim">少 <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> 多</div></section>' +
-      '<section class="card"><h3 class="sub">学科等级</h3>' + subj + '<div class="form-row"><input id="newSubj" maxlength="12" placeholder="新学科名称，例如：日语 / 考研政治"><button data-a="addSubject">添加学科</button></div></section>' +
+    return '<div class="honor-cols"><div class="mcol">' +
       '<section class="card"><h3 class="sub">主线进度</h3><div class="chap-list">' + chaps + '</div></section>' +
       '<section class="card"><h3 class="sub">幸存者名册（晋升军衔解锁 · 点头像看个人故事）</h3><div class="hero-grid">' + heroes + '</div></section>' +
-      '<section class="card"><h3 class="sub">成就 · ' + Object.keys(m.achievements).length + '/' + G.Meta.ACH.length + '</h3><div class="ach-grid">' + ach + '</div></section>' +
-      '<section class="card"><h3 class="sub">学习日志</h3><div class="journal">' + journal + '</div></section>' +
-      '<section class="card"><h3 class="sub">生存档案</h3>' + runs + '</section>' + talentsCard() + '</div>';
+      '<section class="card"><h3 class="sub">远征记录</h3>' + runs + '</section></div>' +
+      '<div class="mcol">' + talentsCard() + '</div></div>';
   }
 
   // ---------- 设置 ----------
@@ -641,6 +660,7 @@
   };
   A.zen = () => { document.body.classList.add('zen'); UI.toast('点击任意位置或按 Esc 恢复界面'); };
   A.sub = v => { S().ui.sub = v; UI.render(); };
+  A.hsub = v => { S().ui.hsub = v; UI.render(); $('sheet').scrollTop = 0; };
   A.subject = v => { meta().lastSubject = v; UI.render(); };
   // 进入仪式：3 秒倒数，主角走到书桌前坐下、点灯，然后才开始计时
   let ritual = null;
@@ -818,11 +838,26 @@
     if (n) UI.toast('复习 ' + n + ' 张，记得 ' + good + ' 张' + (run() ? '，SP +' + n : ''));
     UI.render();
   };
-  A.addSubject = () => {
-    const v = ($('newSubj').value || '').trim(); if (!v) return;
+  function addSubject(v) {
+    v = (v || '').trim(); if (!v) return false;
     const m = meta();
-    m.subjects.push({ id: 's' + U.uid(), name: v, color: D.SUBJ_COLORS[m.subjects.length % D.SUBJ_COLORS.length], min: 0 });
-    UI.render();
+    if (m.subjects.some(s => s.name === v)) { UI.toast('已经有「' + v + '」了'); return false; }
+    const used = m.subjects.map(x => x.color);
+    const color = D.SUBJ_COLORS.find(c => !used.includes(c)) || D.SUBJ_COLORS[m.subjects.length % D.SUBJ_COLORS.length];
+    const s = { id: 's' + U.uid(), name: v, color, min: 0 };
+    m.subjects.push(s);
+    UI.toast('已添加学科「' + v + '」');
+    return s;
+  }
+  A.addSubject = () => { if (addSubject($('newSubj').value)) UI.render(); };
+  A.newSubject = () => {
+    const m = UI.modal('<h3>添加学科</h3><div class="form-row"><input id="newSubjM" maxlength="12" placeholder="例如：德语 / 日语 / 考研政治"><button class="primary" data-m="ok">添加</button></div>' +
+      '<div class="btn-row end"><button class="ghost" data-m="x">取消</button></div>');
+    const inp = m.el.querySelector('#newSubjM');
+    const ok = () => { const s = addSubject(inp.value); if (s) { meta().lastSubject = s.id; m.close(); UI.render(); } };
+    m.el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) b.dataset.m === 'ok' ? ok() : m.close(); else if (e.target === m.el) m.close(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) ok(); });
+    setTimeout(() => inp.focus(), 30);
   };
   A.delSubject = async v => {
     const m = meta(), s = G.Meta.subject(v);
@@ -840,10 +875,19 @@
     G.Timer.stop(); S().resetAll(); S().ui.tab = 'camp'; UI.render();
   };
 
+  let previewTimer = null;
+  function previewAmbient() {
+    const s = meta().settings, focusing = S().timer.mode === 'focus';
+    clearTimeout(previewTimer);
+    G.Ambient.play(s.ambient, s.ambVol);
+    if (!focusing) previewTimer = setTimeout(() => { if (S().timer.mode !== 'focus') G.Ambient.stop(); }, 5000);
+    else G.Timer.ambient(true);
+  }
+
   const C = {
     focusLen: v => { meta().settings.focus = Number(v); S().ui.focusOnce = 0; UI.render(); },
-    set: (v, el) => { meta().settings[el.dataset.v] = Number(v); if (el.dataset.v === 'focus') S().ui.focusOnce = 0; S().save(); },
-    setStr: (v, el) => { meta().settings[el.dataset.v] = v; S().save(); },
+    set: (v, el) => { meta().settings[el.dataset.v] = Number(v); if (el.dataset.v === 'focus') S().ui.focusOnce = 0; if (el.dataset.v === 'ambVol') previewAmbient(); S().save(); },
+    setStr: (v, el) => { meta().settings[el.dataset.v] = v; if (el.dataset.v === 'ambient') previewAmbient(); S().save(); },
     tog: (v, el) => {
       const k = el.dataset.v; meta().settings[k] = el.checked;
       if (k === 'notify' && el.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
@@ -877,8 +921,9 @@
       if (fn) fn(el.type === 'checkbox' ? el.checked : el.value, el);
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && e.target.id === 'cA') A.addCard();
-      if (e.key === 'Enter' && e.target.id === 'newSubj') A.addSubject();
+      const ime = e.isComposing || e.keyCode === 229;
+      if (e.key === 'Enter' && !ime && e.target.id === 'cA') A.addCard();
+      if (e.key === 'Enter' && !ime && e.target.id === 'newSubj') A.addSubject();
       if (e.key === 'Escape') {
         const ui = S().ui;
         if (document.body.classList.contains('zen')) document.body.classList.remove('zen');

@@ -42,6 +42,11 @@
       S.meta.settings = Object.assign(m.settings, (d.meta || {}).settings || {});
       S.meta.stats = Object.assign(defaultMeta().stats, (d.meta || {}).stats || {});
       S.meta.profile = Object.assign(defaultMeta().profile, (d.meta || {}).profile || {});
+      const pal = (G.D && G.D.SUBJ_COLORS) || [], seen = new Set();
+      S.meta.subjects.forEach(s => {
+        if (seen.has(s.color)) s.color = pal.find(c => !seen.has(c)) || s.color;
+        seen.add(s.color);
+      });
       S.run = d.run || null;
       S.timer = d.timer || { mode: null };
     } catch (e) { console.warn('读取存档失败', e); }

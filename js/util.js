@@ -23,6 +23,7 @@ window.G = window.G || {};
     return list[list.length - 1];
   };
   U.pad = n => String(n).padStart(2, '0');
+  U.fmtMin = min => { min = Math.round(min || 0); return min < 60 ? min + ' 分' : Math.floor(min / 60) + 'h' + (min % 60 ? ' ' + (min % 60) + 'm' : ''); };
   U.fmt = sec => { sec = Math.max(0, Math.ceil(sec)); return U.pad(Math.floor(sec / 60)) + ':' + U.pad(sec % 60); };
   U.dayKey = (d = new Date()) => { d = new Date(d); return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); };
   U.hhmm = ts => { const d = new Date(ts); return U.pad(d.getHours()) + ':' + U.pad(d.getMinutes()); };
@@ -111,10 +112,12 @@ window.G = window.G || {};
   let ambNodes = [], ambTimer = null, master = null;
   function loopNoise(c, color) {
     const len = c.sampleRate * 4, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
-    let last = 0;
+    let last = 0, b0 = 0, b1 = 0, b2 = 0;
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
-      if (color === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+      if (color === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+      else if (color === 'pink') { b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.11; }
+      else d[i] = w;
     }
     const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
     return s;
@@ -124,6 +127,27 @@ window.G = window.G || {};
     filters.forEach(([type, f, q]) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; n.connect(b); n = b; });
     const g = c.createGain(); g.gain.value = vol; n.connect(g); g.connect(master);
     src.start(); ambNodes.push(src);
+    return g;
+  }
+  function sway(c, param, rate, depth) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = rate; g.gain.value = depth; o.connect(g); g.connect(param); o.start(); ambNodes.push(o);
+  }
+  // 雨点：柔和起音的低通噪声，避免咔哒声
+  function patter(c, vol, freq) {
+    const t = c.currentTime, dur = 0.03 + Math.random() * 0.05, len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    const att = Math.floor(c.sampleRate * 0.004);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.min(1, i / att) * Math.pow(1 - i / len, 2);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(master); s.start(t);
+  }
+  // 屋檐滴水：短促下滑的正弦
+  function plop(c, vol) {
+    const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), f0 = 700 + Math.random() * 500;
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.45, t + 0.07);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.14);
   }
   function blip(c, vol, freq, dur) {
     const t = c.currentTime, len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
@@ -143,9 +167,14 @@ window.G = window.G || {};
       const crackle = () => { blip(c, 0.05 + Math.random() * 0.12, 1800 + Math.random() * 2600, 0.02 + Math.random() * 0.05); ambTimer = setTimeout(crackle, 60 + Math.random() * (Math.random() < 0.2 ? 900 : 260)); };
       crackle();
     } else if (kind === 'rain') {
-      chain(c, loopNoise(c, 'white'), [['highpass', 500], ['lowpass', 5200]], 0.13);
-      chain(c, loopNoise(c, 'brown'), [['lowpass', 300]], 0.25);
-      const drip = () => { blip(c, 0.04 + Math.random() * 0.05, 2500 + Math.random() * 3000, 0.015); ambTimer = setTimeout(drip, 30 + Math.random() * 140); };
+      const body = chain(c, loopNoise(c, 'pink'), [['highpass', 180], ['lowpass', 2200]], 0.5);
+      sway(c, body.gain, 0.07, 0.12);
+      chain(c, loopNoise(c, 'brown'), [['lowpass', 160]], 0.35);
+      const drip = () => {
+        patter(c, 0.03 + Math.random() * 0.05, 900 + Math.random() * 1600);
+        if (Math.random() < 0.025) plop(c, 0.05 + Math.random() * 0.04);
+        ambTimer = setTimeout(drip, 25 + Math.random() * 70);
+      };
       drip();
     } else if (kind === 'white') {
       chain(c, loopNoise(c, 'white'), [['lowpass', 7000]], 0.07);
