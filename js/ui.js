@@ -217,12 +217,14 @@
     const rec = G.Meta.recommendLen(), combo = G.Meta.combo();
     const tips = [];
     if (ui.focusOnce) tips.push('<span class="tip-chip on">🌱 这一钟热身 ' + ui.focusOnce + ' 分钟</span>');
-    else if (rec) tips.push('<button class="tip-chip" data-a="useLen" data-v="' + rec.min + '"' + (rec.once ? ' data-once="1"' : '') + ' title="' + esc(rec.why) + '">💡 推荐 ' + rec.min + ' 分钟 · ' + esc(rec.why) + '</button>');
+    else if (rec) tips.push('<button class="tip-chip" data-a="useLen" data-v="' + rec.min + '"' + (rec.once ? ' data-once="1"' : '') + ' title="' + esc(rec.why) + '">💡 ' + (rec.once ? '先热身 ' : '推荐 ') + rec.min + ' 分钟</button>');
+    const est = R().focusEstimate(cur, !!(ui.goal || '').trim());
+    tips.push('<span class="tip-chip reward" title="' + esc('这一钟完成就能拿到约 ' + est.sure + ' SP。\n还能再加：\n' + est.more.map(x => '· ' + x[0] + ' +' + x[1]).join('\n') + (est.combo ? '\n（已含下一连击 +' + est.combo + '）' : '')) + '">🎁 约 ' + est.sure + ' SP · 目标 +' + est.more[0][1] + ' · 笔记 +' + est.more[1][1] + ' · 卡片 +' + est.more[2][1] + '</span>');
     if (combo) tips.push('<span class="tip-chip fire" title="当天连续完成的番茄钟。放弃、暂停作废、漏掉抽查会中断">🔥 今日 ' + combo + ' 连击' + (G.Meta.comboBonus(combo + 1) ? ' · 下一钟 +' + G.Meta.comboBonus(combo + 1) + ' SP' : '') + '</span>');
     let html = '';
     if (r.recruit) html += '<section class="card">' + head('招募幸存者', 'RECRUIT') + '<p class="dim tiny">傍晚，三个人站在营地门口。你手里的食物只够留下一个人。</p><div class="cards3">' + r.recruit.map(id => heroCard(R().heroDef(id), 'recruitPick', false)).join('') + '</div></section>';
     return html + '<section class="card focus-bar"><div class="fb-row"><span class="fb-label">这一钟学什么？</span><div class="chips">' + subj + '</div></div>' +
-      '<div class="fb-row"><input id="goalInput" maxlength="60" placeholder="小目标（可选），例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
+      '<div class="fb-row"><input id="goalInput" maxlength="60" placeholder="小目标（写了并完成 +10 SP），例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
       '<select data-c="focusLen" title="专注时长">' + lens + '</select><button class="primary big" data-a="startFocus" title="' + esc(R().focusPreview()) + '">▶ 开始专注</button></div>' +
       (tips.length ? '<div class="fb-row tips">' + tips.join('') + '</div>' : '') + '</section>';
   }
@@ -273,6 +275,8 @@
       '<label class="label">这一钟学到了什么？<small>会记进「学习日志」，写下来有额外 SP</small></label>' +
       '<textarea id="rfNote" rows="3" maxlength="1500" placeholder="一句话也行，例如：搞懂了二次函数顶点式的推导"></textarea>' +
       '<div class="ai-line"><button class="ai-btn" data-a="aiReflect">🤖 让 AI 把这段笔记变成知识卡</button><span class="tiny dim" id="aiRfInfo">' + (info.aiCards ? '已加入 ' + info.aiCards + ' 张 AI 知识卡' : G.AI.ready() ? '笔记写得越具体，卡片越好' : '还没配置 AI，会先用离线规则拆分') + '</span></div>' +
+      (info.goal ? '<label class="label">🎯 小目标「' + esc(info.goal) + '」完成了吗？<small>完成 +' + R().GOAL_SP[2] + ' SP，完成一部分 +' + R().GOAL_SP[1] + ' SP</small></label><div class="seg g-seg">' +
+        [[0, '❌ 没完成'], [1, '🔸 完成一部分'], [2, '✅ 完成了']].map(([v, t]) => '<button class="' + ((S().ui.goalDone || 0) === v ? 'on' : '') + '" data-a="goalDone" data-v="' + v + '">' + t + '</button>').join('') + '</div>' : '') +
       '<label class="label">专注状态如何？</label><div class="seg q-seg">' + qb(1, '😵 走神较多') + qb(2, '🙂 还不错') + qb(3, '🔥 心流') + '</div>' +
       '<details class="mk-card"><summary>＋ 顺手做一张知识卡（之后会在战斗里考你）</summary><input id="rfQ" maxlength="200" placeholder="问题，例如：persevere 是什么意思？"><input id="rfA" maxlength="200" placeholder="答案，例如：坚持不懈"></details>' +
       '<div class="btn-row"><button class="primary big" data-a="submitReflect">领取奖励 →</button></div></section>';
@@ -343,9 +347,9 @@
   }
 
   function restView() {
-    return '<section class="card">' + head('休息中', 'REST') + breakBar('休息时间') +
-      '<p class="story-text">小队回到了临时落脚点。火堆噼啪作响，有人已经打起了盹。\n\n' + esc(U.pick(D.REST_LINES)) + '</p>' +
-      '<div class="btn-row"><button data-a="restReview">🃏 顺便复习几张知识卡（每张 +2 SP）</button><button class="primary" data-a="endBreak">回到营地</button></div></section>' + storyPanel();
+    return '<section class="card rest-card"><div class="fc-row">' + breakBar('休息中') +
+      '<button data-a="restReview" title="每张 +2 SP">🃏 复习知识卡</button><button class="primary" data-a="endBreak">回到营地</button></div>' +
+      '<p class="focus-line">火堆噼啪作响，有人已经打起了盹。' + esc(U.pick(D.REST_LINES)) + '</p></section>' + storyPanel();
   }
 
   function threatView() {
@@ -429,7 +433,7 @@
     const journal = notes.map(s => {
       const day = U.dateLabel(s.t), dh = day !== lastDay ? '<div class="j-day"><span>' + day + '</span><small>' + U.fmtMin(dayMin[day]) + '</small></div>' : '';
       lastDay = day;
-      return dh + '<div class="j-row"><span class="tiny dim">' + U.hhmm(s.t) + '</span><span class="tag" style="--c:' + color(s.subj) + '">' + esc(subjName(s.subj)) + '</span><span class="j-note">' + (s.note ? esc(s.note) : '<span class="dim">' + (s.goal ? esc(s.goal) : '（没有写笔记）') + '</span>') + '</span><span class="j-min">' + ['', '😵', '🙂', '🔥'][s.q] + ' ' + s.min + "'</span></div>";
+      return dh + '<div class="j-row"><span class="tiny dim">' + U.hhmm(s.t) + '</span><span class="tag" style="--c:' + color(s.subj) + '">' + esc(subjName(s.subj)) + '</span><span class="j-note">' + (s.note ? esc(s.note) : '<span class="dim">' + (s.goal ? '🎯 ' + esc(s.goal) : '（没有写笔记）') + '</span>') + (s.goal && s.note ? ' <span class="dim">· 🎯 ' + esc(s.goal) + '</span>' : '') + (s.gd === 2 ? ' ✅' : s.gd === 1 ? ' 🔸' : '') + '</span><span class="j-min">' + ['', '😵', '🙂', '🔥'][s.q] + ' ' + s.min + "'</span></div>";
     }).join('') || '<p class="dim">完成第一次专注后，这里会开始记录你的学习轨迹。</p>';
     const week = days.slice(-7), wMax = Math.max(60, ...week.map(d => d.min)), wSum = week.reduce((a, d) => a + d.min, 0);
     const WD = ['一', '二', '三', '四', '五', '六', '日'];
@@ -598,6 +602,7 @@
     document.body.classList.toggle('sheet-open', !!sh);
     document.body.classList.toggle('calm', phase === 'focus' && !!meta().settings.calm && !sh);
     G.Scene.sync();
+    if (G.Scene.fit) G.Scene.fit();
     UI.updateTimer();
     UI.stageHud();
     UI.presence();
@@ -709,7 +714,8 @@
   A.abandon = async () => { if (await UI.confirm('放弃这一钟？', '这一钟不会有任何奖励，也不会计入学习记录。', '放弃')) G.Timer.abandon(); };
   A.skip = () => G.Timer.skip();
   A.quality = v => { S().ui.quality = Number(v); document.querySelectorAll('.q-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
-  A.submitReflect = () => R().submitReflect(($('rfNote') || {}).value, S().ui.quality || 2, (($('rfQ') || {}).value || '').trim(), (($('rfA') || {}).value || '').trim());
+  A.goalDone = v => { S().ui.goalDone = Number(v); document.querySelectorAll('.g-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
+  A.submitReflect = () => R().submitReflect(($('rfNote') || {}).value, S().ui.quality || 2, (($('rfQ') || {}).value || '').trim(), (($('rfA') || {}).value || '').trim(), S().ui.goalDone || 0);
   A.pickReward = v => R().pickReward(Number(v));
   A.node = v => R().chooseNode(Number(v));
   A.stay = () => R().stay();

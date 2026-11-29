@@ -643,9 +643,13 @@
     const s = Math.min(Math.max(vw / W, vh / H), vw / (W * 0.86));
     const w = Math.round(W * s), h = Math.round(H * s);
     // 矮屏把画面上移（裁掉一点天空），给底部操作栏让出地面，别挡住人物和篝火
-    const k = Math.max(0, Math.min(Math.round(GY * s + 60 - (vh - 150)), Math.round(h * 0.2)));
+    const dock = document.getElementById('main'), dh = dock && dock.offsetHeight ? dock.offsetHeight + 16 : 150;
+    const k = Math.max(0, Math.min(Math.round((GY + 10) * s - (vh - dh - 10)), Math.round(h * 0.2)));
     Object.assign(c.style, { width: w + 'px', height: h + 'px', left: Math.round((vw - w) / 2) + 'px', top: -k + 'px' });
     if (fill) fill.style.top = (h - k) + 'px';
+    // 日记框的底边要停在人物头顶（含气泡）之上
+    const headY = Math.round((GY - 34) * s - k);
+    document.documentElement.style.setProperty('--story-max', Math.max(120, headY - 64 - 10) + 'px');
   };
 
   // 离开、漏掉抽查时，围墙外的丧尸会逼近；人回来后慢慢退去

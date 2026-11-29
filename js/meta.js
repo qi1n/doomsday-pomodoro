@@ -78,7 +78,7 @@
     const before = { rank: M.rank().i, kp: M.knowledgePower() };
     const subj = M.subject(s.subjectId) || meta.subjects[0];
     const lvBefore = subj ? M.subjLv(subj.min).lv : 1;
-    const rec = { id: U.uid(), t: Date.now(), min: s.minutes, subj: subj ? subj.id : null, goal: s.goal || '', note: s.note || '', q: s.quality || 2, dis: s.distractions || 0, paused: !!s.paused };
+    const rec = { id: U.uid(), t: Date.now(), min: s.minutes, subj: subj ? subj.id : null, goal: s.goal || '', note: s.note || '', q: s.quality || 2, dis: s.distractions || 0, paused: !!s.paused, gd: s.goal ? s.goalDone || 0 : undefined };
     if (s.minutes > 0) {
       meta.sessions.push(rec);
       meta.totalMin += s.minutes;

@@ -179,15 +179,26 @@
     ui().render();
   };
 
-  R.submitReflect = function (note, quality, cq, ca) {
+  R.GOAL_SP = [0, 4, 10];
+  // 开始前给玩家看的奖励预估，以及还能再加的项目
+  R.focusEstimate = function (min, hasGoal) {
+    const sure = Math.round(min * 1.2) + 4 + 3 * R.talent('sp') + R.perk('spBonus') + (R.hasRelic('tomato') ? 6 : 0) + (R.hasRelic('alarm') ? 8 : 0);
+    const combo = G.Meta.comboBonus(G.Meta.combo() + 1);
+    const more = [[hasGoal ? '完成小目标' : '写一个小目标并完成', R.GOAL_SP[2]], ['写笔记', 5 + (R.hasRelic('notebook') ? 8 : 0)], ['做知识卡', 3], ['心流', 4 + (R.hasRelic('coffee') ? 10 : 0)]];
+    return { sure: sure + combo, combo, more };
+  };
+
+  R.submitReflect = function (note, quality, cq, ca, goalDone) {
     const r = run(), info = r.focusInfo || { minutes: meta().settings.focus };
     note = (note || '').trim();
     if (cq && ca) G.Cards.add(info.subjectId, cq, ca);
-    const honor = G.Meta.recordSession({ minutes: info.honorMinutes != null ? info.honorMinutes : info.minutes, subjectId: info.subjectId, goal: info.goal, note, quality, distractions: info.distractions, paused: info.paused });
+    const honor = G.Meta.recordSession({ minutes: info.honorMinutes != null ? info.honorMinutes : info.minutes, subjectId: info.subjectId, goal: info.goal, goalDone, note, quality, distractions: info.distractions, paused: info.paused });
 
     const gains = [];
     const base = Math.round(info.minutes * 1.2);
     gains.push(['专注 ' + info.minutes + ' 分钟', base]);
+    if (info.goal && goalDone === 2) gains.push(['🎯 完成小目标', R.GOAL_SP[2]]);
+    if (info.goal && goalDone === 1) gains.push(['🎯 完成一部分目标', R.GOAL_SP[1]]);
     if (quality === 2) gains.push(['状态不错', 4]);
     if (quality === 3) gains.push(['进入心流', 8]);
     if (note) gains.push(['写下学习笔记', 5]);
@@ -228,7 +239,7 @@
     r.reward = { gains, total, honor: { min: info.honorMinutes != null ? info.honorMinutes : info.minutes, full: info.minutes, missed: info.missed, checks: info.checks, awayMin: info.awayMin, subj: honor.subj ? honor.subj.name : '', lvUp: honor.lvUp, rankUp: honor.rankUp, ach: honor.ach, kpGain: honor.kpGain }, upkeep, options: rewardOptions(quality), picked: false, teaser };
     r.phase = 'reward';
     r.focusInfo = null;
-    G.S.ui.quality = 2;
+    G.S.ui.quality = 2; G.S.ui.goalDone = 0;
     R.log('结算：+' + total + ' SP');
     G.SFX.play('coin');
     ui().render();
