@@ -76,9 +76,16 @@
     riot: { name: '防暴丧尸', hp: 30, atk: 5, def: 4, spd: 6, cost: 16, from: 2 },
     crow: { name: '乌鸦', hp: 9, atk: 4, def: 0, spd: 17, cost: 7, from: 0, fly: true },
     diver: { name: '水鬼', hp: 38, atk: 7, def: 1, spd: 7, cost: 18, from: 3, drain: 0.4 },
+    soldier: { name: '败军残兵', hp: 28, atk: 6, def: 3, spd: 8, cost: 15, from: 1 },
+    wolf: { name: '野狼', hp: 20, atk: 7, def: 0, spd: 16, cost: 12, from: 1 },
+    plant: { name: '藤蔓尸', hp: 26, atk: 5, def: 1, spd: 6, cost: 14, from: 2, healer: true },
+    color: { name: '星之彩', hp: 22, atk: 6, def: 0, spd: 11, cost: 16, from: 2, ranged: true, fly: true, drain: 0.35 },
     boss: { name: '变异母体', hp: 380, atk: 13, def: 3, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, summon: ['walker', 'runner'] } },
     doctor: { name: '白衣主任', hp: 360, atk: 12, def: 4, spd: 9, cost: 999, from: 99, boss: { every: 3, aoe: 0.45, selfHeal: 0.05, summon: ['nurse', 'nurse'] } },
     maw: { name: '深海巨口', hp: 420, atk: 14, def: 3, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.6, summon: ['crow', 'crow', 'diver'] } },
+    colonel: { name: '败军司令', hp: 400, atk: 14, def: 5, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.5, summon: ['soldier', 'soldier'] } },
+    root: { name: '祭坛树心', hp: 440, atk: 13, def: 4, spd: 6, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, selfHeal: 0.04, summon: ['plant', 'wolf'] } },
+    cthulhu: { name: '不可名状者', hp: 480, atk: 15, def: 4, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.65, summon: ['color', 'color', 'diver'] } },
   };
 
   D.RELICS = {

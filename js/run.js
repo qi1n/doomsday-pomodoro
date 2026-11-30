@@ -424,7 +424,10 @@
   };
   const chapBonus = () => 0.15 * (R.chapter().id - 1);
   const scaleNow = () => 1 + 0.07 * run().pomo + chapBonus();
-  const BOSS_ESCORT = { boss: ['walker', 'walker'], doctor: ['nurse', 'riot'], maw: ['diver', 'crow'] };
+  const BOSS_ESCORT = {
+    boss: ['walker', 'walker'], doctor: ['nurse', 'riot'], maw: ['diver', 'crow'],
+    colonel: ['soldier', 'riot'], root: ['plant', 'wolf'], cthulhu: ['color', 'color'],
+  };
 
   function makeThreat(type) {
     const r = run(), ch = R.chapter();
@@ -463,6 +466,33 @@
       event: ['灯塔', '废弃渔船', '海边小学', '航标站'],
       survivor: ['灯塔顶层', '拖船驾驶室', '海员俱乐部'],
       rest: ['救生艇棚', '港务塔楼', '冷库办公室'],
+    },
+    war: {
+      loot: ['弹药库残壳', '野战厨房', '军用卡车车厢', '被炸的五金站', '指挥部储藏室'],
+      fight: ['炸毁的立交桥', '铁丝网缺口', '坦克残骸旁', '中央广场', '拒马巷战区'],
+      event: ['临时指挥部', '探照灯塔', '溃兵路标', '军用电台车'],
+      survivor: ['防空洞', '被封锁的小学', '野战医院帐篷'],
+      rest: ['加固过的地下室', '哨所碉堡', '车库掩体'],
+      library: ['军校图书室', '战术手册库'],
+      class: ['被征用的教室', '政训室黑板前'],
+    },
+    forest: {
+      loot: ['老村供销社', '猎户小屋', '盘山公路服务站', '林场工具棚', '村小储物间'],
+      fight: ['盘山公路急弯', '密林岔路', '祠堂后院', '山林吊桥', '变异稻田'],
+      event: ['村口石狮', '空鸡窝', '荧光条小道', '井口白花'],
+      survivor: ['复课教室', '护林站', '悬崖观景台'],
+      rest: ['锁门的土房', '山洞避雨处', '废弃瞭望亭'],
+      library: ['村小图书角', '猎户旧杂志堆'],
+      class: ['村小黑板教室', '祠堂夜读角'],
+    },
+    cosmic: {
+      loot: ['变色的补给箱', '几何错位的车库', '冷却陨渣旁的背包', '避难帐篷残骸'],
+      fight: ['星之彩陨石坑', '崩坏的盘山公路断口', '横瞳石壁下', '倒影树林'],
+      event: ['无名警告刻文', '疯掉的日记帐篷', '光谱狼嚎处', '不可名状的水坑'],
+      survivor: ['尚存神智的观测站', '用火守夜的岩棚'],
+      rest: ['人间颜色的篝火圈', '屏蔽过的车壳'],
+      library: ['被颜色浸透的书箱', '观测站日志架'],
+      class: ['锚点复习岩壁', '最后一课石圈'],
     },
   };
 

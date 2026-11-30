@@ -121,16 +121,107 @@
     }
     c.restore();
   }
+  // 第四章：军垒残骸（焦土、坦克、铁丝网）
+  function war(off, mood) {
+    const base = HORIZON;
+    [[30, 36], [120, 28], [210, 40], [280, 24]].forEach(([cx, hh], i) => {
+      const x = Math.round(((cx - off * 0.35) % (W + 90) + W + 90) % (W + 90) - 40);
+      rect(x, base - hh, 34 + (i % 2) * 10, hh, mood === 'dawn' ? '#3a3028' : '#1a1814');
+      for (let k = 0; k < 4; k++) rect(x + 4 + k * 8, base - hh + 6, 3, 4, '#0e100e');
+      if (i % 2 === 0) { rect(x - 6, base - 10, 22, 8, '#2a3020'); rect(x - 2, base - 14, 6, 4, '#3a3a28'); rect(x + 14, base - 18, 3, 12, '#4a4a38'); }
+    });
+    for (let i = 0; i < 18; i++) {
+      const x = Math.round(((i * 22 - off * 0.7) % (W + 40) + W + 40) % (W + 40) - 20);
+      rect(x, base - 6, 1, 6, '#6a6a60'); rect(x + 4, base - 6, 1, 6, '#6a6a60');
+      rect(x, base - 7, 5, 1, '#8a8a80');
+    }
+    rect(Math.round(200 - off * 0.2), base - 42, 2, 42, '#5a4a30');
+    rect(Math.round(202 - off * 0.2), base - 40, 10, 6, mood === 'alarm' ? '#8a2020' : '#4a3030');
+  }
+  // 第五章：老村密林（树、村屋、盘山公路）
+  function forest(off, mood) {
+    const base = HORIZON;
+    for (let i = 0; i < 14; i++) {
+      const x = Math.round(((i * 28 - off * 0.25) % (W + 60) + W + 60) % (W + 60) - 30);
+      const th = 28 + (i % 5) * 6;
+      rect(x + 4, base - th, 3, th, '#2a1a10');
+      rect(x, base - th - 8, 12, 10, mood === 'dawn' ? '#3a5a30' : '#1a3020');
+      rect(x - 2, base - th - 2, 16, 6, mood === 'dawn' ? '#4a6a38' : '#243828');
+    }
+    [[70, 22], [180, 18], [250, 20]].forEach(([cx, hh]) => {
+      const x = Math.round(cx - off * 0.4);
+      rect(x, base - hh, 28, hh, '#3a2a20');
+      rect(x - 2, base - hh - 6, 32, 6, '#5a3030');
+      rect(x + 11, base - 8, 6, 8, '#1a1410');
+      rect(x + 4, base - hh + 4, 4, 3, Math.sin(S.t / 2000 + cx) > 0 ? '#c09040' : '#0e100e');
+    });
+    for (let i = 0; i < 10; i++) {
+      const x = Math.round(((i * 36 - off * 0.8) % (W + 50) + W + 50) % (W + 50) - 20);
+      rect(x, base - 2, 20, 2, '#3a3a32'); rect(x + 2, base - 3, 6, 1, '#4a4a40');
+    }
+  }
+  // 第六章：星落之谷（异色天空残影、陨坑）
+  function cosmic(off, mood) {
+    const base = HORIZON;
+    const c = S.ctx;
+    c.save();
+    for (let i = 0; i < 8; i++) {
+      const x = Math.round(((i * 50 + S.t / 40 - off * 0.15) % (W + 80) + W + 80) % (W + 80) - 40);
+      const y = 18 + (i % 4) * 10;
+      c.globalAlpha = 0.12 + (i % 3) * 0.04;
+      c.fillStyle = ['#c060ff', '#40e0c0', '#ffe060', '#ff60a0'][i % 4];
+      c.fillRect(x, y, 28 + (i % 3) * 10, 5);
+    }
+    c.restore();
+    const pit = Math.round(160 - off * 0.2);
+    for (let yy = 0; yy < 16; yy++) for (let xx = -22; xx <= 22; xx++) {
+      if (xx * xx + yy * yy * 2 < 420) rect(pit + xx, base - 2 - yy, 1, 1, yy > 10 ? '#1a1028' : '#2a1840');
+    }
+    rect(pit - 2, base - 18, 5, 5, '#c060ff'); rect(pit + 4, base - 14, 3, 3, '#40e0c0');
+    [[40, 30], [240, 34], [290, 26]].forEach(([cx, hh], i) => {
+      const x = Math.round(((cx - off * 0.3) % (W + 70) + W + 70) % (W + 70) - 30);
+      rect(x, base - hh, 4, hh, '#1a2830');
+      for (let k = 0; k < 5; k++) rect(x - 6 + k * 2, base - hh - 4 + (k % 3), 2, 8, i % 2 ? '#3a2060' : '#1a4050');
+    });
+  }
+  function spores(t) {
+    S.ctx.save(); S.ctx.globalAlpha = 0.4;
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 47 + Math.floor(t / 30) * (1 + i % 2)) % W;
+      const y = (i * 29 + t / 50) % (HORIZON + 10);
+      S.ctx.fillStyle = i % 3 ? '#90c070' : '#c0e090';
+      S.ctx.fillRect(x, y, 1, 1);
+    }
+    S.ctx.restore();
+  }
+  function colorDust(t) {
+    S.ctx.save();
+    for (let i = 0; i < 30; i++) {
+      const x = (i * 53 + Math.floor(t / 20)) % W;
+      const y = (i * 37 + Math.floor(t / 35)) % H;
+      S.ctx.globalAlpha = 0.25;
+      S.ctx.fillStyle = ['#c060ff', '#40e0c0', '#ffe060', '#ff60a0'][i % 4];
+      S.ctx.fillRect(x, y, 2, 2);
+    }
+    S.ctx.restore();
+  }
   function backdrop(off, mood) {
     const sc = chapScene();
-    city(off * 0.2, mood);
+    if (sc === 'forest' || sc === 'cosmic') { /* 远景不用城市剪影 */ }
+    else city(off * 0.2, mood);
     if (sc === 'hospital') hospital(off, mood);
     else if (sc === 'harbor') harbor(off, mood);
+    else if (sc === 'war') war(off, mood);
+    else if (sc === 'forest') forest(off, mood);
+    else if (sc === 'cosmic') cosmic(off, mood);
   }
   function weather(t) {
     const sc = chapScene();
     if (sc === 'hospital') rain(t, 70);
     else if (sc === 'harbor') fog(t);
+    else if (sc === 'war') rain(t, 35);
+    else if (sc === 'forest') spores(t);
+    else if (sc === 'cosmic') colorDust(t);
   }
 
   function ruins(off) {
@@ -144,7 +235,9 @@
   }
   function ground(off, mood) {
     const sc = chapScene();
-    const gc = mood === 'dawn' ? '#3a3024' : sc === 'hospital' ? '#22272a' : sc === 'harbor' ? '#2a2a28' : '#2a2418';
+    const gc = mood === 'dawn' ? '#3a3024'
+      : sc === 'hospital' ? '#22272a' : sc === 'harbor' ? '#2a2a28'
+      : sc === 'war' ? '#2a2418' : sc === 'forest' ? '#1e2a18' : sc === 'cosmic' ? '#1a1428' : '#2a2418';
     if (S.ground !== gc) { S.ground = gc; document.documentElement.style.setProperty('--ground', gc); }
     rect(0, HORIZON, W, H - HORIZON, gc);
     rect(0, HORIZON, W, 1, '#3a3022');
@@ -382,7 +475,7 @@
       if (z.dir === 0 && !press) z.dir = 1;
       if (z.x > 330) z.dir = -1;
       const pose = z.dir === 0 ? (frame(t, 300, 2, z.ph) ? 'attack' : 'idle') : 'walk';
-      const fy = z.kind === 'crow' ? 26 + Math.round(Math.sin(t / 300 + z.ph) * 3) : 0;
+      const fy = (z.kind === 'crow' || z.kind === 'color') ? 26 + Math.round(Math.sin(t / 300 + z.ph) * 3) : 0;
       list.push({ y: z.y, d: () => spr(P.enemy(z.kind, pose, frame(t, 220, 4, z.ph), z.zi), z.x, z.y - fy, { flip: z.dir <= 0 }) });
     });
     list.sort((a, c) => a.y - c.y).forEach(o => o.d());
@@ -476,9 +569,10 @@
     const u = d.u;
     if (u.isWall) return null;
     if (u.side === 'E') {
-      if (u.kind === 'boss' || u.kind === 'maw') return P.enemy(u.kind, 'idle', frame(t, 260, 4));
-      const pose = d.pose === 'attack' ? 'attack' : d.pose === 'hurt' ? 'hurt' : u.kind === 'doctor' ? 'idle' : 'walk';
-      return P.enemy(u.kind, pose, pose === 'walk' || u.kind === 'crow' || u.kind === 'doctor' ? frame(t, u.kind === 'crow' ? 140 : 260, 4, d.ph) : 0, u.zi);
+      if (u.kind === 'boss' || u.kind === 'maw' || u.kind === 'root' || u.kind === 'cthulhu') return P.enemy(u.kind, 'idle', frame(t, 260, 4));
+      const pose = d.pose === 'attack' ? 'attack' : d.pose === 'hurt' ? 'hurt' : (u.kind === 'doctor' || u.kind === 'colonel') ? 'idle' : 'walk';
+      const anim = pose === 'walk' || u.kind === 'crow' || u.kind === 'color' || u.kind === 'wolf' || u.kind === 'doctor' || u.kind === 'colonel';
+      return P.enemy(u.kind, pose, anim ? frame(t, (u.kind === 'crow' || u.kind === 'color') ? 140 : 260, 4, d.ph) : 0, u.zi);
     }
     if (u.pet) return P.dog(frame(t, 180, 2), d.pose === 'cheer' ? 'attack' : d.pose);
     const pose = d.pose || 'idle';
@@ -533,7 +627,7 @@
     if (!heal && hits && hits.length) G.SFX.play(hits.some(h => h.crit) ? 'crit' : 'hit');
     if (heal) G.SFX.play('heal');
   }
-  const SH = { boss: 42, maw: 40, doctor: 44, brute: 32, crow: 28 };
+  const SH = { boss: 42, maw: 40, doctor: 44, colonel: 44, root: 44, cthulhu: 44, brute: 32, crow: 28, wolf: 14, color: 28 };
   function spriteH(d) { return d.u.isWall ? 26 : SH[d.u.kind] || (d.u.pet ? 10 : 22); }
 
   function makeAnim(ev) {
@@ -542,7 +636,7 @@
     const steps = [];
     let dur = 300, upd = null;
     if (ev.t === 'atk' && src && tgt) {
-      const ranged = ev.kind === 'bullet' || ev.kind === 'arrow' || ev.kind === 'acid';
+      const ranged = ev.kind === 'bullet' || ev.kind === 'arrow' || ev.kind === 'acid' || ev.kind === 'color';
       if (ranged) {
         dur = 520;
         steps.push({ at: 0, fn: () => { src.pose = 'attack'; src.poseT = 380; G.SFX.play(ev.kind === 'bullet' ? 'shoot' : 'arrow'); if (ev.kind === 'bullet') src.muzzle = 70; } });
@@ -647,9 +741,10 @@
     if (boss) { rect(80, 6, 160, 5, '#0a0f0b'); rect(81, 7, Math.max(0, Math.round(158 * boss.hp / boss.u.maxHp)), 3, '#c03050'); }
     S.projs = S.projs.filter(p => {
       p.t += 16; const k = Math.min(1, p.t / p.dur);
-      const x = p.x0 + (p.x1 - p.x0) * k, y = p.y0 + (p.y1 - p.y0) * k - (p.kind === 'acid' ? Math.sin(k * Math.PI) * 14 : 0);
+      const x = p.x0 + (p.x1 - p.x0) * k, y = p.y0 + (p.y1 - p.y0) * k - (p.kind === 'acid' || p.kind === 'color' ? Math.sin(k * Math.PI) * 14 : 0);
       if (p.kind === 'bullet') { rect(x - 4, y, 5, 1, '#fff0a0'); rect(x, y, 1, 1, '#ffffff'); }
       else if (p.kind === 'arrow') { rect(x - 5, y, 6, 1, '#a07040'); rect(x, y - 1, 1, 3, '#d0d0d0'); }
+      else if (p.kind === 'color') { rect(x - 2, y - 2, 4, 4, '#c060ff'); rect(x - 1, y - 1, 2, 2, '#40e0c0'); rect(x, y, 1, 1, '#ffe060'); }
       else { rect(x - 1, y - 1, 3, 3, '#9ad040'); rect(x, y, 1, 1, '#e0ff80'); }
       return k < 1;
     });

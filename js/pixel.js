@@ -35,6 +35,10 @@
     riot: [{ skin: '#7a9068', hair: '#2a2a20', hs: 5, cloth: '#2a3040', pants: '#20242c' }],
     diver: [{ skin: '#8ab0b0', hair: '#203030', hs: 1, cloth: '#304050', pants: '#203040' }],
     doctor: [{ skin: '#9aa890', hair: '#c8c0b0', hs: 0, cloth: '#f0f0f0', pants: '#4a4a5a' }],
+    soldier: [{ skin: '#7a9060', hair: '#2a2a20', hs: 5, cloth: '#4a5a30', pants: '#3a4a28' },
+      { skin: '#8aa070', hair: '#3a3a2a', hs: 5, cloth: '#5a6a3a', pants: '#2a3a20' }],
+    plant: [{ skin: '#6a9050', hair: '#3a6020', hs: 3, cloth: '#4a7030', pants: '#3a5020' },
+      { skin: '#80a858', hair: '#2a5018', hs: 5, cloth: '#5a8040', pants: '#2a4018' }],
   };
 
   // 服装：改底色 + 三个叠加时机（back 在身体之前 / torso 躯干之后 / head 头部之后）
@@ -118,6 +122,8 @@
     if (kind === 'nurse') { r(tx, ty + th, tw, 2, '#e8e8f0'); p(tx + 3, ty + 1, '#d06070'); }
     if (kind === 'diver') { r(tx, ty + 2, tw, 1, '#507088'); p(tx + 2, ty + th, '#80b0d0'); }
     if (kind === 'doctor') { r(tx, ty + th, tw, 3, '#f0f0f0'); r(tx + 2, ty, 1, 4, '#b0b0b0'); r(tx + 3, ty + 1, 2, 1, '#303030'); p(tx + 4, ty + 3, '#303030'); p(tx + 1, ty + 4, '#8a2020'); p(tx + 4, ty + 5, '#8a2020'); }
+    if (kind === 'soldier') { p(tx + 1, ty + 1, '#3a4a2a'); p(tx + 4, ty + 2, '#7a7a4a'); p(tx + 2, ty + 4, '#3a4a2a'); r(tx + tw - 1, ty + 1, 1, 4, '#5a5a40'); }
+    if (kind === 'plant') { r(tx - 1, ty + 1, 1, 5, '#3a7020'); r(tx + tw, ty + 2, 1, 4, '#4a8030'); p(tx + 2, ty + 1, '#c0e070'); p(tx + 4, ty + 3, '#90c050'); p(tx + 1, ty + th, '#5a9030'); }
 
     // 头
     const hy = 2 + by, H = 5 + hx;
@@ -140,6 +146,8 @@
       if (kind === 'nurse') { r(H + 1, hy - 2, 4, 1, '#f0f0f0'); p(H + 2, hy - 2, '#d03030'); }
       if (kind === 'diver') { r(H + 1, hy + 2, 5, 2, '#202830'); p(H + 3, hy + 2, '#80c0e0'); p(H + 5, hy + 2, '#80c0e0'); p(H - 1, hy + 8, '#80b0d0'); }
       if (kind === 'doctor') { r(H + 1, hy - 1, 3, 2, '#e8e8e8'); p(H + 2, hy - 1, '#a0c0e0'); r(H + 1, hy + 3, 5, 1, '#303030'); }
+      if (kind === 'soldier') { r(H - 1, hy - 2, 8, 3, '#3a4a28'); r(H, hy - 1, 6, 1, '#5a6a40'); p(H + 5, hy + 1, '#2a3020'); }
+      if (kind === 'plant') { r(H - 1, hy - 2, 2, 4, '#3a7020'); r(H + 5, hy - 3, 2, 3, '#4a8030'); p(H + 1, hy - 2, '#c8e080'); p(H + 4, hy - 3, '#a0d050'); r(H + 2, hy + 5, 3, 1, '#204010'); }
     } else {
       const up = pose === 'think' || pose === 'stretch' || pose === 'yawn';
       const ey = (pose === 'read' || sit) && !up ? hy + 4 : hy + 3;
@@ -169,6 +177,8 @@
       if (pose === 'attack') r(11, ay, 6, 2, skin); else r(11, ay + 1, 4, 1, skin);
       p(pose === 'attack' ? 16 : 14, ay + 1, skD);
       if (kind === 'brute') { r(15, ay - 2, 1, 3, '#7a6a5a'); r(15, ay - 4, 3, 2, '#c0c8d0'); }
+      if (kind === 'soldier') { r(14, ay - 1, 5, 1, '#4a4a40'); p(19, ay - 1, '#2a2a22'); }
+      if (kind === 'plant' && pose === 'attack') { r(12, ay - 2, 1, 5, '#3a7020'); p(12, ay - 3, '#c0e070'); }
     } else if (pose === 'attack') {
       r(11, ay + 1, 3, 1, cl); p(14, ay + 1, skin); weapon(r, p, L.wpn, 14, ay + 1, true);
     } else if (pose === 'write') {
@@ -343,12 +353,148 @@
     return s;
   };
 
+  // ---------- 野狼 ----------
+  P.wolf = function (f, pose) {
+    const key = 'wolf:' + (f % 2) + ':' + pose;
+    let s = cache.get(key);
+    if (s) return s;
+    const c = mk(18, 12), x = c.getContext('2d');
+    const r = (px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px, py, w, h); };
+    const fur = '#5a5a62', dark = '#2a2a30', eye = '#70ff40';
+    const lift = pose === 'attack' ? -1 : 0;
+    r(2, 5 + lift, 10, 4, fur); r(3, 7 + lift, 8, 1, dark);
+    r(11, 2 + lift, 5, 5, fur); r(14, 4 + lift, 3, 2, dark);
+    r(15, 3 + lift, 1, 1, eye); r(13, 3 + lift, 1, 1, '#101010');
+    r(16, 5 + lift, 2, 1, '#d0d0d0');
+    if (pose === 'attack') r(15, 5 + lift, 3, 2, '#3a1010');
+    r(10, 1 + lift, 1, 3, fur); r(11, 0 + lift, 1, 2, dark);
+    const leg = f % 2;
+    r(4 + leg, 9, 2, 2, fur); r(9 - leg, 9, 2, 2, fur);
+    r(1, 6 + lift, 2, 1, fur);
+    s = { c: outline(c), ax: 9, ay: 13 };
+    cache.set(key, s);
+    return s;
+  };
+
+  // ---------- 星之彩（漂浮异色团） ----------
+  P.color = function (f) {
+    const key = 'color:' + (f % 4);
+    let s = cache.get(key);
+    if (s) return s;
+    const c = mk(16, 14), x = c.getContext('2d');
+    const cols = ['#c060ff', '#40e0c0', '#ffe060', '#ff60a0', '#60a0ff'];
+    const p = (px, py, col) => { x.fillStyle = col; x.fillRect(px, py, 1, 1); };
+    for (let yy = 0; yy < 14; yy++) for (let xx = 0; xx < 16; xx++) {
+      const dx = (xx - 8) / 6, dy = (yy - 7) / 5;
+      const d = dx * dx + dy * dy;
+      if (d < 1) {
+        const idx = (xx * 3 + yy * 5 + f * 2) % cols.length;
+        p(xx, yy, d > 0.7 ? cols[(idx + 1) % cols.length] : cols[idx]);
+      }
+    }
+    p(6 + (f % 2), 6, '#ffffff'); p(10, 7, '#ffffff');
+    s = { c: outline(c), ax: 8, ay: 16 };
+    cache.set(key, s);
+    return s;
+  };
+
+  // ---------- BOSS：败军司令 ----------
+  P.colonel = function (f, pose) {
+    const key = 'col:' + f + ':' + pose;
+    let s = cache.get(key);
+    if (s) return s;
+    const b = P.char(ZLOOK.soldier[0], pose || 'idle', f, 'soldier');
+    const big = scaled(b.c, 2);
+    const x = big.getContext('2d');
+    x.fillStyle = '#8a3030'; x.fillRect(2, 0, 3, 12); x.fillRect(0, 0, 7, 2);
+    x.fillStyle = '#c0a040'; x.fillRect(22, 10, 5, 2); x.fillRect(25, 8, 2, 2);
+    s = { c: big, ax: b.ax * 2, ay: b.ay * 2 };
+    cache.set(key, s);
+    return s;
+  };
+
+  // ---------- BOSS：祭坛树心 ----------
+  P.root = function (f) {
+    const key = 'root:' + (f % 4);
+    let s = cache.get(key);
+    if (s) return s;
+    const W = 48, H = 44, c = mk(W, H), x = c.getContext('2d');
+    const p = (px, py, col) => { x.fillStyle = col; x.fillRect(px, py, 1, 1); };
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+      const dx = (xx - 24) / 14, dy = (yy - 26) / 16;
+      if (dx * dx + dy * dy < 1) {
+        let col = yy > 30 ? '#3a2a18' : '#2a4a20';
+        if (((xx + yy + f) % 9) === 0) col = '#1a3010';
+        if (((xx * 5 + yy) % 13) === 0) col = '#5a8030';
+        p(xx, yy, col);
+      }
+    }
+    for (let t = 0; t < 6; t++) {
+      const bx = 6 + t * 7;
+      for (let i = 0; i < 10; i++) {
+        const wx = Math.round(Math.sin((i + f + t) * 0.8) * 2);
+        p(bx + wx, 34 + i, i > 7 ? '#1a3010' : '#3a6020');
+      }
+    }
+    [[14, 14], [28, 16], [20, 22]].forEach(([ex, ey], i) => {
+      const open = (f + i) % 3 !== 0;
+      p(ex, ey, open ? '#ffe040' : '#102010'); p(ex + 1, ey, open ? '#ff4030' : '#102010');
+      for (let k = 0; k < 4; k++) p(ex - 1 + k, ey + 3, '#200810');
+    });
+    p(22, 10, '#c0e070'); p(23, 9, '#a0d050'); p(24, 10, '#c0e070');
+    s = { c: outline(c), ax: 24, ay: H + 1 };
+    cache.set(key, s);
+    return s;
+  };
+
+  // ---------- BOSS：不可名状者（克苏鲁） ----------
+  P.cthulhu = function (f) {
+    const key = 'cth:' + (f % 4);
+    let s = cache.get(key);
+    if (s) return s;
+    const W = 52, H = 44, c = mk(W, H), x = c.getContext('2d');
+    const p = (px, py, col) => { x.fillStyle = col; x.fillRect(px, py, 1, 1); };
+    const pulse = f % 2;
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+      const dx = (xx - 26) / (18 + pulse), dy = (yy - 22) / (14 + pulse);
+      if (dx * dx + dy * dy < 1) {
+        let col = '#1a3a4a';
+        if (dx * dx + dy * dy > 0.75) col = '#0e2430';
+        if (((xx * 7 + yy * 3 + f) % 11) === 0) col = '#3a2060';
+        if (((xx + yy * 2) % 17) === 0) col = '#40c0a0';
+        p(xx, yy, col);
+      }
+    }
+    for (let t = 0; t < 7; t++) {
+      const bx = 4 + t * 7;
+      for (let i = 0; i < 12; i++) {
+        const wx = Math.round(Math.sin((i + f * 1.2 + t) * 0.65) * 2.5);
+        p(bx + wx, 30 + i, i > 8 ? '#102028' : '#1a4050');
+        p(bx + wx + 1, 30 + i, '#2a1838');
+      }
+    }
+    p(20, 14, '#ffe040'); p(21, 14, '#ffe040'); p(30, 14, '#ffe040'); p(31, 14, '#ffe040');
+    p(20, 15, '#ff60a0'); p(30, 15, '#60ffe0');
+    for (let i = 0; i < 5; i++) {
+      const tx = 18 + i * 3, wy = Math.round(Math.sin(f + i) * 2);
+      for (let k = 0; k < 6; k++) p(tx + (k % 2), 20 + k + wy, '#102028');
+    }
+    s = { c: outline(c), ax: 26, ay: H + 1 };
+    cache.set(key, s);
+    return s;
+  };
+
   // 统一的敌人精灵入口（场景用）
   P.enemy = function (kind, pose, f, i) {
     if (kind === 'boss') return P.boss(f);
     if (kind === 'maw') return P.maw(f);
     if (kind === 'doctor') return P.doctor(f % 2, pose);
+    if (kind === 'colonel') return P.colonel(f % 2, pose);
+    if (kind === 'root') return P.root(f);
+    if (kind === 'cthulhu') return P.cthulhu(f);
     if (kind === 'crow') return P.crow(f);
+    if (kind === 'wolf') return P.wolf(f, pose);
+    if (kind === 'color') return P.color(f);
     return P.char(P.zlook(kind, i), pose, f, kind);
   };
 
@@ -432,8 +578,13 @@
     return toURL('zu:' + kind + scale, () => {
       if (kind === 'boss') return scaled(P.boss(0).c, Math.max(1, (scale || 3) - 2)).toDataURL();
       if (kind === 'maw') return scaled(P.maw(0).c, Math.max(1, (scale || 3) - 2)).toDataURL();
+      if (kind === 'root') return scaled(P.root(0).c, Math.max(1, (scale || 3) - 2)).toDataURL();
+      if (kind === 'cthulhu') return scaled(P.cthulhu(0).c, Math.max(1, (scale || 3) - 2)).toDataURL();
       if (kind === 'doctor') return scaled(P.char(ZLOOK.doctor[0], 'idle', 0, 'doctor').c, Math.max(1, (scale || 3) - 1)).toDataURL();
+      if (kind === 'colonel') return scaled(P.colonel(0, 'idle').c, Math.max(1, (scale || 3) - 2)).toDataURL();
       if (kind === 'crow') return scaled(P.crow(0).c, scale || 3).toDataURL();
+      if (kind === 'wolf') return scaled(P.wolf(0, 'idle').c, scale || 3).toDataURL();
+      if (kind === 'color') return scaled(P.color(0).c, scale || 3).toDataURL();
       return scaled(P.char(P.zlook(kind, 0), 'idle', 0, kind).c, scale || 3).toDataURL();
     });
   };

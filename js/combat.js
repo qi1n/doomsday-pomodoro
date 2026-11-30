@@ -174,7 +174,7 @@
     }
     if (!tgt) return { t: 'wait', src: u.uid };
     const r = dmgCalc(b, u, tgt, 1);
-    const ev = { t: 'atk', src: u.uid, tgt: tgt.uid, kind: u.ranged ? 'acid' : 'claw', hits: [hit(b, tgt, r.d, r.crit)] };
+    const ev = { t: 'atk', src: u.uid, tgt: tgt.uid, kind: u.kind === 'color' ? 'color' : u.ranged ? 'acid' : 'claw', hits: [hit(b, tgt, r.d, r.crit)] };
     if (u.drain && !tgt.isWall) {
       const amt = Math.max(1, Math.round(r.d * u.drain));
       u.hp = Math.min(u.maxHp, u.hp + amt);
