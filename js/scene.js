@@ -160,10 +160,53 @@
   }
 
   // ---------- 营地组件 ----------
-  function tent(x, y, col) {
+  function tent(x, y, col, lit) {
     for (let i = 0; i < 14; i++) rect(x + 13 - i, y - 14 + i, i * 2 + 1, 1, i % 4 === 0 ? U.shade(col, -0.2) : col);
     rect(x + 11, y - 6, 5, 6, '#141410');
     rect(x + 13, y - 18, 1, 5, '#6a5a4a');
+    if (lit) {
+      rect(x + 8, y - 10, 3, 2, '#ffe8a0');
+      S.ctx.save(); S.ctx.globalAlpha = 0.15; S.ctx.fillStyle = '#ffe070';
+      S.ctx.fillRect(x + 6, y - 12, 7, 5); S.ctx.restore();
+    }
+  }
+  function radioSignal(x, y, p, t) {
+    // 书桌旁的破旧终端：专注进度把信号格点亮
+    rect(x, y - 6, 8, 5, '#2a3230'); rect(x + 1, y - 5, 6, 3, '#0e1412');
+    const n = Math.max(0, Math.min(4, Math.ceil(p * 4)));
+    for (let i = 0; i < 4; i++) {
+      const on = i < n, h = 1 + i;
+      rect(x + 10 + i * 2, y - h, 1, h, on ? (i >= 3 ? '#8fd46f' : '#e8b860') : '#1a221c');
+    }
+    if (p > 0.98 && (t % 800) < 400) rect(x + 2, y - 4, 2, 1, '#8fd46f');
+  }
+  function weatherFX(t, w) {
+    if (!w || w.id === 'clear') return;
+    const c = S.ctx;
+    if (w.id === 'rain') {
+      c.strokeStyle = 'rgba(160,190,220,0.35)'; c.lineWidth = 1;
+      for (let i = 0; i < 40; i++) {
+        const x = ((i * 47 + t / 8) % (W + 20)) - 10, y = ((i * 31 + t / 3) % (H + 20));
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x - 1, y + 6); c.stroke();
+      }
+    } else if (w.id === 'fog') {
+      c.save(); c.globalAlpha = 0.18; c.fillStyle = '#9aaba8';
+      for (let i = 0; i < 5; i++) c.fillRect(0, HORIZON - 20 + i * 8 + Math.sin(t / 900 + i) * 2, W, 10);
+      c.restore();
+    } else if (w.id === 'hunt') {
+      c.save(); c.globalAlpha = 0.12 + Math.sin(t / 400) * 0.04; c.fillStyle = '#4a1010';
+      c.fillRect(0, 0, W, H); c.restore();
+    }
+  }
+  function sparkCabinet(x, y, n) {
+    // 营地角落的铁皮火种柜
+    rect(x, y - 14, 16, 14, '#3a4240'); rect(x + 1, y - 13, 14, 12, '#1a201c');
+    rect(x + 6, y - 8, 4, 2, '#5a6058');
+    const show = Math.min(6, n || 0);
+    for (let i = 0; i < show; i++) {
+      const px = x + 2 + (i % 3) * 4, py = y - 11 + Math.floor(i / 3) * 4;
+      rect(px, py, 3, 2, i % 2 ? '#c0a060' : '#6aa8d8');
+    }
   }
   function fire(x, y, t, big) {
     rect(x - 6, y, 12, 2, '#5a3a20'); rect(x - 4, y - 1, 8, 2, '#6a4a2a');
@@ -260,12 +303,22 @@
     const list = [];
     const tents = 1 + (b.tent || 0);
     const cols = ['#5a6a3a', '#6a5a3a', '#3a5a6a', '#7a4a3a'];
-    for (let i = 0; i < tents; i++) list.push({ y: GY - 6, d: () => tent(6 + i * 27, GY - 4, cols[i % 4]) });
+    const lights = run ? (run.lights || 0) : 0;
+    for (let i = 0; i < tents; i++) list.push({ y: GY - 6, d: () => tent(6 + i * 27, GY - 4, cols[i % 4], lights > i) });
     if (b.garden) list.push({ y: GY + 22, d: () => garden(10, GY + 22, b.garden, t) });
     if (b.tower) list.push({ y: GY - 2, d: () => tower(236, GY, b.tower, t) });
     const hp = run ? run.wallHp / G.Run.wallMax() : 1;
     list.push({ y: GY + 1, d: () => wallSprite(262, GY + 4, b.wall || 0, hp) });
     list.push({ y: GY + 8, d: () => fire(168, GY + 8, t, mood === 'alarm') });
+    // 文明火种柜 + 额外应急灯（学得越多营地越亮）
+    list.push({ y: GY + 20, d: () => sparkCabinet(48, GY + 22, (G.S.meta.sparks || []).length) });
+    for (let i = 0; i < Math.min(4, Math.max(0, lights - tents)); i++) {
+      list.push({ y: GY + 6, d: () => {
+        const lx = 90 + i * 18;
+        rect(lx, GY - 16, 1, 10, '#4a4a4a'); rect(lx - 1, GY - 17, 3, 2, lights ? '#ffe070' : '#3a3a3a');
+        if (lights) { S.ctx.save(); S.ctx.globalAlpha = 0.1; S.ctx.fillStyle = '#ffe070'; S.ctx.beginPath(); S.ctx.arc(lx, GY - 16, 8, 0, Math.PI * 2); S.ctx.fill(); S.ctx.restore(); }
+      } });
+    }
 
     const youLook = G.Run.youLook();
     const rit = S.ritual ? t - S.ritual : -1;
@@ -280,7 +333,10 @@
     } else if (focusing) {
       const paused = G.S.timer.paused;
       const st = paused ? { pose: (Date.now() - (G.S.timer.pausedAt || Date.now())) > 120000 ? 'doze' : 'sip' } : studyPose(t);
-      list.push({ y: GY + 1, d: () => desk(116, GY + 2, t, paused ? 0.4 : 1) });
+      list.push({ y: GY + 1, d: () => {
+        desk(116, GY + 2, t, paused ? 0.4 : 1);
+        radioSignal(138, GY - 2, paused ? 0 : focusPct(), t);
+      } });
       list.push({ y: GY, d: () => {
         spr(P.char(youLook, st.pose, frame(t, st.pose === 'write' ? 180 : 420, 2)), 110, GY + 2);
         if (st.icon) bubble(116, GY - 26, st.icon, t);
@@ -330,6 +386,7 @@
       list.push({ y: z.y, d: () => spr(P.enemy(z.kind, pose, frame(t, 220, 4, z.ph), z.zi), z.x, z.y - fy, { flip: z.dir <= 0 }) });
     });
     list.sort((a, c) => a.y - c.y).forEach(o => o.d());
+    weatherFX(t, run && run.weather);
     if (pr > 0.02) {
       const g = S.ctx.createLinearGradient(W, 0, W * 0.55, 0);
       g.addColorStop(0, 'rgba(150,20,20,' + (pr * 0.45) + ')'); g.addColorStop(1, 'rgba(150,20,20,0)');

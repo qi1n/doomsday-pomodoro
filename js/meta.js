@@ -37,6 +37,80 @@
   };
   M.activePosts = () => m().subjects.map(s => Object.assign({ s }, M.post(s))).filter(x => x.lv > 0);
 
+  // 把岗位产出写进当前远征
+  M.applyPostGive = function (give, r) {
+    const lines = [];
+    if (!give || !r) return lines;
+    if (give.sp) { r.sp += give.sp; lines.push('SP +' + give.sp); }
+    if (give.food) { r.food += give.food; lines.push('食物 +' + give.food); }
+    if (give.ammo) { r.ammo += give.ammo; lines.push('子弹 +' + give.ammo); }
+    if (give.scrap) { r.scrap += give.scrap; lines.push('材料 +' + give.scrap); }
+    if (give.heal && G.Run && G.Run.healAll) { G.Run.healAll(give.heal / 100); lines.push('全队回复 ' + give.heal + '%'); }
+    return lines;
+  };
+
+  // 文明火种柜
+  M.addSpark = function (kind, label, rare) {
+    const meta = m();
+    if (!meta.sparks) meta.sparks = [];
+    const sp = { id: U.uid(), t: Date.now(), kind: kind || 'tape', label: label || U.pick(D.SPARK_LABELS), rare: !!rare };
+    meta.sparks.unshift(sp);
+    if (meta.sparks.length > 60) meta.sparks.length = 60;
+    return sp;
+  };
+
+  // 今日广播
+  M.todayStats = function () {
+    const k = U.dayKey(), ss = m().sessions.filter(s => U.dayKey(s.t) === k);
+    const bySubj = {};
+    ss.forEach(s => { bySubj[s.subj] = (bySubj[s.subj] || 0) + s.min; });
+    return {
+      todayMin: ss.reduce((a, s) => a + s.min, 0), bySubj,
+      goals: ss.filter(s => s.gd === 2).length, notes: ss.filter(s => s.note).length,
+      nohit: ss.filter(s => s.nh).length, reviews: (m().stats.reviewsToday || 0),
+    };
+  };
+  M.ensureDaily = function () {
+    const meta = m(), day = U.dayKey();
+    if (meta.daily && meta.daily.day === day) return meta.daily;
+    const pool = D.DAILY.slice();
+    const pick = pool[(Math.abs(U.hash ? U.hash(day) : day.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % pool.length)];
+    meta.daily = { day, id: pick.id, done: false, claimed: false };
+    meta.stats.reviewsToday = 0;
+    return meta.daily;
+  };
+  M.dailyDef = () => D.DAILY.find(d => d.id === (M.ensureDaily().id)) || D.DAILY[0];
+  M.dailyProgress = function () {
+    const d = M.ensureDaily(), def = M.dailyDef(), st = M.todayStats();
+    const ok = !!(def.check && def.check(st));
+    if (ok && !d.done) d.done = true;
+    return { d, def, st, ok };
+  };
+  M.claimDaily = function () {
+    const p = M.dailyProgress();
+    if (!p.ok || p.d.claimed) return null;
+    p.d.claimed = true;
+    m().crates = (m().crates || 0) + 1;
+    return { crates: 1, def: p.def };
+  };
+
+  // 开物资箱
+  M.openCrate = function () {
+    const meta = m();
+    if (!(meta.crates > 0)) return null;
+    meta.crates--;
+    const rar = U.weighted([{ k: 'c', w: D.CRATES.c.w }, { k: 'r', w: D.CRATES.r.w }, { k: 'e', w: D.CRATES.e.w }]).k;
+    const box = D.CRATES[rar];
+    const table = {
+      c: [{ food: 8 }, { scrap: 6 }, { ammo: 6 }, { sp: 10 }],
+      r: [{ food: 14, scrap: 8 }, { ammo: 12, scrap: 6 }, { sp: 18, food: 6 }],
+      e: [{ sp: 30, food: 10, scrap: 10, ammo: 10 }],
+    };
+    const give = U.pick(table[rar]);
+    const spark = M.addSpark(rar === 'e' ? 'chip' : rar === 'r' ? 'page' : 'tape', null, rar !== 'c');
+    return { rar, box, give, spark };
+  };
+
   // 周：以周一为起点
   M.weekStart = function (t) {
     const d = new Date(t || Date.now()); d.setHours(0, 0, 0, 0);

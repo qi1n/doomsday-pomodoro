@@ -71,7 +71,9 @@
   };
   T.ambient = function (on) {
     const s = G.S.meta.settings;
-    if (on && tm().mode === 'focus' && !tm().paused) G.Ambient.play(s.ambient, s.ambVol); else G.Ambient.stop();
+    const w = G.S.run && G.S.run.weather;
+    const kind = (w && w.ambient) || s.ambient;
+    if (on && tm().mode === 'focus' && !tm().paused) G.Ambient.play(kind, s.ambVol); else G.Ambient.stop();
   };
   T.pause = function () {
     const t = tm(); if (t.mode !== 'focus' || t.paused) return;

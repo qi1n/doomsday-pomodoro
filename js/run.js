@@ -150,14 +150,19 @@
       hope: 0, team: [], relics: [], buildings: { tent: 0, wall: t.wall ? 1 : 0, garden: 0, bench: 0, clinic: 0, tower: 0 },
       wallHp: 0, atkBonus: 0, weaponBuys: 0, log: [], stats: { kills: 0, battles: 0, waves: 0, focusMin: 0 },
       node: null, map: null, threat: null, reward: null, breakOver: false, seen: [], recruit: null,
+      lights: 0, pages: 0, weather: null, quest: null,
     };
     G.S.run = r;
     r.hope = R.hopeMax();
     r.team.push(R.newHero('you'));
     if (starter) r.team.push(R.newHero(starter));
     r.wallHp = R.wallMax();
+    r.weather = U.weighted(D.WEATHER.map(w => ({ k: w, w: w.w }))).k;
+    if (r.weather.pressure) G.Scene && G.Scene.addPressure && G.Scene.addPressure(r.weather.pressure);
     const ch = R.chapter();
     R.log(ch.sub + '「' + ch.name + '」开始：' + length + ' 个番茄钟的远征');
+    R.log(r.weather.icon + ' 今夜天气：' + r.weather.name + '——' + r.weather.flavor);
+    G.Meta.ensureDaily();
     G.S.ui.setup = null;
     ui().render();
   };
@@ -192,7 +197,7 @@
     const r = run(), info = r.focusInfo || { minutes: meta().settings.focus };
     note = (note || '').trim();
     if (cq && ca) G.Cards.add(info.subjectId, cq, ca);
-    const honor = G.Meta.recordSession({ minutes: info.honorMinutes != null ? info.honorMinutes : info.minutes, subjectId: info.subjectId, goal: info.goal, goalDone, note, quality, distractions: info.distractions, paused: info.paused });
+    const honor = G.Meta.recordSession({ minutes: info.honorMinutes != null ? info.honorMinutes : info.minutes, subjectId: info.subjectId, goal: info.goal, goalDone, note, quality, distractions: info.distractions, paused: info.paused, nohit: info.nohit });
 
     const gains = [];
     const base = Math.round(info.minutes * 1.2);
@@ -211,13 +216,27 @@
     if (R.hasRelic('coffee') && quality === 3) gains.push(['☕ 速溶咖啡', 10]);
     if (R.hasRelic('alarm') && !info.paused) gains.push(['⏰ 老式闹钟', 8]);
     if (G.Meta.comboBonus(info.combo || 0)) gains.push(['🔥 今日 ' + info.combo + ' 连击', G.Meta.comboBonus(info.combo)]);
+    // A: 完美守夜
+    if (info.nohit) {
+      const n = info.nohitN || 1;
+      gains.push(['🛡 完美守夜' + (n >= 2 ? ' ×' + n : ''), 6 + Math.min(9, (n - 1) * 3)]);
+      r.pages = (r.pages || 0) + 1;
+      const spark = G.Meta.addSpark(n >= 3 ? 'chip' : 'page', null, n >= 2);
+      gains.push([D.SPARK_KINDS[spark.kind].icon + ' 收回「' + spark.label + '」', 0]);
+      if (n >= 2 && U.chance(0.35)) { meta().crates = (meta().crates || 0) + 1; gains.push(['📦 系统空投箱 +1', 0]); }
+    }
+
     const total = gains.reduce((s, g) => s + g[1], 0);
     r.sp += total;
     r.pomo++;
     r.stats.focusMin += info.minutes;
+    r.lights = Math.min(12, (r.lights || 0) + 1);
+    G.Meta.addSpark('tape', null, false);
 
     // 营地运转
     const upkeep = [];
+    const w = r.weather || D.WEATHER[0];
+    if (w && w.id !== 'clear') upkeep.push(w.icon + ' ' + w.name + '：' + w.flavor);
     const eat = Math.max(1, r.team.length - R.perk('ration'));
     if (r.food >= eat) { r.food -= eat; upkeep.push('口粮 -' + eat + ' 食物'); }
     else {
@@ -228,22 +247,81 @@
     const b = r.buildings;
     if (b.garden) { r.food += 4 * b.garden; upkeep.push('菜园 +' + 4 * b.garden + ' 食物'); }
     if (b.bench) { r.ammo += 4 * b.bench; upkeep.push('工作台 +' + 4 * b.bench + ' 子弹'); }
-    if (R.hasRelic('belt')) { r.ammo += 6; upkeep.push('子弹带 +6 子弹'); }
+    if (R.hasRelic('belt')) { r.ammo += 6; upkeep.push('弹药带 +6 子弹'); }
     if (b.clinic) { R.healAll(0.1 * b.clinic); upkeep.push('医务室 全队回复 ' + 10 * b.clinic + '%'); }
+    // A: 学科岗位产出（本钟学习的学科）
+    const subj = G.Meta.subject(info.subjectId);
+    if (subj) {
+      const po = G.Meta.post(subj);
+      if (po.lv) {
+        let give = po.p.give(po.lv);
+        const mul = (w && w.postMul) || 1;
+        if (mul !== 1) give = Object.fromEntries(Object.keys(give).map(k => [k, Math.max(1, Math.round(give[k] * mul))]));
+        const lines = G.Meta.applyPostGive(give, r);
+        if (lines.length) upkeep.push(po.p.icon + ' ' + po.p.name + ' Lv.' + po.lv + '：' + lines.join(' · '));
+      }
+    }
     r.wallHp = Math.min(R.wallMax(), r.wallHp + Math.round(R.wallMax() * 0.15));
     const bondNews = addBond(r);
     if (bondNews.length) upkeep.push('💬 和 ' + bondNews.join('、') + ' 更熟了，今晚篝火边有新故事');
+    upkeep.push('🔦 营地多亮了一盏灯（本局 ' + r.lights + ' 盏）');
+
+    // C/E: 广播任务与队友委托进度
+    G.Meta.dailyProgress();
+    const qMsg = R.tickQuest({ min: info.honorMinutes || info.minutes, goal: goalDone === 2, note: !!note, card: !!(cq && ca) });
+    if (qMsg) upkeep.push(qMsg);
 
     const nx = r.pomo < r.length ? R.diary() : null;
     const teaser = nx ? { title: nx.title, line: R.storyText(nx.text).split('\n').find(s => s.trim()) || '' } : null;
-    r.reward = { gains, total, honor: { min: info.honorMinutes != null ? info.honorMinutes : info.minutes, full: info.minutes, missed: info.missed, checks: info.checks, awayMin: info.awayMin, subj: honor.subj ? honor.subj.name : '', lvUp: honor.lvUp, rankUp: honor.rankUp, ach: honor.ach, kpGain: honor.kpGain }, upkeep, options: rewardOptions(quality), picked: false, teaser };
+    r.reward = { gains, total, honor: { min: info.honorMinutes != null ? info.honorMinutes : info.minutes, full: info.minutes, missed: info.missed, checks: info.checks, awayMin: info.awayMin, subj: honor.subj ? honor.subj.name : '', lvUp: honor.lvUp, rankUp: honor.rankUp, ach: honor.ach, kpGain: honor.kpGain, album: honor.album, nohit: info.nohit, nohitN: info.nohitN }, upkeep, options: rewardOptions(quality), picked: false, teaser };
     r.phase = 'reward';
     r.focusInfo = null;
     G.S.ui.quality = 2; G.S.ui.goalDone = 0;
     R.log('结算：+' + total + ' SP');
     G.SFX.play('coin');
     ui().render();
-    if (honor.rankUp || honor.lvUp || honor.ach.length) ui().celebrate(honor);
+    if (honor.rankUp || honor.lvUp || (honor.ach && honor.ach.length) || honor.album) ui().celebrate(honor);
+  };
+
+  // E: 队友委托
+  R.pickQuest = function () {
+    const r = run(); if (!r || r.quest) return null;
+    const mates = r.team.filter(h => h.id !== 'you').map(h => h.id);
+    const pool = D.COMMISSIONS.filter(c => !c.hero || mates.includes(c.hero) || mates.length === 0);
+    const c = U.pick(pool.length ? pool : D.COMMISSIONS);
+    r.quest = { id: c.id, cur: 0, done: false, claimed: false };
+    return c;
+  };
+  R.questDef = () => {
+    const r = run(); if (!r || !r.quest) return null;
+    return D.COMMISSIONS.find(c => c.id === r.quest.id) || null;
+  };
+  R.tickQuest = function (ev) {
+    const r = run(), q = r && r.quest, def = R.questDef();
+    if (!q || !def || q.done) return '';
+    if (def.need === 'min' && ev.min) q.cur += ev.min;
+    if (def.need === 'goal' && ev.goal) q.cur += 1;
+    if (def.need === 'note' && ev.note) q.cur += 1;
+    if (def.need === 'card' && ev.card) q.cur += 1;
+    if (q.cur >= def.n) {
+      q.done = true;
+      return '📡 委托完成：' + def.title + '（去营地领取）';
+    }
+    return '';
+  };
+  R.claimQuest = function () {
+    const r = run(), q = r && r.quest, def = R.questDef();
+    if (!q || !def || !q.done || q.claimed) return null;
+    q.claimed = true;
+    const lines = G.Meta.applyPostGive(def.reward, r);
+    if (def.reward.bond && def.hero) {
+      meta().bond[def.hero] = (meta().bond[def.hero] || 0) + def.reward.bond;
+      lines.push('羁绊 +' + def.reward.bond);
+    }
+    G.Meta.addSpark('lamp', def.title, true);
+    r.quest = null;
+    R.log('完成委托：' + def.title);
+    return { def, lines };
   };
 
   function rewardOptions(quality) {
@@ -367,6 +445,8 @@
     survivor: { icon: '🧑', name: '幸存者踪迹', risk: '安全', places: ['居民楼天台', '教堂', '图书馆', '小学'] },
     merchant: { icon: '🛒', name: '流浪商人', risk: '交易', places: ['老K的面包车'] },
     rest: { icon: '⛺', name: '安全屋', risk: '安全', places: ['锁着的公寓', '地下室', '消防站'] },
+    library: { icon: '📖', name: '废墟图书馆', risk: '考核', places: ['区图书馆', '学校图书室', '旧书店地窖'] },
+    class: { icon: '🎓', name: '临时课堂', risk: '复习', places: ['小学教室', '辅导班废墟', '社区活动室'] },
   };
   R.NODE = NODE;
   const CH_PLACES = {
@@ -391,8 +471,9 @@
     const n = 3 + (R.hasRelic('compass') ? 1 : 0) + R.perk('mapPlus');
     const freeSlot = r.team.length - 1 < R.capacity() && G.Meta.unlockedHeroes().some(h => !r.team.some(x => x.id === h.id));
     const weights = [
-      { k: 'loot', w: 30 }, { k: 'fight', w: 22 + r.pomo }, { k: 'event', w: 24 },
-      { k: 'survivor', w: freeSlot ? 14 : 0 }, { k: 'merchant', w: 9 }, { k: 'rest', w: R.anyHurt() ? 12 : 0 },
+      { k: 'loot', w: 26 }, { k: 'fight', w: 20 + r.pomo }, { k: 'event', w: 18 },
+      { k: 'survivor', w: freeSlot ? 12 : 0 }, { k: 'merchant', w: 8 }, { k: 'rest', w: R.anyHurt() ? 12 : 0 },
+      { k: 'library', w: 10 }, { k: 'class', w: 10 },
     ].filter(x => x.w > 0);
     const out = [], count = {};
     let guard = 0;
@@ -406,7 +487,11 @@
       if (k === 'fight') {
         node.enemies = encounter(25 + r.pomo * 10, 6, r.pomo);
         node.desc = R.enemySummary(node.enemies);
-      } else node.desc = { loot: '翻找食物、材料和子弹', event: '可能是机会，也可能是麻烦', survivor: '也许有人愿意加入小队', merchant: '用 SP 和物资交易，偶尔有遗物', rest: '全队回复 40% 生命，重伤者归队' }[k];
+      }       else node.desc = {
+        loot: '翻找食物、材料和子弹', event: '可能是机会，也可能是麻烦', survivor: '也许有人愿意加入小队',
+        merchant: '用 SP 和物资交易，偶尔有遗物', rest: '全队回复 40% 生命，重伤者归队',
+        library: '答对知识卡，换遗物或补给', class: '连复 3 张卡，攒 SP 与火种',
+      }[k];
       out.push(node);
     }
     return out;
@@ -459,7 +544,59 @@
       r.node = { type: 'result', title: '⛺ ' + node.place, text: '门锁完好，屋里干燥。大家轮流守夜，难得睡了个整觉。\n\n全队回复 40% 生命，重伤的队员重新站了起来。' };
       r.phase = 'node';
       G.SFX.play('heal');
+    } else if (node.type === 'library') {
+      r.node = { type: 'library', title: '📖 ' + node.place, text: '书架倒了一半，灰尘里露出还能翻开的书页。系统忽然亮起：「回答一张知识卡，换取废墟里的补给。」' };
+      r.phase = 'node';
+    } else if (node.type === 'class') {
+      r.node = { type: 'class', title: '🎓 ' + node.place, text: '黑板还留着末日前的板书。队友拉来几张椅子：「趁休息，复习三张卡。」' };
+      r.phase = 'node';
     }
+    ui().render();
+  };
+
+  R.libraryQuiz = async function () {
+    const r = run(); if (!r || !r.node || r.node.type !== 'library') return;
+    const g = await ui().quiz({ title: '📖 废墟图书馆', subjectId: meta().lastSubject });
+    if (!g || run() !== r) return;
+    let text = '';
+    if (g === 'good') {
+      const pool = Object.keys(D.RELICS).filter(k => D.RELICS[k].rar === 'c' && !r.relics.includes(k));
+      if (pool.length && U.chance(0.55)) {
+        const k = U.pick(pool); R.addRelic(k);
+        text = '你答得干净利落。书架后面掉出一件东西：' + D.RELICS[k].icon + ' ' + D.RELICS[k].name + '\n' + D.RELICS[k].desc;
+      } else {
+        const got = give({ sp: 18, scrap: 6 }, true);
+        text = '全对。管理员终端吐出一截磁带。\n\n' + got;
+      }
+      G.Meta.addSpark('page', '图书馆残页', true);
+    } else if (g === 'ok') {
+      const got = give({ sp: 10, food: 4 }, true);
+      text = '大致答上来了。灰尘里翻出一点口粮。\n\n' + got;
+      G.Meta.addSpark('tape');
+    } else {
+      r.sp += 4;
+      text = '没想起来……但你把这题记进了脑子。系统安慰奖 SP +4。';
+    }
+    r.node = { type: 'result', title: '📖 废墟图书馆', text };
+    ui().render();
+  };
+
+  R.classReview = async function () {
+    const r = run(); if (!r || !r.node || r.node.type !== 'class') return;
+    let n = 0, good = 0, streak = 0;
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      const g = await ui().quiz({ title: '临时课堂 ' + (i + 1) + '/3', subjectId: meta().lastSubject, cancel: true, exclude: seen, streak });
+      if (!g || run() !== r) break;
+      seen.push((G.UI.lastCard && G.UI.lastCard.id) || ('b' + i));
+      n++; if (g === 'good') { good++; streak++; } else streak = 0;
+    }
+    const sp = Math.round(n * 3 / 5) + good;
+    r.sp += sp;
+    if (n) G.Meta.addSpark('tape', '课堂笔记');
+    if (good >= 2) G.Meta.addSpark('page', '板书抄本', true);
+    meta().stats.reviewsToday = (meta().stats.reviewsToday || 0) + n;
+    r.node = { type: 'result', title: '🎓 临时课堂', text: '复习了 ' + n + ' 张，记得 ' + good + ' 张。\n\nSP +' + sp + (good >= 2 ? '\n火种柜多了一页板书抄本。' : '') };
     ui().render();
   };
 

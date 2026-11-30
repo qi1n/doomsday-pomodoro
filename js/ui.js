@@ -117,7 +117,11 @@
       html += '<div class="medal-big">' + img(P.medal(h.rankUp.i), 96) + '</div><h2>军衔晋升 · ' + esc(h.rankUp.name) + '</h2><p>' + esc(h.rankUp.desc) + '</p>';
       if (h.rankUp.hero) html += '<div class="unlock">' + portrait(h.rankUp.hero.look, 40) + '<div>新的幸存者愿意追随你：<b>' + esc(h.rankUp.hero.name) + '</b>（' + esc(h.rankUp.hero.title) + '）<br><small>' + esc(h.rankUp.hero.perkName + '：' + h.rankUp.hero.perkDesc) + '</small></div></div>';
     }
-    if (h.lvUp) html += '<h3 class="lvup">📚 ' + esc(h.lvUp.name) + ' 升到 Lv.' + h.lvUp.lv + ' · ' + esc(h.lvUp.title) + '</h3><p class="dim">知识战力提升，主角变得更强了。</p>';
+    if (h.lvUp) {
+      html += '<h3 class="lvup">📚 ' + esc(h.lvUp.name) + ' 升到 Lv.' + h.lvUp.lv + ' · ' + esc(h.lvUp.title) + '</h3><p class="dim">知识战力提升，主角变得更强了。</p>';
+      if (h.lvUp.post) html += '<p class="amber">' + h.lvUp.post.icon + ' ' + (h.lvUp.post.opened ? '岗位开张：' : '岗位升级：') + esc(h.lvUp.post.name) + ' Lv.' + h.lvUp.post.lv + '——' + esc(h.lvUp.post.flavor) + '</p>';
+    }
+    if (h.album) html += '<h3 class="lvup">📕 纪念册 · 累计 ' + h.album + ' 小时</h3><p class="dim">你从废墟里又救回了一整册人话。</p>';
     if (h.ach && h.ach.length) html += '<div class="ach-got">' + h.ach.map(a => '<div class="ach on"><span>' + a.icon + '</span><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small></div>').join('') + '</div>';
     html += '<button class="primary" data-m="ok">继续</button></div>';
     const m = UI.modal(html, 'cele');
@@ -142,7 +146,7 @@
     return html;
   }
   function tabs() {
-    const ui = S().ui, t = ui.tab, due = G.Cards.due().length;
+    const ui = S().ui, t = ui.tab, due = G.Cards.dueReal().length;
     const btn = (a, v, icon, name, on, badge) => '<button class="hud-btn' + (on ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '" title="' + name + '">' + icon + '<span>' + name + '</span>' + (badge ? '<em>' + badge + '</em>' : '') + '</button>';
     return btn('drawer', '', '⛺', run() ? '小队·营地' : '天赋', ui.drawer && t === 'camp') +
       btn('tab', 'cards', '🃏', '知识卡', t === 'cards', due) + btn('tab', 'honor', '🎖', '荣誉', t === 'honor') + btn('tab', 'settings', '⚙', '设置', t === 'settings') +
@@ -163,9 +167,17 @@
     const relics = r.relics.length ? r.relics.map(k => { const x = D.RELICS[k]; return '<span class="relic r-' + x.rar + '" title="' + esc(x.name + '：' + x.desc) + '">' + x.icon + '</span>'; }).join('') : '<span class="dim tiny">还没有遗物。专注完成后的系统奖励里可以拿到。</span>';
     const b = r.buildings;
     const builds = Object.keys(D.BUILDINGS).map(k => '<span class="bld' + (b[k] ? '' : ' off') + '" title="' + esc(D.BUILDINGS[k].name + ' Lv.' + (b[k] || 0)) + '">' + D.BUILDINGS[k].icon + (b[k] || 0) + '</span>').join('');
+    const sparks = (meta().sparks || []).slice(0, 8).map(s => {
+      const k = D.SPARK_KINDS[s.kind] || D.SPARK_KINDS.tape;
+      return '<span class="spark' + (s.rare ? ' rare' : '') + '" title="' + esc(k.name + ' · ' + s.label) + '">' + k.icon + '</span>';
+    }).join('') || '<span class="dim tiny">专注后会收回磁带与残页</span>';
+    const posts = G.Meta.activePosts().map(x => '<span class="post-pill" title="' + esc(x.p.flavor) + '">' + x.p.icon + ' ' + esc(x.s.name) + '·' + x.p.name + ' L' + x.lv + '</span>').join('');
     return '<section class="panel"><h3>小队 ' + (r.team.length - 1) + '/' + R().capacity() + '</h3>' + team + '</section>' + (r.phase === 'camp' ? campShop(r) : '<p class="tiny dim">商城和建设在营地待命时可用。</p>') +
       '<section class="panel"><h3>遗物</h3><div class="relics">' + relics + '</div></section>' +
-      '<section class="panel"><h3>营地</h3><div class="tiny">围墙 ' + bar(r.wallHp, R().wallMax(), '#c0c0a0', r.wallHp + '/' + R().wallMax()) + '</div><div class="blds">' + builds + '</div></section>' +
+      '<section class="panel"><h3>营地</h3><div class="tiny">围墙 ' + bar(r.wallHp, R().wallMax(), '#c0c0a0', r.wallHp + '/' + R().wallMax()) + '</div><div class="blds">' + builds + '</div>' +
+      (r.lights ? '<p class="tiny">🔦 本局微光 ' + r.lights + ' · 残页 ' + (r.pages || 0) + '</p>' : '') +
+      (posts ? '<div class="posts">' + posts + '</div>' : '') + '</section>' +
+      '<section class="panel"><h3>🔥 文明火种柜 · ' + (meta().sparks || []).length + '</h3><div class="sparks">' + sparks + '</div></section>' +
       '<section class="panel"><h3>生存记录</h3><div class="log">' + (r.log.map(x => '<div>' + esc(x) + '</div>').join('') || '<div>暂无记录</div>') + '</div></section>';
   }
 
@@ -264,10 +276,29 @@
     const est = R().focusEstimate(cur, !!(ui.goal || '').trim());
     tips.push('<span class="tip-chip reward" title="' + esc('这一钟完成就能拿到约 ' + est.sure + ' SP。\n还能再加：\n' + est.more.map(x => '· ' + x[0] + ' +' + x[1]).join('\n') + (est.combo ? '\n（已含下一连击 +' + est.combo + '）' : '')) + '">🎁 约 ' + est.sure + ' SP · 目标 +' + est.more[0][1] + ' · 笔记 +' + est.more[1][1] + ' · 卡片 +' + est.more[2][1] + '</span>');
     if (combo) tips.push('<span class="tip-chip fire" title="当天连续完成的番茄钟。放弃、暂停作废、漏掉抽查会中断">🔥 今日 ' + combo + ' 连击' + (G.Meta.comboBonus(combo + 1) ? ' · 下一钟 +' + G.Meta.comboBonus(combo + 1) + ' SP' : '') + '</span>');
+    const dueN = G.Cards.dueReal().length;
+    if (set.recall !== false && dueN) tips.push('<span class="tip-chip warn" title="先复习到期卡，再开始专注">📅 ' + dueN + ' 张到期 · 开钟前先复习</span>');
+    const daily = G.Meta.dailyProgress();
+    const w = r.weather;
     let html = '';
     if (r.recruit) html += '<section class="card">' + head('招募幸存者', 'RECRUIT') + '<p class="dim tiny">傍晚，三个人站在营地门口。你手里的食物只够留下一个人。</p><div class="cards3">' + r.recruit.map(id => heroCard(R().heroDef(id), 'recruitPick', false)).join('') + '</div></section>';
+    html += '<section class="card broadcast"><div class="bc-row">' +
+      (w ? '<span class="bc-weather" title="' + esc(w.flavor) + '">' + w.icon + ' ' + esc(w.name) + '</span>' : '') +
+      '<span class="bc-daily">' + daily.def.icon + ' 广播：' + esc(daily.def.text) +
+      (daily.ok ? (daily.d.claimed ? ' · 已领取' : ' · <button class="link" data-a="claimDaily">完成，领空投箱</button>') : '') + '</span>' +
+      ((meta().crates || 0) ? '<button class="chip-btn" data-a="openCrate">📦 开箱 ×' + meta().crates + '</button>' : '') +
+      '</div></section>';
+    const qd = R().questDef(), q = r.quest;
+    if (qd && q && !q.claimed) {
+      html += '<section class="card quest-bar"><div class="fb-row"><span>' + qd.icon + ' 委托 · ' + esc(qd.title) +
+        (q.done ? ' ✅' : ' <small class="dim">' + Math.min(q.cur, qd.n) + '/' + qd.n + '</small>') +
+        '</span>' + (q.done ? '<button class="primary" data-a="claimQuest">领取</button>' : '<span class="tiny dim">' + esc(qd.text) + '</span>') + '</div></section>';
+    } else if (!q && r.team.some(h => h.id !== 'you')) {
+      html += '<section class="card quest-bar"><div class="fb-row"><span class="tiny dim">队友好像有事想拜托你</span><button data-a="pickQuest">📡 听委托</button></div></section>';
+    }
+    const needGoal = !!set.requireGoal;
     return html + '<section class="card focus-bar"><div class="fb-row"><span class="fb-label">这一钟学什么？</span><div class="chips">' + subj + '</div></div>' +
-      '<div class="fb-row"><input id="goalInput" maxlength="60" placeholder="小目标（写了并完成 +10 SP），例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
+      '<div class="fb-row"><input id="goalInput" maxlength="60" placeholder="' + (needGoal ? '必填小目标（完成 +10 SP）' : '小目标（写了并完成 +10 SP）') + '，例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
       '<select data-c="focusLen" title="专注时长">' + lens + '</select><button class="primary big" data-a="startFocus" title="' + esc(R().focusPreview()) + '">▶ 开始专注</button></div>' +
       (tips.length ? '<div class="fb-row tips">' + tips.join('') + '</div>' : '') + '</section>';
   }
@@ -331,9 +362,11 @@
     const h = rw.honor;
     let honor = h.min ? '<div class="honor-line">📚 ' + esc(h.subj) + ' +' + h.min + ' 分钟学习经验' + (h.full && h.min < h.full ? '<span class="dim">（应得 ' + h.full + '，在岗存疑的部分不计）</span>' : '') + '</div>'
       : '<div class="honor-line dim">' + (h.missed && h.missed >= h.checks && h.full ? '抽查全部没有应答，这一钟不计入学习记录' : '试玩快进不计入荣誉') + '</div>';
-    if (h.lvUp) honor += '<div class="honor-line up">⬆ ' + esc(h.lvUp.name) + ' Lv.' + h.lvUp.lv + ' · ' + esc(h.lvUp.title) + '</div>';
+    if (h.lvUp) honor += '<div class="honor-line up">⬆ ' + esc(h.lvUp.name) + ' Lv.' + h.lvUp.lv + ' · ' + esc(h.lvUp.title) + (h.lvUp.post ? ' · ' + h.lvUp.post.icon + h.lvUp.post.name : '') + '</div>';
     if (h.kpGain) honor += '<div class="honor-line up">⚔ 知识战力 +' + h.kpGain + '</div>';
     if (h.rankUp) honor += '<div class="honor-line up">🎖 军衔晋升：' + esc(h.rankUp.name) + '</div>';
+    if (h.nohit) honor += '<div class="honor-line up">🛡 完美守夜' + (h.nohitN >= 2 ? ' ×' + h.nohitN : '') + ' · 未损坏残页收入火种柜</div>';
+    if (h.album) honor += '<div class="honor-line up">📕 纪念册解锁：累计 ' + h.album + ' 小时</div>';
     (h.ach || []).forEach(a => { honor += '<div class="honor-line up">🏆 ' + esc(a.name) + '</div>'; });
     const opts = rw.options.map((o, i) => {
       let icon, name, desc, cls = '';
@@ -364,7 +397,7 @@
 
   function nodeView() {
     const r = run(), n = r.node;
-    let html = '<section class="card">' + head(esc(n.title), n.type === 'merchant' ? 'TRADE' : n.type === 'survivor' ? 'SURVIVOR' : 'EVENT') + breakBar('远征中');
+    let html = '<section class="card">' + head(esc(n.title), n.type === 'merchant' ? 'TRADE' : n.type === 'survivor' ? 'SURVIVOR' : n.type === 'library' ? 'LIBRARY' : n.type === 'class' ? 'CLASS' : 'EVENT') + breakBar('远征中');
     html += '<p class="story-text">' + esc(n.type === 'event' ? R().eventText(n.text) : n.text) + '</p>';
     if (n.type === 'event') {
       const ev = R().EVENTS.find(e => e.id === n.ev);
@@ -374,6 +407,10 @@
     } else if (n.type === 'merchant') {
       html += n.items.map((it, i) => '<div class="row' + (it.sold ? ' locked' : '') + '"><div>' + esc(it.name) + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + '</div><span class="price">' + R().costText(it.cost) + '</span><button data-a="mBuy" data-v="' + i + '"' + (it.sold || !R().canPay(it.cost) ? ' disabled' : '') + '>' + (it.sold ? '已售' : '换') + '</button></div>').join('') +
         '<div class="btn-row"><button class="primary" data-a="continue">离开</button></div>';
+    } else if (n.type === 'library') {
+      html += '<div class="btn-row"><button class="primary" data-a="libraryQuiz">📖 回答知识卡</button><button class="ghost" data-a="continue">离开</button></div>';
+    } else if (n.type === 'class') {
+      html += '<div class="btn-row"><button class="primary" data-a="classReview">🎓 复习 3 张</button><button class="ghost" data-a="continue">离开</button></div>';
     } else html += '<button class="choice" data-a="continue">继续</button>';
     return html + '</section>';
   }
@@ -456,9 +493,9 @@
     const lvl = v => v <= 0 ? 0 : v < 30 ? 1 : v < 75 ? 2 : v < 150 ? 3 : 4;
     const heat = days.map(d => '<i class="h' + lvl(d.min) + '" title="' + d.k + '：' + d.min + ' 分钟"></i>').join('');
     const subj = m.subjects.map(s => {
-      const L = G.Meta.subjLv(s.min);
+      const L = G.Meta.subjLv(s.min), po = G.Meta.post(s);
       return '<div class="subj-row"><span class="dot" style="background:' + s.color + '"></span><input class="subj-name" data-c="subjName" data-v="' + s.id + '" value="' + esc(s.name) + '" maxlength="12">' +
-        '<b>Lv.' + L.lv + '</b><small>' + G.Meta.subjTitle(L.lv) + '</small>' + bar(L.into, L.span, s.color) + '<span class="subj-h">' + U.fmtMin(s.min) + '</span>' +
+        '<b>Lv.' + L.lv + '</b><small>' + G.Meta.subjTitle(L.lv) + (po.lv ? ' · ' + po.p.icon + po.p.name + po.lv : '') + '</small>' + bar(L.into, L.span, s.color) + '<span class="subj-h">' + U.fmtMin(s.min) + '</span>' +
         '<button class="ghost" data-a="delSubject" data-v="' + s.id + '" title="删除学科">×</button></div>';
     }).join('');
     const ach = G.Meta.ACH.map(a => { const got = m.achievements[a.id]; return '<div class="ach' + (got ? ' on' : '') + '" title="' + esc(a.desc) + '"><span>' + (got ? a.icon : '🔒') + '</span><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small></div>'; }).join('');
@@ -540,6 +577,8 @@
       '<span>在岗抽查</span><select data-c="setStr" data-v="presence">' + [['off', '关闭'], ['soft', '温和：每 25 分钟 1 次'], ['strict', '严格：每 12 分钟 1 次']].map(v => '<option value="' + v[0] + '"' + (s.presence === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select></div>' +
       '<p class="tiny dim">在岗抽查：专注中途会随机亮起一个「我在」按钮（有提示音和桌面通知），5 分钟内点一下就行。没应答的那部分时间不计入学习记录，今日连击也会中断。暂停累计超过 30 分钟，这一钟作废。</p>' +
       tog('ritual', '开始前的 3 秒仪式（倒数、坐下、点灯）') + tog('calm', '专注时自动隐藏界面（动一下鼠标就会出现）') +
+      tog('requireGoal', '开始专注前必须写小目标') +
+      tog('recall', '有到期知识卡时，开钟前先提示复习') +
       tog('sound', '音效') + tog('voice', '语音播报「学习结束，加点成功」') + tog('notify', '桌面通知（切到别的窗口时提醒，抽查时也会用到）') +
       tog('strict', '严格模式：专注时离开页面超过 10 秒记为分心，离开的时间不计入学习记录（如果要用别的软件学习就别开）') +
       tog('debug', '试玩模式：显示「快进」按钮（快进的专注不计入荣誉）') + '</section>' +
@@ -713,9 +752,34 @@
   A.subject = v => { meta().lastSubject = v; UI.render(); };
   // 进入仪式：3 秒倒数，主角走到书桌前坐下、点灯，然后才开始计时
   let ritual = null;
-  A.startFocus = () => {
+  A.startFocus = async () => {
     if (ritual) return;
-    const g = $('goalInput'), ui = S().ui, goal = g ? g.value.trim() : '';
+    const g = $('goalInput'), ui = S().ui, goal = g ? g.value.trim() : (ui.goal || '').trim();
+    if (meta().settings.requireGoal && !goal) {
+      UI.toast('先写一个小目标，再开始专注');
+      if (g) g.focus();
+      return;
+    }
+    // B: 到期复习门闩
+    if (meta().settings.recall !== false) {
+      const due = G.Cards.dueReal();
+      if (due.length) {
+        const ok = await UI.confirm('先复习到期卡？', '有 ' + due.length + ' 张按记忆曲线该复习的卡。先复习最多 3 张再开钟，学过的才记得住。', '先复习');
+        if (ok) {
+          const seen = []; let streak = 0;
+          for (let i = 0; i < Math.min(3, due.length); i++) {
+            const gr = await UI.quiz({ title: '到期复习 ' + (i + 1) + '/' + Math.min(3, due.length), subjectId: meta().lastSubject, cancel: true, exclude: seen, streak });
+            if (!gr) break;
+            seen.push(UI.lastCard.id);
+            streak = gr === 'good' ? streak + 1 : 0;
+            meta().stats.reviewsToday = (meta().stats.reviewsToday || 0) + 1;
+          }
+          UI.toast('到期复习完毕，可以开始专注了');
+          UI.render();
+          return;
+        }
+      }
+    }
     const min = ui.focusOnce || meta().settings.focus;
     ui.goal = ''; ui.focusOnce = 0;
     G.SFX.play('click');
@@ -743,6 +807,38 @@
   };
   A.ritualSkip = () => { if (ritual) ritual.go(); };
   A.confirm = () => G.Timer.confirm();
+  A.claimDaily = () => {
+    const got = G.Meta.claimDaily();
+    if (!got) return UI.toast('还没完成或已经领过了');
+    UI.toast(got.def.icon + ' 广播任务完成！空投箱 +' + got.crates);
+    G.SFX.play('coin'); UI.render();
+  };
+  A.openCrate = () => {
+    const got = G.Meta.openCrate();
+    if (!got) return UI.toast('没有可开的箱子');
+    const r = run();
+    if (r) G.Meta.applyPostGive(got.give, r);
+    else {
+      // 无远征时把 SP 记入碎片感：直接忽略资源，只收火种
+    }
+    const lines = Object.keys(got.give).map(k => (D.RES_NAMES[k] || k) + ' +' + got.give[k]).join(' · ');
+    UI.notice(got.box.icon + ' 打开了' + got.box.name, (r ? lines : '物资需要在远征中开箱才能入库') + '\n火种柜收入：' + (D.SPARK_KINDS[got.spark.kind] || {}).icon + ' ' + got.spark.label);
+    G.SFX.play('coin'); UI.render();
+  };
+  A.pickQuest = () => {
+    const c = R().pickQuest();
+    if (!c) return UI.toast('现在没有新委托');
+    UI.toast(c.icon + ' 接到委托：' + c.title);
+    UI.render();
+  };
+  A.claimQuest = () => {
+    const got = R().claimQuest();
+    if (!got) return;
+    UI.toast(got.def.icon + ' ' + got.def.title + ' · ' + got.lines.join(' · '));
+    G.SFX.play('fanfare'); UI.render();
+  };
+  A.libraryQuiz = () => R().libraryQuiz();
+  A.classReview = () => R().classReview();
   A.useLen = (v, el) => {
     const n = Number(v);
     if (el.dataset.once) S().ui.focusOnce = n; else { meta().settings.focus = n; S().ui.focusOnce = 0; }

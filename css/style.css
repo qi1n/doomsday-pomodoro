@@ -349,6 +349,19 @@ summary { cursor: pointer; color: var(--blue); font-size: 12px; }
 .j-min { white-space: nowrap; color: var(--dim); }
 .tag { background: var(--panel2); border: 1px solid var(--c, var(--line)); padding: 0 5px; font-size: 11px; color: var(--c, var(--green)); white-space: nowrap; }
 .tip-chip.reward { color: var(--amber); border-color: #6a5a32; cursor: help; }
+.tip-chip.warn { color: #e8b860; border-color: #6a5a32; }
+.broadcast { padding: 8px 12px; margin-bottom: 8px; }
+.bc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.bc-weather { color: var(--amber); white-space: nowrap; }
+.bc-daily { flex: 1; min-width: 180px; color: var(--ink); }
+.bc-daily .link, button.link { background: none; border: none; color: var(--green); text-decoration: underline; padding: 0; cursor: pointer; font: inherit; }
+.quest-bar { padding: 8px 12px; margin-bottom: 8px; }
+.posts, .sparks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.post-pill { font-size: 10px; border: 1px solid var(--line); padding: 1px 5px; color: var(--dim); }
+.spark { font-size: 14px; opacity: .85; }
+.spark.rare { filter: drop-shadow(0 0 2px #ffe070); opacity: 1; }
+.node.n-library { border-color: #3a6aa8; }
+.node.n-class { border-color: #6a5a32; }
 .chip-btn.add { min-width: 30px; color: var(--dim); border-style: dashed; }
 .hero-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .hero-mini { display: flex; flex-direction: column; align-items: center; width: 64px; font-size: 10px; text-align: center; }

@@ -159,6 +159,39 @@
   };
   // 学习纪念册：累计小时数
   D.ALBUM_HOURS = [10, 25, 50, 100, 200, 350, 500];
+  // 天气夜：只改氛围与少量结算，不打断专注
+  D.WEATHER = [
+    { id: 'clear', name: '晴夜', icon: '🌙', w: 48, flavor: '星空很干净，信号也好。' },
+    { id: 'rain', name: '雨夜', icon: '🌧', w: 22, flavor: '雨声盖住脚步声，也盖住广播。', ambient: 'rain', postMul: 0.5 },
+    { id: 'fog', name: '浓雾', icon: '🌫', w: 18, flavor: '雾里什么都看不清，围墙外的影子晃来晃去。', pressure: 0.2 },
+    { id: 'hunt', name: '猎夜', icon: '👁', w: 12, flavor: '远处有不成调的哼鸣——尸潮前夜。', pressure: 0.4 },
+  ];
+  // 今日广播任务（每天一换）
+  D.DAILY = [
+    { id: 'min50', icon: '⏱', text: '今天专注满 50 分钟', check: s => s.todayMin >= 50 },
+    { id: 'subj25', icon: '📚', text: '同一学科学满 25 分钟', check: s => Object.values(s.bySubj).some(v => v >= 25) },
+    { id: 'goal2', icon: '🎯', text: '完成 2 次小目标', check: s => s.goals >= 2 },
+    { id: 'note2', icon: '✏️', text: '写下 2 条学习笔记', check: s => s.notes >= 2 },
+    { id: 'nohit1', icon: '🛡', text: '完成 1 次完美守夜', check: s => s.nohit >= 1 },
+    { id: 'card3', icon: '🃏', text: '复习知识卡满 3 次', check: s => s.reviews >= 3 },
+  ];
+  // 文明火种：从废墟里救回来的知识碎片
+  D.SPARK_KINDS = {
+    tape: { icon: '📼', name: '记忆磁带' },
+    page: { icon: '📄', name: '未损坏残页' },
+    chip: { icon: '💠', name: '系统芯片' },
+    lamp: { icon: '🔦', name: '应急灯芯' },
+  };
+  D.SPARK_LABELS = ['求生手册第 3 页', '德语动词表残片', '数学公式便签', '英语单词卡', '抗生素说明书', '城市手绘地图', '电台频率条', '未烧焦的课本页'];
+  // 队友委托
+  D.COMMISSIONS = [
+    { id: 'xm_med', hero: 'xiaoman', icon: '💊', title: '小满的药学课', text: '「抗生素说明书我看不懂英文……你能不能讲清楚？」', need: 'min', n: 25, subjHint: '任意', reward: { bond: 2, sp: 12 } },
+    { id: 'aj_map', hero: 'ajie', icon: '🗺️', title: '阿杰要路线图', text: '「市中心那条路，你把方位算明白再告诉我。」', need: 'min', n: 25, reward: { scrap: 8, sp: 10 } },
+    { id: 'lz_cook', hero: 'laozhou', icon: '🥫', title: '老周的配给账', text: '「口粮怎么分，得算清楚。你来记一笔。」', need: 'goal', n: 1, reward: { food: 10, sp: 8 } },
+    { id: 'll_drill', hero: 'lili', icon: '🥊', title: '莉莉的特训笔记', text: '「动作要领写下来，我好对照着练。」', need: 'note', n: 1, reward: { ammo: 8, sp: 8 } },
+    { id: 'dc_hunt', hero: 'laochen', icon: '🏹', title: '老陈认路', text: '「野地里的记号，你帮我整理成卡片。」', need: 'card', n: 2, reward: { food: 6, scrap: 4, sp: 10 } },
+    { id: 'dz_build', hero: 'dazhuang', icon: '🧱', title: '大壮要图纸', text: '「围墙怎么加固，照着书上的图画。」', need: 'min', n: 30, reward: { scrap: 12, sp: 10 } },
+  ];
   D.SUBJ_COLORS = ['#8fd46f', '#6aa8d8', '#e8b860', '#e06a55', '#c080e0', '#60c0b0', '#f090b0', '#d0d060'];
 
   D.TALENTS = {

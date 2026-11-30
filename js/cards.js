@@ -57,11 +57,12 @@
   };
   // 按记忆曲线到期的卡：新卡和刚答错的卡（第 1 盒）不算，避免刚做完就翻倍刷分
   K.isDue = c => !c.builtin && c.reviews > 0 && c.box >= 2 && c.due <= Date.now();
+  K.dueReal = sid => K.list(sid).filter(K.isDue);
 
   K.stats = function () {
     const all = m().cards, boxes = [0, 0, 0, 0, 0];
     all.forEach(c => boxes[c.box - 1]++);
-    return { total: all.length, due: K.due().length, boxes };
+    return { total: all.length, due: K.dueReal().length, boxes };
   };
 
   G.Cards = K;
