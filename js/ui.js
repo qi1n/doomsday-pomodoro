@@ -40,31 +40,73 @@
   const bar = (v, max, col, label) => '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, max ? v / max * 100 : 0)) + '%;background:' + (col || 'var(--green)') + '"></i>' + (label ? '<span>' + label + '</span>' : '') + '</div>';
   const subjName = id => { const s = G.Meta.subject(id); return s ? s.name : '未分类'; };
 
+  // 复习 SP：大约 5 张 = 3 分，到期卡整场最多再 +1（避免连点刷分）
+  function reviewSp(n, dueN) { return Math.round((n || 0) * 3 / 5) + (dueN ? 1 : 0); }
+
   // ---------- 答题 ----------
   UI.quiz = function (opts) {
     return new Promise(res => {
       const card = G.Cards.next(opts.subjectId, opts.exclude);
       UI.lastCard = card;
-      const subj = card.builtin ? '系统常识题（去「知识卡」页添加你自己的卡片）' : subjName(card.subj) + ' · 第 ' + card.box + ' 盒' + (G.Cards.isDue(card) ? ' · 📅 到期复习，SP 翻倍' : '');
+      const due = G.Cards.isDue(card);
+      const subj = card.builtin ? '系统常识题（去「知识卡」页添加你自己的卡片）' : subjName(card.subj) + ' · 第 ' + card.box + ' 盒' + (due ? ' · 📅 到期复习' : '');
+      const streak = opts.streak || 0;
       const m = UI.modal(
         '<h3>' + esc(opts.title || '⚡ 知识技能') + '</h3>' +
-        '<div class="q-subj">' + esc(subj) + '</div>' +
+        '<div class="q-subj">' + esc(subj) + (streak >= 2 ? ' · 🔥 连对 ' + streak : '') + '</div>' +
         '<div class="q-text">' + esc(card.q) + '</div>' +
+        '<div class="q-think">先在脑子里答一遍…… <b class="js-think">3</b></div>' +
         '<div class="q-ans hidden">' + esc(card.a) + '</div>' +
-        '<div class="btn-row center q-show"><button class="primary" data-q="show">翻开答案</button>' + (opts.cancel ? '<button data-q="cancel">先不答</button>' : '') + '</div>' +
-        '<div class="btn-row center q-grade hidden"><button data-q="bad">😵 没想起来</button><button data-q="ok">🤔 有点模糊</button><button class="primary" data-q="good">💡 记得</button></div>' +
-        '<p class="tiny dim">诚实评分就好：记得越牢，效果越强。没想起来也有一点效果，这张卡会更快再出现。</p>', 'quiz');
-      m.el.addEventListener('click', e => {
-        const b = e.target.closest('[data-q]'); if (!b) return;
-        const q = b.dataset.q;
-        if (q === 'show') { m.el.querySelector('.q-ans').classList.remove('hidden'); m.el.querySelector('.q-show').classList.add('hidden'); m.el.querySelector('.q-grade').classList.remove('hidden'); G.SFX.play('click'); return; }
+        '<div class="btn-row center q-show"><button class="primary" data-q="show" disabled>翻开答案</button>' + (opts.cancel ? '<button data-q="cancel">先不答</button>' : '') + '</div>' +
+        '<div class="btn-row center q-grade hidden"><button data-q="bad">😵 没想起来 <kbd>1</kbd></button><button data-q="ok">🤔 有点模糊 <kbd>2</kbd></button><button class="primary" data-q="good">💡 记得 <kbd>3</kbd></button></div>' +
+        '<p class="tiny dim">先想再翻。记得越牢效果越强；没想起来这张卡会更快再出现。</p>', 'quiz');
+      const showBtn = m.el.querySelector('[data-q=show]');
+      let left = 3, thinkIv = setInterval(() => {
+        left--;
+        const el = m.el.querySelector('.js-think');
+        if (left <= 0) {
+          clearInterval(thinkIv);
+          const th = m.el.querySelector('.q-think'); if (th) th.textContent = '想好了就可以翻开';
+          showBtn.disabled = false;
+        } else if (el) el.textContent = left;
+      }, 1000);
+      const finish = q => {
+        clearInterval(thinkIv);
         if (q === 'cancel') { m.close(); res(null); return; }
         UI.lastGrade = G.Cards.grade(card, q);
         if (UI.lastGrade.star) UI.toast('⭐ 「' + card.q.slice(0, 16) + '」成了五星卡' + (G.Meta.stars() % 3 === 0 ? '，知识战力 +1' : '（每 3 张五星卡 +1 知识战力）'));
         G.Meta.checkAch().forEach(a => UI.toast('🏆 成就解锁：' + a.name));
         S().save();
+        G.SFX.play(q === 'good' ? 'coin' : 'click');
         m.close(); res(q);
+      };
+      m.el.addEventListener('click', e => {
+        const b = e.target.closest('[data-q]'); if (!b || b.disabled) return;
+        const q = b.dataset.q;
+        if (q === 'show') {
+          clearInterval(thinkIv);
+          m.el.querySelector('.q-think').classList.add('hidden');
+          m.el.querySelector('.q-ans').classList.remove('hidden');
+          m.el.querySelector('.q-show').classList.add('hidden');
+          m.el.querySelector('.q-grade').classList.remove('hidden');
+          G.SFX.play('click');
+          return;
+        }
+        finish(q);
       });
+      const onKey = e => {
+        if (e.key === 'Escape' && opts.cancel) { document.removeEventListener('keydown', onKey); finish('cancel'); return; }
+        if (m.el.querySelector('.q-grade').classList.contains('hidden')) {
+          if ((e.key === ' ' || e.key === 'Enter') && !showBtn.disabled) { e.preventDefault(); showBtn.click(); }
+          return;
+        }
+        if (e.key === '1') finish('bad');
+        if (e.key === '2') finish('ok');
+        if (e.key === '3') finish('good');
+      };
+      document.addEventListener('keydown', onKey);
+      const _close = m.close;
+      m.close = () => { document.removeEventListener('keydown', onKey); clearInterval(thinkIv); _close(); };
     });
   };
 
@@ -349,7 +391,7 @@
 
   function restView() {
     return '<section class="card rest-card"><div class="fc-row">' + breakBar('休息中') +
-      '<button data-a="restReview" title="每张 +2 SP">🃏 复习知识卡</button><button class="primary" data-a="endBreak">回到营地</button></div>' +
+      '<button data-a="restReview" title="大约 5 张 = 3 SP，到期卡整场再 +1">🃏 复习知识卡</button><button class="primary" data-a="endBreak">回到营地</button></div>' +
       '<p class="focus-line">火堆噼啪作响，有人已经打起了盹。' + esc(U.pick(D.REST_LINES)) + '</p></section>' + storyPanel();
   }
 
@@ -641,8 +683,9 @@
   UI.battleEvent = function (ev) {
     const b = R().battle; if (!b) return;
     const ammo = $('bAmmo'); if (ammo) ammo.textContent = run().ammo;
-    const g = $('bGauge'); if (g) g.style.width = b.gauge + '%';
-    const sk = $('bSkill'); if (sk) sk.disabled = b.gauge < 100 || b.over;
+    const g = $('bGauge'); if (g) { g.style.width = b.gauge + '%'; g.parentElement.classList.toggle('ready', b.gauge >= 100 && !b.over); }
+    const sk = $('bSkill'); if (sk) { sk.disabled = b.gauge < 100 || b.over; sk.classList.toggle('pulse', b.gauge >= 100 && !b.over); }
+    if (b.gaugeReady) { b.gaugeReady = false; UI.toast('⚡ 知识技能就绪——答一张卡，立刻出手'); G.SFX.play('bell'); }
     const name = uid => { const u = b.units.find(x => x.uid === uid); return u ? u.name : '?'; };
     let line = '';
     if (ev.t === 'atk') line = name(ev.src) + ' → ' + name(ev.tgt) + '：' + ev.hits.map(h => h.dmg + (h.crit ? '（暴击）' : '')).join(' + ') + (ev.hits.some(h => h.kill) ? ' ✝' : '') + (ev.boom ? ' 💥 爆炸！' : '');
@@ -740,17 +783,21 @@
     const g = $('bGauge'); if (g) g.style.width = '0%';
   };
   A.restReview = async () => {
-    let n = 0, sp = 0;
+    let n = 0, dueN = 0, streak = 0, best = 0;
     const r = run();
     const seen = [];
     for (let i = 0; i < 5; i++) {
-      const g = await UI.quiz({ title: '休息复习 ' + (i + 1) + '/5', subjectId: meta().lastSubject, cancel: true, exclude: seen });
+      const g = await UI.quiz({ title: '休息复习 ' + (i + 1) + '/5', subjectId: meta().lastSubject, cancel: true, exclude: seen, streak });
       if (!g || !run() || run() !== r) break;
       seen.push(UI.lastCard.id);
-      const v = UI.lastGrade && UI.lastGrade.due ? 4 : 2;
-      r.sp += v; sp += v; n++;
+      if (UI.lastGrade && UI.lastGrade.due) dueN++;
+      streak = g === 'good' ? streak + 1 : 0;
+      best = Math.max(best, streak);
+      n++;
     }
-    if (n) UI.toast('复习了 ' + n + ' 张卡片，SP +' + sp);
+    const sp = reviewSp(n, dueN);
+    if (sp) r.sp += sp;
+    if (n) UI.toast('复习 ' + n + ' 张，SP +' + sp + (best >= 3 ? ' · 连对 ' + best + ' 🔥' : '') + '（约 5 张 = 3 分）');
     UI.render();
   };
   A.buy = v => R().buy(v);
@@ -834,17 +881,20 @@
   A.delCard = v => { G.Cards.remove(v); UI.render(); };
   A.review = async () => {
     const seen = [];
-    let n = 0, good = 0, sp = 0;
-    const total = Math.min(20, meta().cards.length);
+    let n = 0, good = 0, dueN = 0, streak = 0, best = 0;
+    const total = Math.min(20, Math.max(5, meta().cards.length || 5));
     for (let i = 0; i < total; i++) {
-      const g = await UI.quiz({ title: '复习 ' + (i + 1) + '/' + total, subjectId: S().ui.cardFilter || meta().lastSubject, cancel: true, exclude: seen });
+      const g = await UI.quiz({ title: '复习 ' + (i + 1) + '/' + total, subjectId: S().ui.cardFilter || meta().lastSubject, cancel: true, exclude: seen, streak });
       if (!g) break;
       n++; if (g === 'good') good++;
-      const v = UI.lastGrade && UI.lastGrade.due ? 2 : 1;
-      if (run() && run().phase !== 'over') { run().sp += v; sp += v; }
+      if (UI.lastGrade && UI.lastGrade.due) dueN++;
+      streak = g === 'good' ? streak + 1 : 0;
+      best = Math.max(best, streak);
       seen.push(UI.lastCard.id);
     }
-    if (n) UI.toast('复习 ' + n + ' 张，记得 ' + good + ' 张' + (sp ? '，SP +' + sp : ''));
+    const sp = (run() && run().phase !== 'over') ? reviewSp(n, dueN) : 0;
+    if (sp) run().sp += sp;
+    if (n) UI.toast('复习 ' + n + ' 张，记得 ' + good + ' 张' + (sp ? '，SP +' + sp : '') + (best >= 3 ? ' · 连对 ' + best : ''));
     UI.render();
   };
   function addSubject(v) {

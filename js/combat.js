@@ -73,7 +73,12 @@
     actor.act -= 100;
     b.turn++;
     const ev = actor.side === 'A' ? allyAct(b, actor) : enemyAct(b, actor);
-    if (actor.side === 'A' && !actor.pet) b.gauge = Math.min(100, b.gauge + 7 + (actor.role === 'support' ? 10 : 0) + G.Run.perk('spBonus'));
+    // 队友出手攒能量：大约 5～7 次行动就能满，知识技能会更常出现
+    if (actor.side === 'A' && !actor.pet) {
+      const before = b.gauge;
+      b.gauge = Math.min(100, b.gauge + 14 + (actor.role === 'support' ? 6 : 0) + G.Run.perk('spBonus'));
+      if (before < 100 && b.gauge >= 100) b.gaugeReady = true;
+    }
     return ev;
   };
 
