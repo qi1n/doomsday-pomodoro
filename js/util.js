@@ -26,6 +26,7 @@ window.G = window.G || {};
   U.fmtMin = min => { min = Math.round(min || 0); return min < 60 ? min + ' 分' : Math.floor(min / 60) + 'h' + (min % 60 ? ' ' + (min % 60) + 'm' : ''); };
   U.fmt = sec => { sec = Math.max(0, Math.ceil(sec)); return U.pad(Math.floor(sec / 60)) + ':' + U.pad(sec % 60); };
   U.dayKey = (d = new Date()) => { d = new Date(d); return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); };
+  U.dayOffset = (n, d = new Date()) => { const x = new Date(d); x.setDate(x.getDate() + n); return U.dayKey(x); };
   U.hhmm = ts => { const d = new Date(ts); return U.pad(d.getHours()) + ':' + U.pad(d.getMinutes()); };
   U.dateLabel = ts => { const d = new Date(ts); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
   U.uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

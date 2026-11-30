@@ -43,10 +43,40 @@
     if (!give || !r) return lines;
     if (give.sp) { r.sp += give.sp; lines.push('SP +' + give.sp); }
     if (give.food) { r.food += give.food; lines.push('食物 +' + give.food); }
-    if (give.ammo) { r.ammo += give.ammo; lines.push('子弹 +' + give.ammo); }
+    if (give.ammo) { r.ammo += give.ammo; lines.push('弹药 +' + give.ammo); }
     if (give.scrap) { r.scrap += give.scrap; lines.push('材料 +' + give.scrap); }
+    if (give.meds) { r.meds = (r.meds || 0) + give.meds; lines.push('药品 +' + give.meds); }
     if (give.heal && G.Run && G.Run.healAll) { G.Run.healAll(give.heal / 100); lines.push('全队回复 ' + give.heal + '%'); }
     return lines;
+  };
+
+  // 学习脉搏：供早晨事件判断「昨天学得怎样 / 隔了多久」
+  M.studyPulse = function () {
+    const ss = m().sessions || [];
+    const today = U.dayKey(), yest = U.dayOffset(-1);
+    const y = ss.filter(s => U.dayKey(s.t) === yest);
+    const yMin = y.reduce((a, s) => a + s.min, 0);
+    const yGoals = y.filter(s => s.gd === 2).length;
+    let last = 0;
+    ss.forEach(s => { if (s.t > last) last = s.t; });
+    let gap = 0;
+    if (last) {
+      const a = new Date(U.dayKey(last) + 'T12:00:00'), b = new Date(today + 'T12:00:00');
+      gap = Math.max(0, Math.round((b - a) / 86400000));
+    } else gap = 99;
+    return { yMin, yGoals, gap, streak: M.streak(), todayMin: M.todayStats().todayMin };
+  };
+
+  M.heroMood = function (h, r) {
+    if (!h || !r) return D.MOOD.content;
+    if (h.injured) return D.MOOD.hurt;
+    if (r.abducted) return D.MOOD.grief;
+    if (r.food < Math.max(1, r.team.length)) return D.MOOD.hungry;
+    if (r.hope <= 1) return D.MOOD.fear;
+    const pulse = M.studyPulse();
+    if (pulse.yMin >= 50 || pulse.streak >= 3) return D.MOOD.hopeful;
+    if (pulse.gap >= 2 || pulse.yMin < 15) return D.MOOD.tired;
+    return D.MOOD.content;
   };
 
   // 文明火种柜

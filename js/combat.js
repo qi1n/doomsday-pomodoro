@@ -30,7 +30,7 @@
     if (R.hasRelic('dog')) units.push({ uid: 'dog', side: 'A', id: 'dog', name: '豆包', role: 'dog', pet: true, hp: 24, maxHp: 24, atk: 5, def: 0, spd: 13, crit: 0.1, act: 40, alive: true });
     if (cfg.type === 'wave') units.push({ uid: 'wall', side: 'A', isWall: true, name: '围墙', hp: run.wallHp, maxHp: R.wallMax(), def: 2, spd: 0, act: 0, alive: run.wallHp > 0 });
     let hpMul = 1;
-    if (cfg.type === 'wave') hpMul *= 1 - 0.08 * (run.buildings.tower || 0) - (R.hasRelic('radio') ? 0.15 : 0);
+    if (cfg.type === 'wave') hpMul *= 1 - 0.06 * (run.buildings.tower || 0) - 0.04 * (run.buildings.radio || 0) - (R.hasRelic('radio') ? 0.12 : 0);
     cfg.enemies.forEach((k, i) => units.push(makeEnemy(k, C.isBoss(k) ? (cfg.bossScale || 1) : cfg.scale, i, hpMul)));
     const b = { type: cfg.type, title: cfg.title, units, gauge: R.hasRelic('battery') ? 40 : 0, turn: 0, over: false, win: null, bossActs: 0, summoned: false, kills: 0, ammoUsed: 0 };
     return b;

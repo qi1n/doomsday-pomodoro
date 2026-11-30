@@ -139,9 +139,10 @@
       const hearts = '❤'.repeat(Math.max(0, r.hope)) + '<i>' + '♡'.repeat(Math.max(0, R().hopeMax() - r.hope)) + '</i>';
       html += '<div class="pills">' + pill('🍅', Math.min(r.pomo + 1, r.length) + '/' + r.length, '远征进度：第几个番茄钟') +
         '<span class="pill hope" title="希望：战斗失败会失去 1 点，耗尽则本局结束">' + hearts + '</span>' +
-        pill('💠', r.sp, '生存点 SP：在商城购买物资') + pill('🥫', r.food, '食物：每钟口粮、招募幸存者') +
-        pill('🔫', r.ammo, '子弹：战斗中消耗') + pill('🔩', r.scrap, '材料：建设营地、修补围墙') +
-        (G.Meta.combo() >= 2 ? pill('🔥', G.Meta.combo(), '今日连击：连续完成的番茄钟，越多加成越高') : '') + '</div>';
+        pill('💠', r.sp, '生存点 SP：知识换物资，越来越贵') + pill('🥫', r.food, '食物：每钟口粮、招募') +
+        pill('🔫', r.ammo, '子弹：战斗消耗') + pill('🔩', r.scrap, '材料：加固阵地') +
+        pill('💊', r.meds || 0, '药品：医务室与急救') +
+        (G.Meta.combo() >= 2 ? pill('🔥', G.Meta.combo(), '今日连击') : '') + '</div>';
     }
     return html;
   }
@@ -156,14 +157,16 @@
   // ---------- 侧栏 ----------
   function side() {
     const r = run(); if (!r) return '';
+    R().ensureShape();
     const team = r.team.map(h => {
       const s = R().heroStats(h), d = R().heroDef(h.id);
-      const tip = h.id === 'you' ? '你的属性由「知识战力」决定：学得越多越强' : d.perkName + '：' + d.perkDesc;
+      const mood = G.Meta.heroMood(h, r), line = U.pick(mood.lines);
+      const tip = (h.id === 'you' ? '你的属性由「知识战力」决定：学得越多越强' : d.perkName + '：' + d.perkDesc) + '\n' + mood.name + '：' + line;
       return '<div class="member' + (h.injured ? ' injured' : '') + '" title="' + esc(tip) + '">' + portrait(s.look, 34) +
-        '<div class="m-info"><div><b>' + esc(s.name) + '</b> <small>' + esc(s.title) + ' · ' + D.ROLE_NAMES[s.role] + (h.id === 'you' ? '' : ' · Lv.' + h.lv) + '</small></div>' +
+        '<div class="m-info"><div><b>' + esc(s.name) + '</b> <small>' + mood.icon + ' ' + esc(mood.name) + ' · ' + esc(s.title) + (h.id === 'you' ? '' : ' · Lv.' + h.lv) + '</small></div>' +
         bar(h.hp, s.maxHp, h.injured ? 'var(--red)' : 'var(--green)', h.injured ? '重伤' : h.hp + '/' + s.maxHp) +
-        '<small class="dim">攻 ' + s.atk + ' · 防 ' + s.def + ' · 速 ' + s.spd + (h.id === 'you' ? '' : ' · ' + esc(d.perkName)) + '</small></div></div>';
-    }).join('');
+        '<small class="dim mood-line">' + esc(line) + '</small></div></div>';
+    }).join('') + (r.abducted ? '<div class="member abducted"><div class="m-info"><div><b>失踪 · ' + esc(r.abducted.name) + '</b></div><small class="dim">远征里追踪拖行痕迹，才有机会救回</small></div></div>' : '');
     const relics = r.relics.length ? r.relics.map(k => { const x = D.RELICS[k]; return '<span class="relic r-' + x.rar + '" title="' + esc(x.name + '：' + x.desc) + '">' + x.icon + '</span>'; }).join('') : '<span class="dim tiny">还没有遗物。专注完成后的系统奖励里可以拿到。</span>';
     const b = r.buildings;
     const builds = Object.keys(D.BUILDINGS).map(k => '<span class="bld' + (b[k] ? '' : ' off') + '" title="' + esc(D.BUILDINGS[k].name + ' Lv.' + (b[k] || 0)) + '">' + D.BUILDINGS[k].icon + (b[k] || 0) + '</span>').join('');
@@ -281,6 +284,15 @@
     const daily = G.Meta.dailyProgress();
     const w = r.weather;
     let html = '';
+    R().rollMorning();
+    const morn = r.morning;
+    if (morn && !morn.dismissed) {
+      html += '<section class="card morning-card">' + head(morn.icon + ' ' + esc(morn.title), 'MORNING') +
+        '<p class="story-text">' + esc(morn.text) + '</p>' +
+        (morn.result ? '<p class="amber">' + esc(morn.result) + '</p>' : '') +
+        '<div class="btn-row end"><button class="primary" data-a="dismissMorning">我们知道了</button></div></section>';
+    }
+    if (r.abducted) html += '<section class="card warn-card"><p class="amber">🔦 ' + esc(r.abducted.name) + ' 还在外面。休息远征时会出现「追踪踪迹」。</p></section>';
     if (r.recruit) html += '<section class="card">' + head('招募幸存者', 'RECRUIT') + '<p class="dim tiny">傍晚，三个人站在营地门口。你手里的食物只够留下一个人。</p><div class="cards3">' + r.recruit.map(id => heroCard(R().heroDef(id), 'recruitPick', false)).join('') + '</div></section>';
     html += '<section class="card broadcast"><div class="bc-row">' +
       (w ? '<span class="bc-weather" title="' + esc(w.flavor) + '">' + w.icon + ' ' + esc(w.name) + '</span>' : '') +
@@ -310,18 +322,22 @@
     let html = '<section class="panel shop-panel"><div class="subtabs"><button class="' + st2('shop') + '" data-a="sub" data-v="shop">商城·SP</button><button class="' + st2('build') + '" data-a="sub" data-v="build">建设·材料</button><button class="' + st2('team') + '" data-a="sub" data-v="team">招募·食物</button></div>';
     if (sub === 'shop') {
       html += D.SHOP.map(it => {
-        const p = R().shopPrice(it), dis = r.sp < p || (it.key === 'hope' && r.hope >= R().hopeMax());
+        const p = R().shopPrice(it);
+        let dis = r.sp < p || (it.key === 'hope' && r.hope >= R().hopeMax());
+        if (it.key === 'medkit' && (r.meds || 0) < 2) dis = true;
         return '<div class="row"><div>' + esc(it.name) + '<small>' + esc(it.desc) + '</small></div><span class="price">' + p + ' SP</span><button data-a="buy" data-v="' + it.key + '"' + (dis ? ' disabled' : '') + '>买</button></div>';
       }).join('');
     } else if (sub === 'build') {
+      html += '<p class="tiny dim">加固阵地：有前置的建筑要先解锁。学习换不来罐头，但能让你少浪费材料。</p>';
       html += Object.keys(D.BUILDINGS).map(k => {
-        const b = D.BUILDINGS[k], lv = r.buildings[k] || 0, c = R().buildCost(k);
-        return '<div class="row"><div>' + b.icon + ' ' + esc(b.name) + ' <small class="dim">Lv.' + lv + '/3</small><small>' + esc(b.desc(lv + 1)) + '</small></div><span class="price">' + (c ? R().costText(c) : '已满级') + '</span><button data-a="build" data-v="' + k + '"' + (!c || !R().canPay(c) ? ' disabled' : '') + '>' + (lv ? '升' : '建') + '</button></div>';
+        const b = D.BUILDINGS[k], lv = r.buildings[k] || 0, c = R().buildCost(k), ok = R().buildReqOk(k);
+        const req = !ok ? '需要 ' + R().buildReqText(k) : esc(b.desc(lv + 1));
+        return '<div class="row' + (ok ? '' : ' lock') + '"><div>' + b.icon + ' ' + esc(b.name) + ' <small class="dim">Lv.' + lv + '/3</small><small>' + req + '</small></div><span class="price">' + (c ? R().costText(c) : '已满级') + '</span><button data-a="build" data-v="' + k + '"' + (!c || !ok || !R().canPay(c) ? ' disabled' : '') + '>' + (lv ? '升' : '建') + '</button></div>';
       }).join('');
       html += '<div class="row"><div>🔨 修补围墙<small>围墙 ' + r.wallHp + '/' + R().wallMax() + '，回满</small></div><span class="price">10 材料</span><button data-a="repair"' + (r.scrap < 10 || r.wallHp >= R().wallMax() ? ' disabled' : '') + '>修</button></div>';
     } else {
       const full = r.team.length - 1 >= R().capacity();
-      html += '<div class="row"><div>招募幸存者<small>' + (full ? '营地住满了，先在建设里加帐篷' : '三个人来到营地门口，三选一') + '</small></div><span class="price">25 食物</span><button data-a="recruit"' + (r.food < 25 || full || r.recruit ? ' disabled' : '') + '>抽</button></div>';
+      html += '<div class="row"><div>招募幸存者<small>' + (full ? '营地住满了，先在建设里加帐篷' : '三个人来到营地门口，三选一——多一张嘴') + '</small></div><span class="price">32 食物</span><button data-a="recruit"' + (r.food < 32 || full || r.recruit ? ' disabled' : '') + '>抽</button></div>';
       if (r.recruit) html += '<p class="tiny amber">← 在左边选一个人留下</p>';
       const locked = D.HEROES.filter(h => h.rank > G.Meta.rank().i);
       if (locked.length) html += '<p class="tiny dim">还有 ' + locked.length + ' 位幸存者没出现。下一位在军衔「' + esc(D.RANKS[locked[0].rank].name) + '」时加入（多专注就能晋升）。</p>';
@@ -388,7 +404,7 @@
 
   function mapView() {
     const r = run();
-    const nodes = (r.map || []).map((n, i) => '<button class="node n-' + n.type + '" data-a="node" data-v="' + i + '"><div class="nd-icon">' + n.icon + '</div><b>' + esc(n.place) + '</b><small>' + esc(n.name) + ' · ' + esc(n.risk) + '</small><p>' + esc(n.desc) + '</p></button>').join('');
+    const nodes = (r.map || []).map((n, i) => '<button class="node n-' + n.type + (n.zoneRisk >= 3 ? ' danger' : '') + (n.type === 'rescue' ? ' rescue' : '') + '" data-a="node" data-v="' + i + '"><div class="nd-icon">' + n.icon + '</div><b>' + esc(n.place) + '</b><small>' + esc(n.name) + ' · ' + esc(n.risk) + '</small><p>' + esc(n.desc) + '</p></button>').join('');
     return '<section class="card">' + head('休息 · 远征', 'EXPEDITION') + breakBar('休息时间') +
       '<p class="dim">' + esc(U.pick(D.REST_LINES)) + ' 小队可以趁这段时间出去一趟：</p>' +
       '<div class="nodes">' + nodes + '</div>' +
@@ -899,6 +915,7 @@
   A.buy = v => R().buy(v);
   A.build = v => R().build(v);
   A.repair = () => R().repairWall();
+  A.dismissMorning = () => R().dismissMorning();
   A.recruit = () => R().recruit();
   A.recruitPick = v => R().recruitPick(v);
   A.setupLen = v => { S().ui.setup.length = Number(v); UI.render(); };
