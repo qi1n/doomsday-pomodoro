@@ -140,8 +140,10 @@
       html += '<div class="pills">' + pill('🍅', Math.min(r.pomo + 1, r.length) + '/' + r.length, '远征进度：第几个番茄钟') +
         '<span class="pill hope" title="希望：战斗失败会失去 1 点，耗尽则本局结束">' + hearts + '</span>' +
         pill('💠', r.sp, '生存点 SP：知识换物资，越来越贵') + pill('🥫', r.food, '食物：每钟口粮、招募') +
+        pill('🪵', r.fuel || 0, '燃料：取暖；寒潮夜消耗更多，没柴会掉血掉希望') +
         pill('🔫', r.ammo, '子弹：战斗消耗') + pill('🔩', r.scrap, '材料：加固阵地') +
         pill('💊', r.meds || 0, '药品：医务室与急救') +
+        ((r.guilt || 0) > 0 ? pill('😔', r.guilt, '愧疚：坏选择的长期代价，夜里可能掉希望') : '') +
         (G.Meta.combo() >= 2 ? pill('🔥', G.Meta.combo(), '今日连击') : '') + '</div>';
     }
     return html;
@@ -314,6 +316,7 @@
     const goals = R().dayGoals();
     html += '<section class="card rhythm-card"><div class="rhythm-row"><span class="rhythm-label">今日节奏</span>' +
       '<span class="ry on">📚 学习</span><span class="ry">🧱 加固</span><span class="ry">🔦 外出</span><span class="ry">⚔ 守夜</span></div>' +
+      '<p class=\"tiny dim\">点击画面里的炉火、床、书桌、围墙……可以查看庇护所</p>' +
       '<p class="tiny dim">' + esc(R().planHint()) + '</p>' +
       (goals.length ? '<div class="day-goals">' + goals.map(g => '<span class="goal-chip">' + g.icon + ' ' + esc(g.text) + '</span>').join('') + '</div>' : '') +
       '</section>';
@@ -341,7 +344,7 @@
   function campShop(r) {
     const sub = S().ui.sub || 'shop';
     const st2 = k => sub === k ? ' on' : '';
-    let html = '<section class="panel shop-panel"><div class="subtabs"><button class="' + st2('shop') + '" data-a="sub" data-v="shop">商城·SP</button><button class="' + st2('build') + '" data-a="sub" data-v="build">建设·材料</button><button class="' + st2('team') + '" data-a="sub" data-v="team">招募·食物</button></div>';
+    let html = '<section class="panel shop-panel"><div class="subtabs"><button class="' + st2('shop') + '" data-a="sub" data-v="shop">商城</button><button class="' + st2('build') + '" data-a="sub" data-v="build">建设</button><button class="' + st2('tech') + '" data-a="sub" data-v="tech">科技·学习</button><button class="' + st2('team') + '" data-a="sub" data-v="team">招募</button></div>';
     if (sub === 'shop') {
       html += D.SHOP.map(it => {
         const p = R().shopPrice(it);
@@ -356,7 +359,18 @@
         const req = !ok ? '需要 ' + R().buildReqText(k) : esc(b.desc(lv + 1));
         return '<div class="row' + (ok ? '' : ' lock') + '"><div>' + b.icon + ' ' + esc(b.name) + ' <small class="dim">Lv.' + lv + '/3</small><small>' + req + '</small></div><span class="price">' + (c ? R().costText(c) : '已满级') + '</span><button data-a="build" data-v="' + k + '"' + (!c || !ok || !R().canPay(c) ? ' disabled' : '') + '>' + (lv ? '升' : '建') + '</button></div>';
       }).join('');
-      html += '<div class="row"><div>🔨 修补围墙<small>围墙 ' + r.wallHp + '/' + R().wallMax() + '，回满</small></div><span class="price">10 材料</span><button data-a="repair"' + (r.scrap < 10 || r.wallHp >= R().wallMax() ? ' disabled' : '') + '>修</button></div>';
+      html += '<div class="row"><div>🔨 修补围墙<small>围墙 ' + r.wallHp + '/' + R().wallMax() + '，回满</small></div><span class="price">' + (R().hasTech('tools') ? 8 : 10) + ' 材料</span><button data-a="repair"' + (r.scrap < (R().hasTech('tools') ? 8 : 10) || r.wallHp >= R().wallMax() ? ' disabled' : '') + '>修</button></div>';
+    } else if (sub === 'tech') {
+      const mins = meta().totalMin || 0;
+      html += '<p class="tiny dim">累计专注 <b>' + mins + '</b> 分钟。科技装上之后，这间收容所会在画面里长出来，并让你更好活下去。</p>';
+      html += D.SHELTER_TECH.map(t => {
+        const on = R().hasTech(t.id);
+        const ready = mins >= t.min;
+        const payOk = R().canPay(t.cost);
+        const cost = R().costText(t.cost);
+        const need = ready ? cost : ('还需 ' + (t.min - mins) + ' 分钟 · ' + cost);
+        return '<div class="row' + (on ? '' : ready ? '' : ' lock') + '"><div>' + t.icon + ' ' + esc(t.name) + '<small>' + esc(t.desc) + '</small></div><span class="price">' + (on ? '已装上' : esc(need)) + '</span><button data-a="tech" data-v="' + t.id + '"' + (on || !ready || !payOk ? ' disabled' : '') + '>' + (on ? '✓' : '装') + '</button></div>';
+      }).join('');
     } else {
       const full = r.team.length - 1 >= R().capacity();
       html += '<div class="row"><div>招募幸存者<small>' + (full ? '营地住满了，先在建设里加帐篷' : '三个人来到营地门口，三选一——多一张嘴') + '</small></div><span class="price">32 食物</span><button data-a="recruit"' + (r.food < 32 || full || r.recruit ? ' disabled' : '') + '>抽</button></div>';
@@ -939,6 +953,7 @@
   };
   A.buy = v => R().buy(v);
   A.build = v => R().build(v);
+  A.tech = v => R().unlockTech(v);
   A.repair = () => R().repairWall();
   A.dismissMorning = () => R().dismissMorning();
   A.dismissEncounter = () => R().dismissEncounter();

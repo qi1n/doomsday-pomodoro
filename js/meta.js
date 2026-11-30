@@ -46,6 +46,7 @@
     if (give.ammo) { r.ammo += give.ammo; lines.push('弹药 +' + give.ammo); }
     if (give.scrap) { r.scrap += give.scrap; lines.push('材料 +' + give.scrap); }
     if (give.meds) { r.meds = (r.meds || 0) + give.meds; lines.push('药品 +' + give.meds); }
+    if (give.fuel) { r.fuel = (r.fuel || 0) + give.fuel; lines.push('燃料 +' + give.fuel); }
     if (give.heal && G.Run && G.Run.healAll) { G.Run.healAll(give.heal / 100); lines.push('全队回复 ' + give.heal + '%'); }
     return lines;
   };
@@ -67,11 +68,33 @@
     return { yMin, yGoals, gap, streak: M.streak(), todayMin: M.todayStats().todayMin };
   };
 
+  M.techOn = function (id) {
+    const bag = m().shelterTech;
+    return !!(bag && bag[id]);
+  };
+  M.unlockTech = function (id) {
+    const t = D.SHELTER_TECH.find(x => x.id === id);
+    const r = G.S.run;
+    if (!t || !r || M.techOn(id)) return null;
+    if ((m().totalMin || 0) < t.min) return null;
+    const scrap = (t.cost && t.cost.scrap) || t.scrap || 0;
+    if ((r.scrap || 0) < scrap) return null;
+    if (!m().shelterTech) m().shelterTech = {};
+    r.scrap -= scrap;
+    m().shelterTech[id] = 1;
+    if (G.Run && G.Run.log) G.Run.log('🔧 收容所科技：' + t.name);
+    if (id === 'door' && G.Run) r.wallHp = Math.min(G.Run.wallMax(), r.wallHp + 12);
+    G.S.save && G.S.save();
+    return t;
+  };
+
   M.heroMood = function (h, r) {
     if (!h || !r) return D.MOOD.content;
     if (h.injured) return D.MOOD.hurt;
     if (r.abducted) return D.MOOD.grief;
+    if ((r.guilt || 0) >= 2) return D.MOOD.guilt;
     if (r.food < Math.max(1, r.team.length)) return D.MOOD.hungry;
+    if ((r.fuel || 0) <= 0 && ((r.weather && r.weather.cold) || 0) >= 1) return D.MOOD.cold;
     if (r.hope <= 1) return D.MOOD.fear;
     const pulse = M.studyPulse();
     if (pulse.yMin >= 50 || pulse.streak >= 3) return D.MOOD.hopeful;

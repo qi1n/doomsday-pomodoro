@@ -118,32 +118,46 @@
     tent: { name: '帐篷', icon: '⛺', desc: lv => '小队容量 +1（当前 +' + lv + '）', cost: [{ scrap: 12, food: 12 }, { scrap: 24, food: 18 }, { scrap: 40, food: 24 }] },
     bed: { name: '通铺', icon: '🛏', desc: lv => '休息质量提升；每钟全队回复 ' + (3 * Math.max(1, lv)) + '%', cost: [{ scrap: 10, food: 6 }, { scrap: 18, food: 10 }, { scrap: 28, food: 14 }] },
     wall: { name: '围墙', icon: '🧱', desc: lv => '围墙生命上限 +40（尸潮时先挡伤害）', cost: [{ scrap: 18 }, { scrap: 36 }, { scrap: 55 }] },
-    garden: { name: '菜园', icon: '🥬', desc: lv => '每完成一钟 +' + 2 * Math.max(1, lv) + ' 食物（靠土吃饭，不会很多）', cost: [{ scrap: 14, food: 4 }, { scrap: 28, food: 8 }, { scrap: 42, food: 12 }], req: { tent: 1 } },
+    stove: { name: '铁皮炉', icon: '🔥', desc: lv => '每钟燃料需求 -' + Math.max(1, lv) + '；有火时减轻寒冷伤害', cost: [{ scrap: 10, fuel: 2 }, { scrap: 18, fuel: 4 }, { scrap: 28, fuel: 6 }], req: { tent: 1 } },
+    garden: { name: '菜园', icon: '🥬', desc: lv => '每完成一钟 +' + Math.max(1, lv) + ' 食物（靠土吃饭，很少）', cost: [{ scrap: 14, food: 4 }, { scrap: 28, food: 8 }, { scrap: 42, food: 12 }], req: { tent: 1 } },
     filter: { name: '雨水收集', icon: '💧', desc: lv => '口粮消耗 -' + Math.max(1, lv) + '（至少吃 1）', cost: [{ scrap: 12 }, { scrap: 22 }, { scrap: 34 }], req: { tent: 1 } },
-    bench: { name: '工作台', icon: '🔧', desc: lv => '每完成一钟 +' + 2 * Math.max(1, lv) + ' 弹药（手工复装，很慢）', cost: [{ scrap: 20 }, { scrap: 34 }, { scrap: 50 }], req: { wall: 1 } },
+    bench: { name: '工作台', icon: '🔧', desc: lv => '每完成一钟 +' + Math.max(1, lv) + ' 弹药（手工复装，很慢）', cost: [{ scrap: 20 }, { scrap: 34 }, { scrap: 50 }], req: { wall: 1 } },
     clinic: { name: '医务室', icon: '🏥', desc: lv => '每完成一钟全队回复 ' + 6 * Math.max(1, lv) + '%（有药才稳）', cost: [{ scrap: 16, food: 8, meds: 1 }, { scrap: 28, food: 12, meds: 2 }, { scrap: 42, food: 16, meds: 3 }], req: { bed: 1 } },
     tower: { name: '瞭望塔', icon: '🗼', desc: lv => '尸潮敌人生命 -' + 6 * Math.max(1, lv) + '%', cost: [{ scrap: 28 }, { scrap: 44 }, { scrap: 65 }], req: { wall: 2 } },
     radio: { name: '短波电台', icon: '📡', desc: lv => '早晨坏消息略少；尸潮生命再 -' + (4 * Math.max(1, lv)) + '%', cost: [{ scrap: 22, ammo: 4 }, { scrap: 36, ammo: 6 }, { scrap: 52, ammo: 8 }], req: { bench: 1 } },
   };
 
+  // 收容所科技：用累计学习分钟解锁，花一点材料装上。学得越久，屋子越能住人。
+  D.SHELTER_TECH = [
+    { id: 'boards', icon: '🪟', name: '封窗', min: 25, cost: { scrap: 4 }, desc: '木板钉上破窗。寒夜少烧 1 份燃料。' },
+    { id: 'cabinet', icon: '🗄', name: '木柜', min: 50, cost: { scrap: 6 }, desc: '口粮上锁。每钟少吃 1（至少仍吃 1），立刻食物 +4。' },
+    { id: 'door', icon: '🚪', name: '铁门', min: 90, cost: { scrap: 8 }, desc: '门能从里面闩死。每钟围墙多回一点，门外的东西更难贴上来。' },
+    { id: 'bunk', icon: '🛏', name: '床架', min: 140, cost: { scrap: 8 }, desc: '拆掉简陋帐篷，换成室内床。每钟全队额外回复 4%。' },
+    { id: 'hearth', icon: '🔥', name: '壁炉', min: 200, cost: { scrap: 10 }, desc: '墙里砌出炉膛。燃料需求再 -1，立刻燃料 +2。' },
+    { id: 'shelf', icon: '📚', name: '书架', min: 280, cost: { scrap: 6 }, desc: '笔记有地方放。每次专注额外 +3 SP。' },
+    { id: 'tools', icon: '🔧', name: '工具墙', min: 360, cost: { scrap: 12 }, desc: '锤子钉子挂上墙。每钟 +1 材料，修墙更省。' },
+    { id: 'watch', icon: '👁', name: '瞭望窗', min: 480, cost: { scrap: 10 }, desc: '留一条能观察的窗缝。尸群被挡在更外面。' },
+  ];
+
   D.SHOP = [
-    { key: 'food', name: '压缩食物包', desc: '食物 +18', price: 14 },
-    { key: 'ammo', name: '子弹箱', desc: '子弹 +14', price: 16 },
-    { key: 'scrap', name: '建材包', desc: '材料 +12', price: 18 },
-    { key: 'meds', name: '药品箱', desc: '药品 +4', price: 20 },
-    { key: 'medkit', name: '急救箱', desc: '消耗 2 药品：全队回复 50%，重伤归队', price: 18 },
-    { key: 'weapon', name: '武器改良', desc: '全队攻击 +1（可叠加，越来越贵）', price: 40 },
-    { key: 'hope', name: '系统祝福', desc: '希望 +1（不超过上限）', price: 80 },
+    { key: 'food', name: '压缩食物包', desc: '食物 +8', price: 22 },
+    { key: 'fuel', name: '一捆柴火', desc: '燃料 +5', price: 18 },
+    { key: 'ammo', name: '弹药箱', desc: '弹药 +6', price: 24 },
+    { key: 'scrap', name: '建材包', desc: '材料 +6', price: 24 },
+    { key: 'meds', name: '药品箱', desc: '药品 +2', price: 28 },
+    { key: 'medkit', name: '急救箱', desc: '消耗 2 药品：全队回复 50%，重伤归队', price: 22 },
+    { key: 'weapon', name: '武器改良', desc: '全队攻击 +1（可叠加，越来越贵）', price: 55 },
+    { key: 'hope', name: '系统祝福', desc: '希望 +1（不超过上限）', price: 100 },
   ];
 
   // 探索分区：风险越高，搜刮越好，也越容易打起来
   D.ZONES = [
-    { id: 'flat', name: '居民楼', icon: '🏠', risk: 1, riskName: '相对安全', w: 26, fightChance: 0.12, loot: { food: [6, 12], scrap: [2, 6], ammo: [0, 3], meds: [0, 1] }, places: ['单元楼走廊', '被撬的防盗门', '天台水箱旁'] },
-    { id: 'mart', name: '超市废墟', icon: '🛒', risk: 2, riskName: '有风险', w: 20, fightChance: 0.32, loot: { food: [10, 20], scrap: [2, 5], ammo: [0, 4], meds: [0, 1] }, places: ['生鲜冷柜', '收银台后仓', '停车场入口'] },
-    { id: 'site', name: '工地', icon: '🚧', risk: 2, riskName: '有风险', w: 16, fightChance: 0.28, loot: { food: [2, 6], scrap: [8, 16], ammo: [0, 2], meds: [0, 0] }, places: ['脚手架底下', '材料堆', '工棚'] },
-    { id: 'clinic', name: '社区诊所', icon: '🏥', risk: 3, riskName: '危险', w: 14, fightChance: 0.42, loot: { food: [2, 5], scrap: [1, 4], ammo: [0, 2], meds: [1, 3] }, places: ['药房铁柜', '输液室', '值班室'] },
-    { id: 'depot', name: '军需外围', icon: '🪖', risk: 3, riskName: '危险', w: 12, fightChance: 0.5, loot: { food: [3, 7], scrap: [6, 12], ammo: [6, 14], meds: [0, 1] }, places: ['铁丝网缺口', '弹药箱残壳', '哨所'] },
-    { id: 'dark', name: '封锁巷弄', icon: '🌑', risk: 4, riskName: '极度危险', w: 8, fightChance: 0.68, loot: { food: [8, 16], scrap: [8, 14], ammo: [4, 10], meds: [1, 2] }, places: ['无灯巷口', '封死的地下通道', '涂鸦墙后'] },
+    { id: 'flat', name: '居民楼', icon: '🏠', risk: 1, riskName: '相对安全', w: 26, fightChance: 0.22, loot: { food: [2, 5], scrap: [1, 3], ammo: [0, 1], meds: [0, 0], fuel: [0, 2] }, places: ['单元楼走廊', '被撬的防盗门', '天台水箱旁'] },
+    { id: 'mart', name: '超市废墟', icon: '🛒', risk: 2, riskName: '有风险', w: 20, fightChance: 0.45, loot: { food: [4, 9], scrap: [1, 3], ammo: [0, 2], meds: [0, 1], fuel: [0, 1] }, places: ['生鲜冷柜', '收银台后仓', '停车场入口'] },
+    { id: 'site', name: '工地', icon: '🚧', risk: 2, riskName: '有风险', w: 16, fightChance: 0.4, loot: { food: [0, 2], scrap: [4, 9], ammo: [0, 1], meds: [0, 0], fuel: [2, 5] }, places: ['脚手架底下', '材料堆', '工棚'] },
+    { id: 'clinic', name: '社区诊所', icon: '🏥', risk: 3, riskName: '危险', w: 14, fightChance: 0.55, loot: { food: [1, 3], scrap: [0, 2], ammo: [0, 1], meds: [1, 2], fuel: [0, 1] }, places: ['药房铁柜', '输液室', '值班室'] },
+    { id: 'depot', name: '军需外围', icon: '🪖', risk: 3, riskName: '危险', w: 12, fightChance: 0.62, loot: { food: [1, 3], scrap: [3, 7], ammo: [3, 7], meds: [0, 1], fuel: [1, 3] }, places: ['铁丝网缺口', '弹药箱残壳', '哨所'] },
+    { id: 'dark', name: '封锁巷弄', icon: '🌑', risk: 4, riskName: '极度危险', w: 8, fightChance: 0.78, loot: { food: [3, 7], scrap: [3, 7], ammo: [2, 5], meds: [0, 1], fuel: [1, 3] }, places: ['无灯巷口', '封死的地下通道', '涂鸦墙后'] },
   ];
 
   // 早晨事件：与昨日学习状态挂钩（忽视学习 → 世界变残酷）
@@ -207,12 +221,134 @@
         r.hope = Math.max(0, r.hope - 1);
         return d.name + ' 失踪了。希望 -1。远征可追踪踪迹。';
       } },
+
+    // —— 扩写：更多全屏奇遇（学得多偏好运，荒废偏厄运）——
+    { id: 'cans', tone: 'good', img: 'img/enc/enc-cans.jpg', title: '凹陷的罐头',
+      text: '废墟货架最底层压着几罐瘪了的肉酱。标签褪色，口子还封着。\n\n有人教过你：鼓罐别碰，瘪罐若密封仍可赌一把。',
+      w: 18, when: s => s.gap <= 1 && s.yMin >= 20,
+      apply: r => { r.food += 6; return '罐头入囤：食物 +6'; } },
+    { id: 'radio', tone: 'good', img: 'img/enc/enc-radio.jpg', title: '收音机里有人说话',
+      text: '静电里忽然挤进一句人话——不是警报，是邻区临时广播：安全走廊、换药点、还有「别放弃」。\n\n你把频率记在本子上，像记下一条定理。',
+      w: 16, when: s => s.gap <= 1 && (s.yMin >= 30 || s.streak >= 2),
+      apply: r => { r.hope = Math.min(G.Run.hopeMax(), (r.hope || 0) + 1); r.sp += 6; return '希望 +1 · SP +6'; } },
+    { id: 'bag', tone: 'good', img: 'img/enc/enc-bag.jpg', title: '走廊里的空背包',
+      text: '不知是谁扔下的。拉链半开，里面还有绷带卷和几发还能用的子弹。\n\n你蹲下来时先听了半分钟——门外没有拖行声。',
+      w: 16, when: s => s.gap <= 1 && s.yMin >= 25,
+      apply: r => { r.meds = (r.meds || 0) + 1; r.ammo += 12; return '绷带与子弹：药品 +1 · 弹药 +12'; } },
+    { id: 'medkit', tone: 'good', img: 'img/enc/enc-medkit.jpg', title: '过期药箱',
+      text: '铁皮药箱锈住了。撬开后碘酒还剩半瓶，纱布发黄但干燥。\n\n你对照说明书上的日期——过期不等于全废，至少比空手强。',
+      w: 15, when: s => s.gap <= 1 && (s.yMin >= 35 || s.yGoals >= 1),
+      apply: r => { r.meds = (r.meds || 0) + 2; G.Run.healAll(0.08); return '药品 +2 · 全队轻伤回了点血'; } },
+    { id: 'sprout', tone: 'good', img: 'img/enc/enc-sprout.jpg', title: '窗台上的芽',
+      text: '谁种的已经记不清了。裂缝花盆里竟冒出两点绿。\n\n战争里看见活物往上长，比看见弹药箱更让人想活下去。',
+      w: 12, when: s => s.streak >= 2 || s.yMin >= 45,
+      apply: r => { r.hope = Math.min(G.Run.hopeMax(), (r.hope || 0) + 1); r.sp += 4; return '希望 +1 · SP +4'; } },
+    { id: 'rain', tone: 'good', img: 'img/enc/enc-rain.jpg', title: '干净的雨水',
+      text: '暴雨砸在破檐上。桶和盆摆了一夜，早晨水面清得能照见脸。\n\n你煮开一壶，把剩下的封好——这比城里那些浑水可信。',
+      w: 14, when: s => s.gap <= 1,
+      apply: r => { r.food += 3; G.Run.healAll(0.06); return '净水与稀粥：食物 +3 · 全队回复 6%'; } },
+    { id: 'books', tone: 'good', img: 'img/enc/enc-books.jpg', title: '一摞还能翻的书',
+      text: '塌楼夹层里压着旧课本和笔记。纸潮了，字还在。\n\n有人笑：「这时候还看书？」你没笑——你知道知识有时比罐头更能救命。',
+      w: 14, when: s => s.gap <= 1 && (s.yMin >= 40 || s.yGoals >= 1),
+      apply: r => { r.sp += 10; return '挑灯夜读：SP +10'; } },
+    { id: 'cat', tone: 'good', img: 'img/enc/enc-cat.jpg', title: '炉边的瘦猫',
+      text: '它自己找进来的，蜷在将灭的炉灰旁。不叫，只看着你们。\n\n有人分了半块饼干渣。夜里多了一点活物的声音——不像丧尸。',
+      w: 12, when: s => s.gap <= 1 && s.streak >= 2,
+      apply: r => { r.hope = Math.min(G.Run.hopeMax(), (r.hope || 0) + 1); r.sp += 3; return '一点陪伴：希望 +1 · SP +3'; } },
+    { id: 'scrap', tone: 'good', img: 'img/enc/enc-scrap.jpg', title: '棚屋塌了正好',
+      text: '后院那间烂棚被风掀翻。泥里露出钢管、钉子和还能钉的木板。\n\n你本来嫌它碍事——现在它成了免费建材。',
+      w: 15, when: s => s.gap <= 1 && s.yMin >= 15,
+      apply: r => { r.scrap += 14; return '可用废料：废料 +14'; } },
+    { id: 'gift', tone: 'good', img: 'img/enc/enc-gift.jpg', title: '门口的小包裹',
+      text: '晨雾里有小脚印。台阶上搁着一包饼干，纸条被雨洇糊了。\n\n你只看清最后几个字像「谢谢你们夜里还亮着灯」。',
+      w: 16, when: s => s.gap <= 1 && (s.yMin >= 50 || s.streak >= 3),
+      apply: r => { r.food += 7; r.sp += 5; return '陌生人的饼干：食物 +7 · SP +5'; } },
+    { id: 'stew', tone: 'good', img: 'img/enc/enc-stew.jpg', title: '分一锅热汤',
+      text: '邻屋的人端来半锅炖菜，说他们多挖到了些根茎。\n\n「你们教孩子识字那晚，我们听见了。」汤不烫，但够暖。',
+      w: 14, when: s => s.gap <= 1 && s.yMin >= 35,
+      apply: r => { r.food += 5; G.Run.healAll(0.1); return '热汤：食物 +5 · 全队回复 10%'; } },
+
+    { id: 'drip', tone: 'bad', img: 'img/enc/enc-drip.jpg', title: '屋顶在漏',
+      text: '一夜雨声。天亮时毯子湿透，桶满得溢出来。\n\n本该上周补的裂缝，被你拖到了「以后」。以后到了。',
+      w: 16, when: s => s.gap >= 2 || s.yMin < 12,
+      apply: r => {
+        const lost = Math.min(r.scrap || 0, 8);
+        r.scrap = Math.max(0, (r.scrap || 0) - lost);
+        const h = r.team.find(x => !x.injured) || r.team[0];
+        if (h) h.hp = Math.max(1, Math.round(h.hp * 0.9));
+        return '被褥受潮：废料 -' + lost + ' · 有人着凉掉血';
+      } },
+    { id: 'frost', tone: 'bad', img: 'img/enc/enc-frost.jpg', title: '窗子结了霜',
+      text: '玻璃上全是冰花。屋里哈气成雾，有人怎么裹毯子都停不了抖。\n\n燃料本该盘点过——荒了几天，火就只剩脾气。',
+      w: 16, when: s => s.gap >= 2,
+      apply: r => {
+        const h = r.team.find(x => x.id !== 'you' && !x.injured) || r.team[0];
+        if (h) h.hp = Math.max(1, Math.round(h.hp * 0.7));
+        r.hope = Math.max(0, (r.hope || 0) - (G.Meta.studyPulse().gap >= 3 ? 1 : 0));
+        return (h && h.id === 'you' ? '你' : (h ? G.Run.heroDef(h.id).name : '有人')) + '冻伤了' + (G.Meta.studyPulse().gap >= 3 ? ' · 希望 -1' : '');
+      } },
+    { id: 'wetammo', tone: 'bad', img: 'img/enc/enc-wetammo.jpg', title: '弹药箱进水',
+      text: '管道裂了，水漫过弹药箱底。纸壳湿透，火药结块。\n\n你数得出还能用的——越数越少。',
+      w: 15, when: s => s.gap >= 2,
+      apply: r => { const lost = Math.min(r.ammo || 0, 18); r.ammo = Math.max(0, (r.ammo || 0) - lost); return '受潮报废：弹药 -' + lost; } },
+    { id: 'bullet', tone: 'bad', img: 'img/enc/enc-bullet.jpg', title: '墙上多了一个洞',
+      text: '夜里一声脆响。天亮才看见水泥墙上的弹孔，裂纹像蛛网。\n\n不知是流弹还是试探。反正你们被看见了。',
+      w: 14, when: s => s.gap >= 2,
+      apply: r => {
+        r.hope = Math.max(0, (r.hope || 0) - 1);
+        const lost = Math.min(r.scrap || 0, 6);
+        r.scrap = Math.max(0, (r.scrap || 0) - lost);
+        return '惊吓与修补：希望 -1 · 废料 -' + lost;
+      } },
+    { id: 'door', tone: 'bad', img: 'img/enc/enc-door.jpg', title: '门被撞开过',
+      text: '闩断了，门框歪着。泥脚印进到半廊又折返——像有人进来翻过，又嫌穷走了。\n\n还是丢了能丢的。',
+      w: 15, when: s => s.gap >= 2,
+      apply: r => {
+        const f = Math.min(r.food || 0, 5); r.food -= f;
+        const a = Math.min(r.ammo || 0, 8); r.ammo -= a;
+        return '被翻过：食物 -' + f + ' · 弹药 -' + a;
+      } },
+    { id: 'foulwater', tone: 'bad', img: 'img/enc/enc-foulwater.jpg', title: '水桶坏了',
+      text: '揭开盖子先闻到的是腐味。浮渣、死虫，还有一层说不清的膜。\n\n喝过的人开始捂肚子。你把整桶倒进沟里，手还在抖。',
+      w: 14, when: s => s.gap >= 2 || s.yMin < 8,
+      apply: r => {
+        const h = r.team.find(x => !x.injured) || r.team[0];
+        if (h) h.hp = Math.max(1, Math.round(h.hp * 0.75));
+        if ((r.meds || 0) > 0) { r.meds--; return '腹泻与脱水：耗 1 药品，生命仍下降'; }
+        return '脏水害人：有人生命大减，没药可压';
+      } },
+    { id: 'quarrel', tone: 'bad', img: 'img/enc/enc-quarrel.jpg', title: '为一口饭吵起来',
+      text: '碗太浅，声音却很大。有人摔了勺子，有人把门砸上。\n\n不是恨——是饿和怕叠在一起，把话磨成刀。',
+      w: 13, when: s => s.gap >= 2,
+      apply: r => {
+        r.hope = Math.max(0, (r.hope || 0) - 1);
+        r.sp = Math.max(0, (r.sp || 0) - 4);
+        return '气氛降到冰点：希望 -1 · SP -4';
+      } },
+    { id: 'dark', tone: 'bad', img: 'img/enc/enc-dark.jpg', title: '最后一根蜡烛灭了',
+      text: '火柴盒空了。屋子只剩窗缝那点光。有人开始轻声哭，又强迫自己停住。\n\n黑暗里，门外任何声响都像有人在算你们还有几条命。',
+      w: 13, when: s => s.gap >= 2,
+      apply: r => {
+        r.hope = Math.max(0, (r.hope || 0) - 1);
+        const lost = Math.min(r.scrap || 0, 4);
+        r.scrap = Math.max(0, (r.scrap || 0) - lost);
+        return '恐惧漫上来：希望 -1 · 废料 -' + lost + '（摸黑弄丢的）';
+      } },
+    { id: 'fleas', tone: 'bad', img: 'img/enc/enc-fleas.jpg', title: '褥子里有东西',
+      text: '痒。抓破皮也不停。翻开褥面，细小的黑点在跳。\n\n太久没晒被、没清扫——空营地最欢迎寄生的客人。',
+      w: 14, when: s => s.gap >= 2 || s.yMin < 10,
+      apply: r => {
+        r.team.forEach(h => { if (!h.injured) h.hp = Math.max(1, Math.round(h.hp * 0.92)); });
+        return '虱蚤肆虐：全队轻微掉血，整夜没睡好';
+      } },
   ];
 
   D.MOOD = {
     content: { icon: '🙂', name: '还撑得住', lines: ['「有你在学，我好像也能再撑一晚。」', '「把火再拨旺一点。」'] },
     tired: { icon: '😪', name: '疲惫', lines: ['「眼皮在打架……」', '「让我靠一会儿。」'] },
     hungry: { icon: '🍽️', name: '饥饿', lines: ['「胃在响，比门外还响。」', '「有没有剩的饼干渣？」'] },
+    cold: { icon: '🥶', name: '寒冷', lines: ['「手指不听使唤……」', '「再没有柴火，我们就和外面的尸体一样冷了。」'] },
+    guilt: { icon: '😔', name: '愧疚', lines: ['「我们不该那样对别人……」', '「夜里总能听见自己的呼吸，太响了。」'] },
     fear: { icon: '😰', name: '恐惧', lines: ['「别关灯。」', '「我听见拖行的声音了。」'] },
     grief: { icon: '💔', name: '痛心', lines: ['「空床还留着他的味道。」', '「我们会把人找回来的，对吧？」'] },
     hurt: { icon: '🩹', name: '重伤', lines: ['「别……别丢下我。」', '「药……如果还有的话。」'] },
@@ -238,14 +374,14 @@
   // 学科岗位：学科升到 Lv.3 开张，之后每升一级效果 +1 档（最多 5 档）
   D.POST_LV = 3;
   D.SUBJ_POSTS = [
-    { icon: '📻', name: '电台', flavor: '听懂广播后，偶有人愿意用知识换一点点人情', give: n => ({ sp: 4 * n }) },
-    { icon: '🔧', name: '工坊', flavor: '图纸只能省材料，废铁还得自己去捡', give: n => ({ scrap: 1 * n, sp: 2 * n }) },
-    { icon: '🌱', name: '温室', flavor: '算清光照也喂不饱全队——只能多结几颗', give: n => ({ food: 2 * n }) },
-    { icon: '🎯', name: '靶场', flavor: '弹道懂了，复装仍慢，且费零件', give: n => ({ ammo: 2 * n }) },
-    { icon: '🩺', name: '诊所', flavor: '说明书读懂了，药还是得去找', give: n => ({ heal: 4 * n, meds: Math.max(0, n - 2) }) },
-    { icon: '🗺️', name: '地图室', flavor: '路线清楚了，出门仍要赌命', give: n => ({ scrap: 1 * n, food: 1 * n, sp: 2 * n }) },
+    { icon: '📻', name: '电台', flavor: '听懂广播后，偶有人愿意用知识换一点点人情', give: n => ({ sp: 2 * n }) },
+    { icon: '🔧', name: '工坊', flavor: '图纸只能省材料，废铁还得自己去捡', give: n => ({ scrap: n >= 3 ? 1 : 0, sp: 1 * n, fuel: n >= 2 ? 1 : 0 }) },
+    { icon: '🌱', name: '温室', flavor: '算清光照也喂不饱全队——只能多结几颗', give: n => ({ food: Math.max(1, Math.floor(n / 2)) }) },
+    { icon: '🎯', name: '靶场', flavor: '弹道懂了，复装仍慢，且费零件', give: n => ({ ammo: Math.max(1, Math.floor(n / 2)) }) },
+    { icon: '🩺', name: '诊所', flavor: '说明书读懂了，药还是得去找', give: n => ({ heal: 3 * n, meds: n >= 4 ? 1 : 0 }) },
+    { icon: '🗺️', name: '地图室', flavor: '路线清楚了，出门仍要赌命', give: n => ({ scrap: n >= 3 ? 1 : 0, sp: 1 * n }) },
   ];
-  D.RES_NAMES = { sp: 'SP', food: '食物', ammo: '子弹', scrap: '材料', meds: '药品' };
+  D.RES_NAMES = { sp: 'SP', food: '食物', ammo: '弹药', scrap: '材料', meds: '药品', fuel: '燃料' };
   // 物资箱
   D.CRATES = {
     c: { icon: '📦', name: '木箱', w: 75 },
@@ -256,10 +392,11 @@
   D.ALBUM_HOURS = [10, 25, 50, 100, 200, 350, 500];
   // 天气夜：只改氛围与少量结算，不打断专注
   D.WEATHER = [
-    { id: 'clear', name: '晴夜', icon: '🌙', w: 48, flavor: '星空很干净，信号也好。' },
-    { id: 'rain', name: '雨夜', icon: '🌧', w: 22, flavor: '雨声盖住脚步声，也盖住广播。', ambient: 'rain', postMul: 0.5 },
-    { id: 'fog', name: '浓雾', icon: '🌫', w: 18, flavor: '雾里什么都看不清，围墙外的影子晃来晃去。', pressure: 0.2 },
-    { id: 'hunt', name: '猎夜', icon: '👁', w: 12, flavor: '远处有不成调的哼鸣——尸潮前夜。', pressure: 0.4 },
+    { id: 'clear', name: '晴夜', icon: '🌙', w: 36, flavor: '星空很干净，信号也好。', cold: 0 },
+    { id: 'rain', name: '雨夜', icon: '🌧', w: 20, flavor: '雨声盖住脚步声，也盖住广播。', ambient: 'rain', postMul: 0.5, cold: 1 },
+    { id: 'fog', name: '浓雾', icon: '🌫', w: 14, flavor: '雾里什么都看不清，围墙外的影子晃来晃去。', pressure: 0.2, cold: 1 },
+    { id: 'frost', name: '寒潮', icon: '❄', w: 18, flavor: '哈气成冰。没有燃料的夜晚，比丧尸更先带走人。', cold: 2, postMul: 0.6 },
+    { id: 'hunt', name: '猎夜', icon: '👁', w: 12, flavor: '远处有不成调的哼鸣——尸潮前夜。', pressure: 0.4, cold: 1 },
   ];
   // 今日广播任务（每天一换）
   D.DAILY = [

@@ -6,7 +6,7 @@
   const meta = () => G.S.meta;
   const ui = () => G.UI;
 
-  R.RES = { sp: 'SP', food: '食物', ammo: '子弹', scrap: '材料', meds: '药品' };
+  R.RES = { sp: 'SP', food: '食物', ammo: '子弹', scrap: '材料', meds: '药品', fuel: '燃料' };
   R.heroDef = id => D.HEROES.find(h => h.id === id);
   R.hasRelic = k => !!run() && run().relics.includes(k);
   R.talent = k => meta().talents[k] || 0;
@@ -15,7 +15,7 @@
     return r.team.reduce((s, h) => { const d = R.heroDef(h.id); return d && d.perk.key === key ? s + d.perk.val : s; }, 0);
   };
   R.capacity = () => 2 + (run().buildings.tent || 0) + R.perk('capacity');
-  R.wallMax = () => 30 + 40 * (run().buildings.wall || 0) + R.perk('fortify');
+  R.wallMax = () => 30 + 40 * (run().buildings.wall || 0) + R.perk('fortify') + (R.hasTech && R.hasTech('door') ? 12 : 0);
   R.skillPowerBonus = () => R.perk('skillPower') + (R.hasRelic('highlighter') ? 0.5 : 0);
   R.hopeMax = () => 3 + R.talent('hope') + (R.hasRelic('photo') ? 1 : 0);
   R.lootMul = k => k === 'food' ? 1 + R.perk('searchFood') + (R.hasRelic('opener') ? 0.5 : 0)
@@ -107,10 +107,51 @@
   R.ensureShape = function () {
     const r = run(); if (!r) return;
     if (r.meds == null) r.meds = 0;
+    if (r.fuel == null) r.fuel = 0;
+    if (r.guilt == null) r.guilt = 0;
     if (!r.buildings) r.buildings = {};
-    ['tent', 'bed', 'wall', 'garden', 'filter', 'bench', 'clinic', 'tower', 'radio'].forEach(k => {
+    ['tent', 'bed', 'wall', 'stove', 'garden', 'filter', 'bench', 'clinic', 'tower', 'radio'].forEach(k => {
       if (r.buildings[k] == null) r.buildings[k] = 0;
     });
+  };
+
+  // 愧疚会留在心里：当晚可能掉希望，也不会立刻消掉
+  R.addGuilt = function (n, why) {
+    const r = run(); if (!r || !n) return;
+    r.guilt = Math.min(8, (r.guilt || 0) + n);
+    if (why) R.log('😔 ' + why + '（愧疚 ' + r.guilt + '）');
+  };
+  R.easeGuilt = function (n) {
+    const r = run(); if (!r || !n) return;
+    r.guilt = Math.max(0, (r.guilt || 0) - n);
+  };
+  R.hasTech = id => !!(meta().shelterTech && meta().shelterTech[id]);
+  R.fuelNeed = function () {
+    const r = run(); if (!r) return 1;
+    let cold = (r.weather && r.weather.cold) || 0;
+    if (R.hasTech('boards')) cold = Math.max(0, cold - 1);
+    let stove = r.buildings.stove || 0;
+    if (R.hasTech('hearth')) stove += 1;
+    return Math.max(0, 1 + cold - stove);
+  };
+  R.unlockTech = function (id) {
+    const def = D.SHELTER_TECH.find(t => t.id === id);
+    const r = run();
+    if (!def || !r || R.hasTech(id)) return;
+    const have = meta().totalMin || 0;
+    if (have < def.min) { ui().toast('还要再学 ' + (def.min - have) + ' 分钟'); return; }
+    if (!R.canPay(def.cost)) { ui().toast('材料不够，先去搜刮'); return; }
+    pay(def.cost);
+    if (!meta().shelterTech) meta().shelterTech = {};
+    meta().shelterTech[id] = 1;
+    if (id === 'cabinet') r.food += 4;
+    if (id === 'hearth') r.fuel = (r.fuel || 0) + 2;
+    if (id === 'door') r.wallHp = Math.min(R.wallMax(), r.wallHp + 12);
+    R.log('收容所科技：' + def.name);
+    G.SFX.play('pick');
+    G.S.save && G.S.save();
+    ui().toast(def.icon + ' ' + def.name + ' 装好了');
+    ui().render();
   };
 
   function give(g, mul) {
@@ -119,8 +160,9 @@
       let v = g[k];
       if (mul) v = Math.round(v * R.lootMul(k));
       if (!v) return;
+      if (r[k] == null) r[k] = 0;
       r[k] = Math.max(0, r[k] + v);
-      out.push(R.RES[k] + (v > 0 ? ' +' : ' ') + v);
+      out.push((R.RES[k] || k) + (v > 0 ? ' +' : ' ') + v);
     });
     return out.join(' · ');
   }
@@ -154,8 +196,9 @@
     chapter = chapter && R.chapterUnlocked(chapter) ? chapter : 1;
     const r = {
       id: U.uid(), started: Date.now(), length, pomo: 0, phase: 'camp', chapter,
-      sp: 16, food: 22 + 12 * (t.food || 0), ammo: 12 + 10 * (t.ammo || 0), scrap: 6 + 8 * (t.scrap || 0), meds: 2,
-      hope: 0, team: [], relics: [], buildings: { tent: 0, bed: 0, wall: t.wall ? 1 : 0, garden: 0, filter: 0, bench: 0, clinic: 0, tower: 0, radio: 0 },
+      sp: 12, food: 12 + 8 * (t.food || 0), ammo: 8 + 6 * (t.ammo || 0), scrap: 4 + 5 * (t.scrap || 0), meds: 1,
+      fuel: 3 + 2 * (t.food || 0), guilt: 0,
+      hope: 0, team: [], relics: [], buildings: { tent: 0, bed: 0, wall: t.wall ? 1 : 0, stove: 0, garden: 0, filter: 0, bench: 0, clinic: 0, tower: 0, radio: 0 },
       wallHp: 0, atkBonus: 0, weaponBuys: 0, log: [], stats: { kills: 0, battles: 0, waves: 0, focusMin: 0 },
       morning: null, encounter: null, abducted: null,
       node: null, map: null, threat: null, reward: null, breakOver: false, seen: [], recruit: null,
@@ -304,22 +347,58 @@
     r.lights = Math.min(12, (r.lights || 0) + 1);
     G.Meta.addSpark('tape', null, false);
 
-    // 营地运转
+    // 营地运转（稀缺：口粮 + 燃料/寒冷 + 愧疚）
     const upkeep = [];
     const w = r.weather || D.WEATHER[0];
     if (w && w.id !== 'clear') upkeep.push(w.icon + ' ' + w.name + '：' + w.flavor);
     const b = r.buildings;
-    const eat = Math.max(1, r.team.length - R.perk('ration') - (b.filter || 0));
+    const eat = Math.max(1, r.team.length - R.perk('ration') - (b.filter || 0) - (R.hasTech('cabinet') ? 1 : 0));
     if (r.food >= eat) { r.food -= eat; upkeep.push('口粮 -' + eat + ' 食物'); }
     else {
       r.food = 0;
-      r.team.forEach(h => { if (!h.injured) h.hp = Math.max(1, Math.round(h.hp - R.heroStats(h).maxHp * 0.15)); });
-      upkeep.push('⚠ 口粮不足，全队饿肚子 -15% 生命');
+      r.team.forEach(h => { if (!h.injured) h.hp = Math.max(1, Math.round(h.hp - R.heroStats(h).maxHp * 0.18)); });
+      upkeep.push('⚠ 口粮不足，全队饿肚子 -18% 生命');
     }
-    if (b.garden) { r.food += 2 * b.garden; upkeep.push('菜园 +' + 2 * b.garden + ' 食物'); }
-    if (b.bench) { r.ammo += 2 * b.bench; upkeep.push('工作台 +' + 2 * b.bench + ' 子弹'); }
-    if (R.hasRelic('belt')) { r.ammo += 4; upkeep.push('弹药带 +4 弹药'); }
+    const need = R.fuelNeed();
+    if (need > 0) {
+      if ((r.fuel || 0) >= need) {
+        r.fuel -= need;
+        upkeep.push('🔥 取暖 -' + need + ' 燃料');
+      } else {
+        const had = r.fuel || 0;
+        r.fuel = 0;
+        const coldHurt = 0.12 + 0.06 * Math.max(0, ((w && w.cold) || 0) - (b.stove || 0));
+        r.team.forEach(h => { if (!h.injured) h.hp = Math.max(1, Math.round(h.hp - R.heroStats(h).maxHp * coldHurt)); });
+        upkeep.push('❄ 燃料不够（仅有 ' + had + '/' + need + '），全队受冻 -' + Math.round(coldHurt * 100) + '% 生命');
+        if (U.chance(0.4 + 0.15 * ((w && w.cold) || 0))) {
+          r.hope = Math.max(0, r.hope - 1);
+          upkeep.push('希望 -1（寒夜里有人开始发抖）');
+        }
+      }
+    } else if (b.stove) {
+      upkeep.push('🔥 铁皮炉撑住了这一夜');
+    }
+    if ((r.guilt || 0) > 0) {
+      if (U.chance(0.28 + 0.1 * Math.min(4, r.guilt))) {
+        r.hope = Math.max(0, r.hope - 1);
+        upkeep.push('😔 愧疚发作：希望 -1');
+      } else {
+        upkeep.push('😔 有人夜里睡不着（愧疚 ' + r.guilt + '）');
+      }
+      if (U.chance(0.22)) R.easeGuilt(1);
+    }
+    if (b.garden) { r.food += 1 * b.garden; upkeep.push('菜园 +' + 1 * b.garden + ' 食物'); }
+    if (b.bench) { r.ammo += 1 * b.bench; upkeep.push('工作台 +' + 1 * b.bench + ' 弹药'); }
+    if (R.hasRelic('belt')) { r.ammo += 3; upkeep.push('弹药带 +3 弹药'); }
     if (b.bed) { R.healAll(0.03 * b.bed); upkeep.push('通铺 全队回复 ' + 3 * b.bed + '%'); }
+    if (R.hasTech('bunk')) { R.healAll(0.04); upkeep.push('床架 额外回复 4%'); }
+    if (R.hasTech('shelf')) { r.sp += 3; upkeep.push('书架 +3 SP'); }
+    if (R.hasTech('tools')) { r.scrap += 1; upkeep.push('工具墙 +1 材料'); }
+    if (R.hasTech('door')) {
+      const add = Math.max(4, Math.round(R.wallMax() * 0.06));
+      r.wallHp = Math.min(R.wallMax(), r.wallHp + add);
+      upkeep.push('铁门后的墙又稳了 +' + add);
+    }
     if (b.clinic) {
       if ((r.meds || 0) > 0) { r.meds--; R.healAll(0.06 * b.clinic); upkeep.push('医务室耗药 1：全队回复 ' + 6 * b.clinic + '%'); }
       else { R.healAll(0.02 * b.clinic); upkeep.push('医务室无药，只能简单包扎 +' + 2 * b.clinic + '%'); }
@@ -414,16 +493,17 @@
         const k = U.weighted(w).k; used.add(k);
         return { type: 'relic', key: k };
       },
-      food: () => ({ type: 'res', icon: '🥫', name: '补给箱', desc: '食物 +25', give: { food: 25 } }),
-      ammo: () => ({ type: 'res', icon: '📦', name: '弹药箱', desc: '子弹 +20', give: { ammo: 20 } }),
-      scrap: () => ({ type: 'res', icon: '🔩', name: '废料堆', desc: '材料 +18', give: { scrap: 18 } }),
-      sp: () => ({ type: 'res', icon: '💠', name: '系统津贴', desc: 'SP +20', give: { sp: 20 } }),
+      food: () => ({ type: 'res', icon: '🥫', name: '半袋口粮', desc: '食物 +8', give: { food: 8 } }),
+      fuel: () => ({ type: 'res', icon: '🔥', name: '干柴', desc: '燃料 +4', give: { fuel: 4 } }),
+      ammo: () => ({ type: 'res', icon: '📦', name: '几发复装弹', desc: '弹药 +6', give: { ammo: 6 } }),
+      scrap: () => ({ type: 'res', icon: '🔩', name: '一小堆废铁', desc: '材料 +6', give: { scrap: 6 } }),
+      sp: () => ({ type: 'res', icon: '💠', name: '系统津贴', desc: 'SP +12', give: { sp: 12 } }),
       heal: () => ({ type: 'heal', icon: '❤️', name: '全员治疗', desc: '全队回复 60%，重伤者归队' }),
       train: () => { const h = U.pick(heroes); return { type: 'train', icon: '🎯', name: '特训 · ' + R.heroDef(h.id).name, desc: '等级 +1（生命、攻击提升）', uid: h.uid }; },
       weapon: () => ({ type: 'weapon', icon: '🔧', name: '武器改良', desc: '全队攻击 +1' }),
     };
     const kinds = [
-      { k: 'relic', w: 30 }, { k: 'food', w: 12 }, { k: 'ammo', w: 12 }, { k: 'scrap', w: 12 }, { k: 'sp', w: 8 },
+      { k: 'relic', w: 28 }, { k: 'food', w: 10 }, { k: 'fuel', w: 12 }, { k: 'ammo', w: 9 }, { k: 'scrap', w: 9 }, { k: 'sp', w: 7 },
       { k: 'heal', w: R.anyHurt() ? 10 : 0 }, { k: 'train', w: heroes.length ? 12 : 0 }, { k: 'weapon', w: 8 },
     ].filter(x => x.w > 0);
     if (quality === 3) { const x = makers.relic(); if (x) out.push(x); }
@@ -487,7 +567,9 @@
     if (toWave === 1) g.push({ icon: '⚠', text: '下一钟后尸潮——先加固或补弹药', pri: 0 });
     else if (toWave === 2) g.push({ icon: '🧱', text: '尸潮将近，检查围墙与口粮', pri: 2 });
     if (r.wallHp < R.wallMax() * 0.65) g.push({ icon: '🧱', text: '围墙受损，需要修补或升级', pri: 1 });
+    if ((r.fuel || 0) < 2) g.push({ icon: '🔥', text: '燃料不够过冬，去工地捡柴', pri: 0 });
     if (r.food < r.team.length * 2) g.push({ icon: '🥫', text: '口粮告急，外出找吃的', pri: 0 });
+    if ((r.guilt || 0) >= 2) g.push({ icon: '😔', text: '愧疚还压在胸口', pri: 2 });
     if ((r.meds || 0) <= 0 && r.team.some(h => h.injured || h.hp < R.heroStats(h).maxHp * 0.5)) g.push({ icon: '💊', text: '缺药，诊所/搜刮优先', pri: 1 });
     if (r.abducted) g.push({ icon: '🔦', text: '救出 ' + r.abducted.name, pri: 0 });
     if ((r.buildings.wall || 0) < 1) g.push({ icon: '🏗', text: '建起第一道围墙', pri: 2 });
@@ -500,7 +582,9 @@
   R.planHint = function () {
     const r = run(); if (!r) return '';
     const toWave = 4 - (r.pomo % 4);
+    if ((r.fuel || 0) < R.fuelNeed() + 1) return '燃料告急，寒夜会先于丧尸带走人。';
     if (r.food < r.team.length * 2) return '口粮不够，建议外出搜刮。';
+    if ((r.guilt || 0) >= 3) return '队里气氛压抑——愧疚还没散。';
     if (toWave === 1 || r.wallHp < R.wallMax() * 0.55) return '防线不稳，建议先加固阵地。';
     if (r.abducted) return '有人还在外面——外出时找追踪踪迹。';
     if (R.anyHurt()) return '有人受伤，可休整或建医务室。';
@@ -752,7 +836,7 @@
       return R.doRescue();
     }
     if (node.type === 'loot') {
-      const bag = node.loot || { food: U.ri(5, 11), scrap: U.ri(2, 6), ammo: U.ri(0, 4) };
+      const bag = node.loot || { food: U.ri(2, 5), scrap: U.ri(1, 3), ammo: U.ri(0, 2), fuel: U.ri(0, 2) };
       const got = give(bag, true);
       let extra = '';
       if (U.chance(0.12)) {
@@ -845,9 +929,10 @@
     const r = run();
     const relics = Object.keys(D.RELICS).filter(k => !D.RELICS[k].noPool && !r.relics.includes(k));
     const items = [
-      { name: '子弹 +20', cost: { food: 15 }, give: { ammo: 20 } },
-      { name: '食物 +25', cost: { scrap: 12 }, give: { food: 25 } },
-      { name: '材料 +20', cost: { ammo: 15 }, give: { scrap: 20 } },
+      { name: '弹药 +8', cost: { food: 10 }, give: { ammo: 8 } },
+      { name: '食物 +8', cost: { scrap: 8 }, give: { food: 8 } },
+      { name: '燃料 +5', cost: { scrap: 6 }, give: { fuel: 5 } },
+      { name: '材料 +8', cost: { ammo: 10 }, give: { scrap: 8 } },
       { name: '急救 · 全队回复 50%', cost: { sp: 12 }, heal: 0.5 },
     ];
     if (relics.length) { const k = U.pick(relics); items.unshift({ name: D.RELICS[k].icon + ' ' + D.RELICS[k].name, desc: D.RELICS[k].desc, cost: { sp: D.RELICS[k].rar === 'e' ? 60 : D.RELICS[k].rar === 'r' ? 45 : 32 }, relic: k }); }
@@ -890,7 +975,7 @@
     { id: 'library', title: '半塌的图书馆', text: '书架倒了一半，阳光从破掉的天窗照进来，灰尘在光柱里飘。大部分书都还完好。\n\n手机屏幕亮了：「检测到知识储备点。系统考核开启。」',
       opts: [
         { t: '📖 接受系统考核（回答一张知识卡）', quiz: true, go: (r, g) => { const sp = { good: 25, ok: 12, bad: 5 }[g]; r.sp += sp; return { good: '你答得毫不犹豫。', ok: '想了一会儿，大致答上来了。', bad: '没想起来……但现在你记住了。' }[g] + '\n\n系统奖励 ' + sp + ' SP。'; } },
-        { t: '拆几个书架当建材（材料 +10）', go: () => '你有点心疼地拆了两个书架。\n\n' + give({ scrap: 10 }, true) },
+        { t: '拆几个书架当建材（材料 +5，会内疚）', go: r => { R.addGuilt(1, '拆了别人的书当柴火架子'); return '你有点心疼地拆了两个书架。\n\n' + give({ scrap: 5 }, true); } },
       ] },
     { id: 'exam', title: '系统抽查', text: '走到一半，所有人的手机同时震动。\n\n「系统抽查：宿主的学习成果是否扎实？答对有奖。」\n\n{name}叹了口气：「末日了还要考试。」',
       opts: [
@@ -902,8 +987,8 @@
       ] },
     { id: 'gas', title: '加油站', text: '加油站的玻璃全碎了，便利店里还能看到几箱东西。可是后面的洗车房里传来抓挠声。',
       opts: [
-        { t: '仔细搜（可能惊动丧尸）', go: r => { if (U.chance(0.55)) return '运气不错，洗车房里只是一只被困的猫。\n\n' + give({ ammo: 20, scrap: 10 }, true); return { text: '洗车房的门被撞开了！', battle: { type: 'fight', title: '加油站遭遇', enemies: encounter(20 + r.pomo * 8, 4, r.pomo), scale: scaleNow() } }; } },
-        { t: '拿了门口的就走', go: () => '你们只拿了门口那两箱。\n\n' + give({ scrap: 6, food: 6 }, true) },
+        { t: '仔细搜（更可能惊动丧尸）', go: r => { if (U.chance(0.35)) return '运气不错，洗车房里只是一只被困的猫。\n\n' + give({ ammo: 8, scrap: 4, fuel: 2 }, true); return { text: '洗车房的门被撞开了！', battle: { type: 'fight', title: '加油站遭遇', enemies: encounter(22 + r.pomo * 8, 5, r.pomo), scale: scaleNow() } }; } },
+        { t: '拿了门口的就走', go: () => '你们只拿了门口那两箱。\n\n' + give({ scrap: 2, food: 3, fuel: 1 }, true) },
       ] },
     { id: 'radio', title: '微弱的广播', text: '一台被遗弃的收音机还开着，沙沙的电流声里断断续续地传出人声：「……这里是北区避难所……我们还……」',
       opts: [
@@ -912,32 +997,40 @@
       ] },
     { id: 'truck', title: '军车残骸', text: '一辆侧翻的军用卡车横在路中间，后厢上着锁，车头的零件看起来还能用。',
       opts: [
-        { t: '撬开后厢（子弹）', go: () => '锁很结实，但大壮式的蛮力更结实。\n\n' + give({ ammo: 25 }) },
-        { t: '拆车头零件（材料）', go: () => '你们拆下了电瓶、钢板和一捆电线。\n\n' + give({ scrap: 18 }, true) },
+        { t: '撬开后厢（弹药）', go: () => '锁很结实，但大壮式的蛮力更结实。\n\n' + give({ ammo: 10, fuel: 2 }) },
+        { t: '拆车头零件（材料与燃料）', go: () => '你们拆下了电瓶、钢板和一捆电线。\n\n' + give({ scrap: 8, fuel: 3 }, true) },
       ] },
     { id: 'garden', title: '天台菜园', text: '某栋楼的天台上，有人用泡沫箱种了一片菜。主人不在了，菜还在疯长。',
       opts: [
-        { t: '采摘带走（食物）', go: () => '番茄、小葱、生菜……这是好几周来第一口新鲜蔬菜。\n\n' + give({ food: 22 }, true) },
+        { t: '采光带走（食物 +8，别人可能还指望这片菜）', go: r => { R.addGuilt(1, '把天台菜园采空了'); return '番茄、小葱、生菜……不多，但够续一天。\n\n' + give({ food: 8 }, true); } },
         { t: '带走种子和泡沫箱（营地菜园 +1 级）', can: r => (r.buildings.garden || 0) < 3, go: r => { r.buildings.garden++; return '你小心地把种子包好。营地菜园升到了 Lv.' + r.buildings.garden + '。'; } },
       ] },
     { id: 'stranger', title: '受伤的陌生人', text: '一个人靠在墙边，腿上缠着染血的布条。看见你们，他举起双手：「别开枪……我没被咬，只是摔伤了。」',
       opts: [
-        { t: '帮他包扎（-12 食物）', can: r => r.food >= 12, go: r => {
-          r.food -= 12;
-          if (U.chance(0.75)) { const gift = give({ ammo: 15, scrap: 10 }); r.sp += 10; return '他千恩万谢，把背包里的东西都塞给你。\n\n' + gift + ' · SP +10\n\n「好人会有好报的，真的。」'; }
-          r.ammo = Math.max(0, r.ammo - 10); return '包扎完，他一瘸一拐地走了。过了一会儿你才发现，弹匣少了一个。\n\n子弹 -10。末日里，善良也有代价。';
+        { t: '帮他包扎（-6 食物）', can: r => r.food >= 6, go: r => {
+          r.food -= 6; R.easeGuilt(1);
+          if (U.chance(0.7)) { const gift = give({ ammo: 6, scrap: 4, fuel: 1 }); r.sp += 6; return '他千恩万谢，把背包里能给的都塞给你。\n\n' + gift + ' · SP +6\n\n良心稍安。'; }
+          return '包扎完，他一瘸一拐地走了。你没得到什么，但夜里好睡一点。';
         } },
-        { t: '给他指条安全的路', go: r => { r.sp += 5; return '你告诉他哪条街没有尸群。他点点头，消失在巷子里。SP +5。'; } },
+        { t: '给他指条安全的路', go: r => { r.sp += 3; R.easeGuilt(1); return '你告诉他哪条街没有尸群。他点点头，消失在巷子里。SP +3。'; } },
+        { t: '拿走他的包就走（弹药 +6）', go: r => { R.addGuilt(2, '抢了伤员的背包'); return '他喊了一声，没力气追。\n\n' + give({ ammo: 6, food: 2 }); } },
       ] },
     { id: 'rain', title: '雨夜', text: '突然下起了大雨。雨声盖住了一切声音——包括丧尸的。',
       opts: [
         { t: '在屋檐下休整（全队回复 30%）', go: () => { R.healAll(0.3); return '大家挤在屋檐下，听着雨声，有人很快就睡着了。\n\n全队回复 30% 生命。'; } },
-        { t: '借着雨声赶路搜刮', go: () => '雨水灌进领口，但这一路畅通无阻。\n\n' + give({ food: 12, scrap: 8 }, true) },
+        { t: '借着雨声赶路搜刮', go: () => '雨水灌进领口，但这一路畅通无阻。\n\n' + give({ food: 4, scrap: 3, fuel: 2 }, true) },
       ] },
     { id: 'mirror', title: '商场的镜子', text: '商场一楼，一面落地镜奇迹般地完好。你在镜子前停下——镜子里的人比末日前瘦了，眼神却坚定了很多。',
       opts: [
         { t: '对镜子里的自己说一句「辛苦了」', go: r => { if (r.hope < R.hopeMax()) { r.hope++; return '你笑了一下。好像真的有力气了一点。\n\n希望 +1。'; } r.sp += 10; return '你笑了一下。系统奖励 10 SP。'; } },
         { t: '整理一下头发，继续走', go: r => { r.sp += 6; return '你把头发扎紧。SP +6。'; } },
+      ] },
+    { id: 'elders', once: true, title: '还亮着灯的窗户', text: '一扇窗帘后有烛光。推门进去，一对老人缩在沙发上。橱柜里还能看见几罐肉酱。\n\n老人的声音发颤：「求你们……别拿走我们的吃的。」',
+      opts: [
+        { t: '留下 3 份食物再离开', can: r => r.food >= 3, go: r => { r.food -= 3; R.easeGuilt(2); r.hope = Math.min(R.hopeMax(), r.hope + (r.hope < R.hopeMax() ? 1 : 0)); return '老人把颤抖的手按在你手背上。\n\n食物 -3。希望回了一点。'; } },
+        { t: '只拿两罐就走（食物 +4）', go: r => { R.addGuilt(1, '从老人柜里拿走了罐头'); return '你不敢看他们的眼睛。\n\n' + give({ food: 4 }); } },
+        { t: '把能拿的都带走（食物 +10）', go: r => { R.addGuilt(3, '几乎掏空了老人的口粮'); return '门外风很大。你听不见他们有没有哭。\n\n' + give({ food: 10 }); } },
+        { t: '什么都不拿，关门离开', go: () => '你把门轻轻带上。口袋还是空的——但胸口轻一点。' },
       ] },
     { id: 'kids', title: '涂鸦墙', text: '小学门口的墙上画满了蜡笔画：太阳、房子、一家三口。最新的一幅是一群小人拿着书，打倒了一只大怪物。\n\n旁边写着：「好好学习，打败怪兽！」',
       opts: [
@@ -1086,7 +1179,7 @@
           text = '踪迹断在更深的黑里。你们不得不撤回营地。\n\n希望 -1。' + (r.abducted ? r.abducted.name + ' 还在外面。' : '');
         }
       } else if (win) {
-        const got = give({ sp: 4 + r.pomo, food: U.ri(2, 6), scrap: U.ri(2, 7), ammo: U.ri(0, 3) }, true);
+        const got = give({ sp: 2 + Math.floor(r.pomo / 2), food: U.ri(0, 3), scrap: U.ri(1, 4), ammo: U.ri(0, 2), fuel: U.ri(0, 2) }, true);
         title = '清剿完成';
         text = '最后一只倒下了。小队喘着气——打赢了，也不等于发了财。\n\n消耗子弹 ' + b.ammoUsed + ' · 击杀 ' + b.kills + '\n搜到：' + got;
       } else {
@@ -1144,10 +1237,11 @@
     if (key === 'hope' && r.hope >= R.hopeMax()) return;
     if (key === 'medkit' && (r.meds || 0) < 2) { ui().toast('急救箱需要 2 药品'); return; }
     r.sp -= price;
-    if (key === 'food') r.food += 18;
-    if (key === 'ammo') r.ammo += 14;
-    if (key === 'scrap') r.scrap += 12;
-    if (key === 'meds') r.meds = (r.meds || 0) + 4;
+    if (key === 'food') r.food += 8;
+    if (key === 'fuel') r.fuel = (r.fuel || 0) + 5;
+    if (key === 'ammo') r.ammo += 6;
+    if (key === 'scrap') r.scrap += 6;
+    if (key === 'meds') r.meds = (r.meds || 0) + 2;
     if (key === 'medkit') { r.meds -= 2; R.healAll(0.5); }
     if (key === 'weapon') { r.atkBonus++; r.weaponBuys++; }
     if (key === 'hope') r.hope++;
@@ -1178,8 +1272,9 @@
   };
   R.repairWall = function () {
     const r = run();
-    if (r.scrap < 10 || r.wallHp >= R.wallMax()) return;
-    r.scrap -= 10; r.wallHp = R.wallMax();
+    const cost = R.hasTech('tools') ? 8 : 10;
+    if (r.scrap < cost || r.wallHp >= R.wallMax()) return;
+    r.scrap -= cost; r.wallHp = R.wallMax();
     R.log('修好了围墙');
     ui().render();
   };
