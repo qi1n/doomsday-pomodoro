@@ -8,7 +8,7 @@
   D.HAIR_STYLES = ['短发', '长发', '马尾', '丸子头', '刺猬头', '寸头'];
   D.ACCS = ['无', '眼镜', '发带', '帽子', '小花发卡', '胡子'];
 
-  // role: gunner 用子弹射击 / hunter 弓箭不耗弹 / medic 治疗 / brawler 近战连击 / tank 嘲讽 / engineer 修墙 / support 给知识技能充能
+  // role: gunner 用子弹射击 / hunter 弓箭不耗弹 / medic 治疗 / brawler 近战连击 / tank 嘲讽 / engineer 战后修墙 / support 给知识技能充能
   D.HEROES = [
     { id: 'ajie', name: '阿杰', title: '退伍军人', role: 'gunner', hp: 44, atk: 8, def: 2, spd: 10, crit: 0.1, rank: 0,
       perk: { key: 'bossDmg', val: 0.2 }, perkName: '枪法精准', perkDesc: '全队对 BOSS 伤害 +20%',
@@ -35,7 +35,7 @@
       quote: '「一罐头分成三顿，我学了三十年。」',
       look: { skin: '#e0b890', hair: '#c8c0b0', hs: 5, cloth: '#d8d8d0', pants: '#3a3a3a', acc: 5, wpn: 'pan' } },
     { id: 'aming', name: '阿明', title: '修车工', role: 'engineer', hp: 42, atk: 6, def: 2, spd: 8, crit: 0.08, rank: 1,
-      perk: { key: 'scrapBonus', val: 0.3 }, perkName: '机械维修', perkDesc: '获得材料 +30%，尸潮中会修补围墙',
+      perk: { key: 'scrapBonus', val: 0.3 }, perkName: '机械维修', perkDesc: '获得材料 +30%；击退尸潮后修补围墙',
       quote: '「废铁在我手里也能变成防线。」',
       look: { skin: '#e0b890', hair: '#5a4030', hs: 4, cloth: '#3a5a6a', pants: '#2a3a4a', acc: 0, wpn: 'wrench' } },
     { id: 'xiaowen', name: '晓雯', title: '前警察', role: 'gunner', hp: 40, atk: 7, def: 2, spd: 11, crit: 0.12, rank: 2,

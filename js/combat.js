@@ -98,11 +98,7 @@
         return { t: 'heal', src: u.uid, hits: [{ uid: low.uid, amt, hp: low.hp }] };
       }
     }
-    if (u.role === 'engineer' && wall && wall.hp < wall.maxHp * 0.85) {
-      const amt = Math.round(u.atk * 2 + 4);
-      wall.hp = Math.min(wall.maxHp, wall.hp + amt);
-      return { t: 'heal', src: u.uid, hits: [{ uid: wall.uid, amt, hp: wall.hp }] };
-    }
+    // 工程师不再战中修墙——边打边补太不讲理；尸潮胜利后在 run.battleEnd 里统一修补
 
     let kind = 'melee', mult = 1;
     if (u.ranged && u.role !== 'hunter') {

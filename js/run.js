@@ -838,6 +838,18 @@
         const got = give({ sp: 15 + r.pomo * 2, scrap: 15, food: 10 });
         title = '尸潮击退';
         text = '枪声持续了很久。天亮时，围墙外堆满了尸体，营地还亮着灯。\n\n消耗子弹 ' + b.ammoUsed + ' · 击杀 ' + b.kills + '\n战利品：' + got;
+        const eng = r.team.find(h => h.id !== 'you' && !h.injured && R.heroDef(h.id).role === 'engineer');
+        if (eng && r.wallHp < R.wallMax()) {
+          const amt = Math.max(8, Math.round(R.wallMax() * (0.18 + 0.04 * (eng.lv || 1))));
+          const before = r.wallHp;
+          r.wallHp = Math.min(R.wallMax(), r.wallHp + amt);
+          const healed = r.wallHp - before;
+          if (healed > 0) {
+            const name = R.heroDef(eng.id).name;
+            text += '\n\n' + name + '趁天亮把围墙补了一截（+' + healed + '）';
+            R.log(name + ' 战后修补围墙 +' + healed);
+          }
+        }
       } else {
         r.hope--;
         const lost = Math.round(r.food * 0.3);
