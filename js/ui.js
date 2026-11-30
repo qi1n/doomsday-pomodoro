@@ -309,10 +309,30 @@
       html += '<section class="card quest-bar"><div class="fb-row"><span class="tiny dim">队友好像有事想拜托你</span><button data-a="pickQuest">📡 听委托</button></div></section>';
     }
     const needGoal = !!set.requireGoal;
+    const goals = R().dayGoals();
+    html += '<section class="card rhythm-card"><div class="rhythm-row"><span class="rhythm-label">今日节奏</span>' +
+      '<span class="ry on">📚 学习</span><span class="ry">🧱 加固</span><span class="ry">🔦 外出</span><span class="ry">⚔ 守夜</span></div>' +
+      '<p class="tiny dim">' + esc(R().planHint()) + '</p>' +
+      (goals.length ? '<div class="day-goals">' + goals.map(g => '<span class="goal-chip">' + g.icon + ' ' + esc(g.text) + '</span>').join('') + '</div>' : '') +
+      '</section>';
     return html + '<section class="card focus-bar"><div class="fb-row"><span class="fb-label">这一钟学什么？</span><div class="chips">' + subj + '</div></div>' +
       '<div class="fb-row"><input id="goalInput" maxlength="60" placeholder="' + (needGoal ? '必填小目标（完成 +10 SP）' : '小目标（写了并完成 +10 SP）') + '，例如：背完 Unit 3 的单词" value="' + esc(ui.goal || '') + '">' +
       '<select data-c="focusLen" title="专注时长">' + lens + '</select><button class="primary big" data-a="startFocus" title="' + esc(R().focusPreview()) + '">▶ 开始专注</button></div>' +
       (tips.length ? '<div class="fb-row tips">' + tips.join('') + '</div>' : '') + '</section>';
+  }
+
+  function planView() {
+    const r = run(), hint = R().planHint(), goals = R().dayGoals();
+    return '<section class="card">' + head('休息 · 怎么过？', 'PLAN') + breakBar('休息时间') +
+      '<p class="story-text">专注告一段落。战争里没有白来的物资——你要决定这一段休息拿去干什么。</p>' +
+      '<p class="amber tiny">' + esc(hint) + '</p>' +
+      (goals.length ? '<div class="day-goals">' + goals.map(g => '<span class="goal-chip">' + g.icon + ' ' + esc(g.text) + '</span>').join('') + '</div>' : '') +
+      '<div class="plan-grid">' +
+      '<button class="plan-card" data-a="choosePlan" data-v="fortify"><span class="nd-icon">🧱</span><b>加固阵地</b><small>花材料补墙 · 打开建设</small><p>不出门，把家钉牢一点。尸潮前尤其重要。</p></button>' +
+      '<button class="plan-card primary-ish" data-a="choosePlan" data-v="scavenge"><span class="nd-icon">🔦</span><b>外出搜刮</b><small>分区探索 · 可能战斗</small><p>食物、材料、药品都在废墟里。风险自担。</p></button>' +
+      '<button class="plan-card" data-a="choosePlan" data-v="rest"><span class="nd-icon">🛏</span><b>营地休整</b><small>回血 · 几乎无物资</small><p>有时候活下去的节奏，就是老实睡觉。</p></button>' +
+      '</div>' +
+      '<div class="btn-row"><button class="ghost" data-a="endBreak">提前结束休息</button></div></section>';
   }
 
   // 营地经营（放在侧栏）
@@ -405,10 +425,10 @@
   function mapView() {
     const r = run();
     const nodes = (r.map || []).map((n, i) => '<button class="node n-' + n.type + (n.zoneRisk >= 3 ? ' danger' : '') + (n.type === 'rescue' ? ' rescue' : '') + '" data-a="node" data-v="' + i + '"><div class="nd-icon">' + n.icon + '</div><b>' + esc(n.place) + '</b><small>' + esc(n.name) + ' · ' + esc(n.risk) + '</small><p>' + esc(n.desc) + '</p></button>').join('');
-    return '<section class="card">' + head('休息 · 远征', 'EXPEDITION') + breakBar('休息时间') +
-      '<p class="dim">' + esc(U.pick(D.REST_LINES)) + ' 小队可以趁这段时间出去一趟：</p>' +
+    return '<section class="card">' + head('外出搜刮', 'EXPEDITION') + breakBar('休息时间') +
+      '<p class="dim">选一个分区出发。风险越高，东西越好，也越容易打起来。</p>' +
       '<div class="nodes">' + nodes + '</div>' +
-      '<div class="btn-row"><button data-a="stay">⛺ 留在营地休息（全队回复 15%）</button><button class="ghost" data-a="endBreak">提前结束休息</button></div></section>';
+      '<div class="btn-row"><button data-a="stay">⛺ 改留营地（回复较低）</button><button class="ghost" data-a="endBreak">提前结束休息</button></div></section>';
   }
 
   function nodeView() {
@@ -471,7 +491,7 @@
   function campTab() {
     const r = run();
     if (!r) return '<div class="col-main">' + setupView() + '</div>';
-    const views = { camp: campView, focus: focusView, reflect: reflectView, reward: rewardView, map: mapView, node: nodeView, battle: battleView, resting: restView, threat: threatView, over: overView };
+    const views = { camp: campView, focus: focusView, reflect: reflectView, reward: rewardView, plan: planView, map: mapView, node: nodeView, battle: battleView, resting: restView, threat: threatView, over: overView };
     return '<div class="col-main">' + (views[r.phase] || campView)() + '</div>';
   }
 
@@ -875,6 +895,7 @@
   A.pickReward = v => R().pickReward(Number(v));
   A.node = v => R().chooseNode(Number(v));
   A.stay = () => R().stay();
+  A.choosePlan = v => R().choosePlan(v);
   A.evOpt = v => R().eventOpt(Number(v));
   A.mBuy = v => R().merchantBuy(Number(v));
   A.survivor = v => R().survivorPick(v);

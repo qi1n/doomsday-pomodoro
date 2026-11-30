@@ -1,4 +1,4 @@
-const CACHE = 'doomsday-pomo-v4-0';
+const CACHE = 'doomsday-pomo-v4-1';
 const FILES = [
   './', './index.html', './css/style.css', './icon.svg', './manifest.webmanifest',
   './js/util.js', './js/data.js', './js/story.js', './js/pixel.js', './js/store.js', './js/meta.js', './js/cards.js', './js/ai.js',

@@ -434,13 +434,86 @@
       G.Timer.startBreak(set.long);
       G.SFX.play('alarm');
     } else {
-      r.map = genMap();
-      r.phase = 'map';
+      // 学习之后：先选怎么度过休息——加固 / 外出 / 休整（This War of Mine 式取舍）
+      r.phase = 'plan';
       G.Timer.startBreak(set.short);
     }
     if (R.hasRelic('canteen')) R.healAll(0.15);
     ui().render();
   }
+
+  // 今日节奏与逐渐积累的目标（根据营地状态动态提示）
+  R.dayGoals = function () {
+    const r = run(); if (!r) return [];
+    const g = [];
+    const toWave = 4 - (r.pomo % 4);
+    if (r.pomo < r.length) g.push({ icon: '📚', text: '再完成专注（知识才能换活路）', pri: 1 });
+    if (toWave === 1) g.push({ icon: '⚠', text: '下一钟后尸潮——先加固或补弹药', pri: 0 });
+    else if (toWave === 2) g.push({ icon: '🧱', text: '尸潮将近，检查围墙与口粮', pri: 2 });
+    if (r.wallHp < R.wallMax() * 0.65) g.push({ icon: '🧱', text: '围墙受损，需要修补或升级', pri: 1 });
+    if (r.food < r.team.length * 2) g.push({ icon: '🥫', text: '口粮告急，外出找吃的', pri: 0 });
+    if ((r.meds || 0) <= 0 && r.team.some(h => h.injured || h.hp < R.heroStats(h).maxHp * 0.5)) g.push({ icon: '💊', text: '缺药，诊所/搜刮优先', pri: 1 });
+    if (r.abducted) g.push({ icon: '🔦', text: '救出 ' + r.abducted.name, pri: 0 });
+    if ((r.buildings.wall || 0) < 1) g.push({ icon: '🏗', text: '建起第一道围墙', pri: 2 });
+    else if ((r.buildings.wall || 0) < 2 && r.pomo >= 3) g.push({ icon: '🏗', text: '把围墙升到 Lv.2', pri: 3 });
+    if (r.pomo + 1 >= r.length) g.push({ icon: '⚔', text: '决战将至，攒满弹药与希望', pri: 0 });
+    g.sort((a, b) => a.pri - b.pri);
+    return g.slice(0, 4);
+  };
+
+  R.planHint = function () {
+    const r = run(); if (!r) return '';
+    const toWave = 4 - (r.pomo % 4);
+    if (r.food < r.team.length * 2) return '口粮不够，建议外出搜刮。';
+    if (toWave === 1 || r.wallHp < R.wallMax() * 0.55) return '防线不稳，建议先加固阵地。';
+    if (r.abducted) return '有人还在外面——外出时找追踪踪迹。';
+    if (R.anyHurt()) return '有人受伤，可休整或建医务室。';
+    return '学习换来喘息。接下来：加固、出门，或老实休息。';
+  };
+
+  R.choosePlan = function (act) {
+    const r = run(); if (!r || r.phase !== 'plan') return;
+    G.SFX.play('click');
+    if (act === 'scavenge') {
+      r.map = genMap();
+      r.phase = 'map';
+      R.log('休息行动：外出搜刮');
+      ui().render();
+      return;
+    }
+    if (act === 'fortify') {
+      const lines = [];
+      if (r.scrap >= 5 && r.wallHp < R.wallMax()) {
+        r.scrap -= 5;
+        const amt = Math.max(6, Math.round(R.wallMax() * 0.22));
+        const before = r.wallHp;
+        r.wallHp = Math.min(R.wallMax(), r.wallHp + amt);
+        lines.push('花 5 材料补墙 +' + (r.wallHp - before));
+      } else if (r.wallHp >= R.wallMax()) lines.push('围墙已满，大家检查了绳结与沙袋。');
+      else lines.push('材料不足 5，只加固了沙袋与拒马（无数值变化）。');
+      if ((r.buildings.bed || 0) > 0) { R.healAll(0.05 * r.buildings.bed); lines.push('通铺让留守的人多睡了一会儿'); }
+      else { R.healAll(0.05); lines.push('留守休整，全队回复 5%'); }
+      G.S.ui.sub = 'build';
+      r.node = {
+        type: 'result', title: '🧱 加固阵地',
+        text: '这一休息钟，小队没有出门。\n\n铁锤、沙袋、断木——战争里的家，是一点点钉出来的。\n\n' + lines.join('\n') + '\n\n（可在右侧「建设」继续升级科技树）',
+      };
+      r.phase = 'node';
+      R.log('休息行动：加固阵地');
+      ui().render();
+      return;
+    }
+    if (act === 'rest') {
+      R.healAll(0.18);
+      r.node = {
+        type: 'result', title: '🛏 营地休整',
+        text: '没有搜刮，也没有施工。有人补衣服，有人发呆，有人把昨天的笔记又看了一遍。\n\n全队回复 18% 生命。\n\n——不出门就几乎没有新物资，但这是活下去的节奏。',
+      };
+      r.phase = 'node';
+      R.log('休息行动：营地休整');
+      ui().render();
+    }
+  };
 
   // ---------- 敌人编组 ----------
   function encounter(budget, maxN, pomo) {

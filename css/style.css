@@ -369,6 +369,20 @@ summary { cursor: pointer; color: var(--blue); font-size: 12px; }
 .member.abducted { opacity: .75; border-style: dashed; }
 .mood-line { display: block; margin-top: 2px; font-style: italic; }
 .shop-panel .row.lock { opacity: .55; }
+.rhythm-card { padding: 8px 12px; margin-bottom: 8px; }
+.rhythm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.rhythm-label { color: var(--dim); font-size: 11px; margin-right: 4px; }
+.ry { font-size: 11px; color: var(--dim); padding: 2px 6px; border: 1px solid var(--line); border-radius: 2px; }
+.ry.on { color: var(--green); border-color: var(--green); }
+.day-goals { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.goal-chip { font-size: 11px; color: var(--amber); background: rgba(232,184,96,.08); border: 1px solid rgba(232,184,96,.25); padding: 2px 8px; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.plan-card { text-align: left; padding: 12px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.plan-card .nd-icon { font-size: 22px; }
+.plan-card b { color: var(--green); }
+.plan-card small { color: var(--dim); font-size: 11px; }
+.plan-card p { margin: 4px 0 0; font-size: 12px; color: var(--ink); }
+.plan-card.primary-ish { border-color: #5a7a40; }
 .chip-btn.add { min-width: 30px; color: var(--dim); border-style: dashed; }
 .hero-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .hero-mini { display: flex; flex-direction: column; align-items: center; width: 64px; font-size: 10px; text-align: center; }

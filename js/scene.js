@@ -215,6 +215,86 @@
     else if (sc === 'forest') forest(off, mood);
     else if (sc === 'cosmic') cosmic(off, mood);
   }
+
+  // 营地栖身之所：让画面像「我们住在这里」，而不只是路边帐篷
+  function campShelter(sc, mood, t) {
+    const base = HORIZON, lit = mood !== 'alarm';
+    if (sc === 'hospital') {
+      rect(8, base - 52, 118, 52, mood === 'dawn' ? '#3a4048' : '#1a2226');
+      rect(8, base - 54, 118, 3, '#2a3238');
+      rect(55, base - 66, 24, 12, '#1a2226');
+      rect(64, base - 62, 4, 8, '#c03030'); rect(60, base - 58, 12, 3, '#c03030');
+      for (let yy = 8; yy < 42; yy += 11) for (let xx = 10; xx < 110; xx += 14) {
+        const on = lit && Math.sin(xx + yy + t / 2000) > 0.4;
+        rect(8 + xx, base - 52 + yy, 6, 5, on ? '#a8c0b0' : '#0e1414');
+      }
+      rect(48, base - 16, 18, 16, '#0e1410');
+      rect(20, base - 8, 22, 4, '#d0d0d8'); rect(78, base - 8, 22, 4, '#d0d0d8');
+      rect(100, base - 22, 2, 18, '#8a8a90'); rect(98, base - 24, 6, 3, '#c0c0c8');
+    } else if (sc === 'forest') {
+      for (let i = 0; i < 5; i++) {
+        const x = 14 + i * 18, th = 36 + (i % 3) * 8;
+        rect(x + 3, base - th, 3, th, '#2a1a10');
+        rect(x - 2, base - th - 6, 14, 9, '#1a3020');
+      }
+      // 靠树的油布棚
+      for (let i = 0; i < 16; i++) rect(22 + i, base - 28 + Math.floor(i * 0.4), 1, 2, i % 3 ? '#4a5a30' : '#3a4a28');
+      rect(20, base - 12, 36, 8, '#3a2a18');
+      rect(24, base - 10, 8, 6, '#141410');
+    } else if (sc === 'war') {
+      rect(10, base - 36, 100, 20, '#2a2820');
+      for (let i = 0; i < 8; i++) {
+        rect(12 + i * 12, base - 18, 10, 8, '#5a5038');
+        rect(14 + i * 12, base - 22, 8, 5, '#6a6048');
+      }
+      rect(40, base - 48, 4, 30, '#3a3a30'); rect(42, base - 50, 28, 4, '#8a3030');
+      rect(70, base - 28, 30, 12, '#1a1814');
+    } else if (sc === 'harbor') {
+      rect(0, base - 40, 130, 40, '#1a2430');
+      for (let i = 0; i < 5; i++) rect(10 + i * 24, base - 38, 20, 16, ['#8a3a2a', '#2a5a7a', '#6a7a3a'][i % 3]);
+      rect(50, base - 14, 24, 14, '#0e1418');
+    } else if (sc === 'cosmic') {
+      rect(16, base - 34, 90, 34, '#1a1428');
+      for (let i = 0; i < 6; i++) {
+        rect(20 + i * 14, base - 36 - (i % 2) * 4, 12, 4, ['#3a2060', '#1a4050', '#402040'][i % 3]);
+      }
+      rect(48, base - 14, 20, 14, '#100818');
+      rect(30, base - 28, 4, 4, '#c060ff'); rect(70, base - 22, 3, 3, '#40e0c0');
+    } else {
+      // 城市：废弃大楼一层，当成避难所外壳
+      rect(4, base - 58, 128, 58, mood === 'dawn' ? '#2a2630' : '#141a1c');
+      rect(4, base - 60, 128, 3, '#2a3234');
+      // 垮掉的上层
+      for (let i = 0; i < 8; i++) rect(8 + i * 15, base - 60 - (i % 3) * 3, 12, 4 + (i % 2) * 2, '#1a2224');
+      for (let yy = 10; yy < 48; yy += 12) for (let xx = 8; xx < 120; xx += 16) {
+        const board = (xx + yy) % 32 === 0;
+        const on = lit && !board && Math.sin(xx * 0.2 + t / 1800) > 0.55;
+        rect(4 + xx, base - 58 + yy, 8, 7, board ? '#3a2a18' : on ? '#c09040' : '#0a1010');
+        if (board) { rect(6 + xx, base - 56 + yy, 4, 1, '#5a4a28'); rect(6 + xx, base - 53 + yy, 4, 1, '#5a4a28'); }
+      }
+      rect(52, base - 18, 22, 18, '#0a0e0c');
+      rect(14, base - 10, 16, 6, '#3a3428'); rect(90, base - 12, 20, 8, '#2a3028');
+    }
+  }
+  function campProps(sc, t) {
+    const y = GY + 18;
+    // 沙袋 / 箱笼 / 晾衣绳 —— 营地生活痕迹
+    [[58, 0], [72, 1], [220, 0], [232, 1]].forEach(([x, k]) => {
+      rect(x, y - 4 - k, 10, 5, '#6a5a40'); rect(x + 1, y - 5 - k, 8, 2, '#7a6a48');
+    });
+    rect(88, y - 2, 12, 8, '#4a3a28'); rect(90, y - 6, 8, 4, '#5a4a30');
+    rect(200, y - 3, 10, 7, '#3a4a3a'); rect(202, y - 5, 6, 2, '#2a3a2a');
+    rect(100, GY - 22, 1, 14, '#5a5a5a'); rect(180, GY - 22, 1, 14, '#5a5a5a');
+    rect(100, GY - 22, 80, 1, '#8a8a80');
+    for (let i = 0; i < 4; i++) {
+      const sx = 110 + i * 16, sway = Math.round(Math.sin(t / 600 + i) * 1);
+      rect(sx, GY - 20 + sway, 5, 7, i % 2 ? '#4a6a8a' : '#6a4a3a');
+    }
+    if (sc === 'forest') {
+      rect(40, GY + 20, 14, 3, '#3a2a18');
+      rect(42, GY + 16, 4, 4, '#5a4030');
+    }
+  }
   function weather(t) {
     const sc = chapScene();
     if (sc === 'hospital') rain(t, 70);
@@ -390,16 +470,23 @@
     const run = G.S.run;
     const b = run ? run.buildings : { tent: 0, wall: 0, garden: 0, tower: 0 };
     const focusing = S.mode === 'focus';
+    const sc = chapScene();
     sky(t, mood);
     if (focusing) dawn(focusPct());
-    backdrop(0, mood); ground(0, mood);
+    backdrop(0, mood);
+    campShelter(sc, mood, t);
+    ground(0, mood);
+    campProps(sc, t);
     const list = [];
     const tents = 1 + (b.tent || 0);
     const cols = ['#5a6a3a', '#6a5a3a', '#3a5a6a', '#7a4a3a'];
     const lights = run ? (run.lights || 0) : 0;
-    for (let i = 0; i < tents; i++) list.push({ y: GY - 6, d: () => tent(6 + i * 27, GY - 4, cols[i % 4], lights > i) });
+    // 帐篷靠栖身建筑一侧，火堆在中央空地
+    for (let i = 0; i < tents; i++) list.push({ y: GY - 6, d: () => tent(10 + i * 26, GY - 2, cols[i % 4], lights > i) });
     if (b.garden) list.push({ y: GY + 22, d: () => garden(10, GY + 22, b.garden, t) });
     if (b.tower) list.push({ y: GY - 2, d: () => tower(236, GY, b.tower, t) });
+    if (b.bed) list.push({ y: GY + 16, d: () => { rect(34, GY + 14, 18, 4, '#4a3a28'); rect(36, GY + 12, 14, 3, '#6a5a48'); rect(38, GY + 11, 6, 2, '#c0b090'); } });
+    if (b.radio) list.push({ y: GY - 4, d: () => { rect(214, GY - 8, 10, 6, '#3a3a40'); rect(216, GY - 14, 1, 6, '#8a8a90'); rect(215, GY - 15, 3, 2, '#c0c0a0'); } });
     const hp = run ? run.wallHp / G.Run.wallMax() : 1;
     list.push({ y: GY + 1, d: () => wallSprite(262, GY + 4, b.wall || 0, hp) });
     list.push({ y: GY + 8, d: () => fire(168, GY + 8, t, mood === 'alarm') });
