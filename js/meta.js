@@ -79,6 +79,25 @@
     return D.MOOD.content;
   };
 
+  // 奇遇：隔较久才触发（至少隔 2 天）；荒废→坏事，勤学→好事（同日判定固定，避免反复刷新赌博）
+  M.encounterReady = function () {
+    const pulse = M.studyPulse();
+    const last = m().lastEncounter || '';
+    const day = U.dayKey();
+    let since = 99;
+    if (last) {
+      const a = new Date(last + 'T12:00:00'), b = new Date(day + 'T12:00:00');
+      since = Math.max(0, Math.round((b - a) / 86400000));
+    }
+    if (since < 2) return false;
+    const roll = (U.hash(day + '|' + last + '|' + pulse.gap + '|' + pulse.yMin) % 100) / 100;
+    if (pulse.gap >= 3) return true;
+    if (pulse.gap >= 2) return roll < 0.78;
+    if (pulse.gap <= 1 && pulse.yMin >= 40 && since >= 3) return roll < 0.58;
+    if (pulse.streak >= 3 && since >= 3) return roll < 0.42;
+    return false;
+  };
+
   // 文明火种柜
   M.addSpark = function (kind, label, rare) {
     const meta = m();

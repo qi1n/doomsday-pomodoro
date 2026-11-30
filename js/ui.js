@@ -284,9 +284,11 @@
     const daily = G.Meta.dailyProgress();
     const w = r.weather;
     let html = '';
+    R().rollEncounter();
     R().rollMorning();
+    syncEncounter();
     const morn = r.morning;
-    if (morn && !morn.dismissed) {
+    if (morn && !morn.dismissed && morn.id !== 'skip') {
       html += '<section class="card morning-card">' + head(morn.icon + ' ' + esc(morn.title), 'MORNING') +
         '<p class="story-text">' + esc(morn.text) + '</p>' +
         (morn.result ? '<p class="amber">' + esc(morn.result) + '</p>' : '') +
@@ -612,6 +614,7 @@
       '<span>环境音音量</span><select data-c="set" data-v="ambVol">' + [[1, '小'], [2, '中'], [3, '大']].map(v => '<option value="' + v[0] + '"' + (s.ambVol === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select>' +
       '<span>在岗抽查</span><select data-c="setStr" data-v="presence">' + [['off', '关闭'], ['soft', '温和：每 25 分钟 1 次'], ['strict', '严格：每 12 分钟 1 次']].map(v => '<option value="' + v[0] + '"' + (s.presence === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select></div>' +
       '<p class="tiny dim">在岗抽查：专注中途会随机亮起一个「我在」按钮（有提示音和桌面通知），5 分钟内点一下就行。没应答的那部分时间不计入学习记录，今日连击也会中断。暂停累计超过 30 分钟，这一钟作废。</p>' +
+      '<p class="tiny dim">全屏奇遇会按「距上次学习隔了多久」触发：勤学多好运，荒废多坏运。日后可能加入摄像头姿势检测，判断你是否真的在学——现在先用专注记录与抽查。</p>' +
       tog('ritual', '开始前的 3 秒仪式（倒数、坐下、点灯）') + tog('calm', '专注时自动隐藏界面（动一下鼠标就会出现）') +
       tog('requireGoal', '开始专注前必须写小目标') +
       tog('recall', '有到期知识卡时，开钟前先提示复习') +
@@ -724,6 +727,7 @@
     UI.updateTimer();
     UI.stageHud();
     UI.presence();
+    syncEncounter();
     S().save();
   };
 
@@ -937,6 +941,27 @@
   A.build = v => R().build(v);
   A.repair = () => R().repairWall();
   A.dismissMorning = () => R().dismissMorning();
+  A.dismissEncounter = () => R().dismissEncounter();
+
+  function syncEncounter() {
+    const el = $('encounter'), r = run();
+    if (!el) return;
+    const enc = r && r.encounter && !r.encounter.dismissed ? r.encounter : null;
+    if (!enc) {
+      el.classList.add('hidden');
+      document.body.classList.remove('encounter-on');
+      return;
+    }
+    el.classList.remove('hidden');
+    document.body.classList.add('encounter-on');
+    const bg = $('encBg');
+    if (bg) bg.style.backgroundImage = 'url("' + enc.img + '?v=1")';
+    const tag = $('encTag');
+    if (tag) { tag.textContent = enc.tone === 'good' ? '难得的好运' : '不好的一天'; tag.className = 'enc-tag ' + (enc.tone || 'bad'); }
+    if ($('encTitle')) $('encTitle').textContent = enc.title;
+    if ($('encText')) $('encText').textContent = enc.text;
+    if ($('encResult')) $('encResult').textContent = enc.result || '';
+  }
   A.recruit = () => R().recruit();
   A.recruitPick = v => R().recruitPick(v);
   A.setupLen = v => { S().ui.setup.length = Number(v); UI.render(); };

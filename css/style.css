@@ -483,6 +483,55 @@ button.hero-mini:hover:not(:disabled) { border-color: var(--line); }
 .spinner { width: 28px; height: 28px; margin: 14px auto; border: 4px solid var(--line); border-top-color: var(--purple); animation: spin 1s steps(8) infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* This War of Mine 风格全屏奇遇壁纸 */
+.encounter {
+  position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center;
+  padding: 0; pointer-events: auto;
+}
+.encounter.hidden { display: none !important; }
+.enc-bg {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center; background-color: #0a0c0b;
+  filter: saturate(0.75) contrast(1.05);
+  transform: scale(1.02);
+  animation: encIn 1.1s ease-out;
+}
+.enc-veil {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(6,8,7,.15) 0%, rgba(6,8,7,.35) 40%, rgba(6,8,7,.92) 78%, #070908 100%);
+}
+.enc-panel {
+  position: relative; z-index: 1; width: min(560px, 92vw); margin-bottom: 7vh;
+  padding: 22px 24px 18px; color: #d8e0d4;
+  animation: encPanel 0.7s ease-out 0.25s both;
+}
+.enc-tag {
+  display: inline-block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 2px 8px; border: 1px solid rgba(200,210,190,.35); color: #a8b8a0; margin-bottom: 10px;
+}
+.enc-tag.good { border-color: rgba(143,212,111,.45); color: #8fd46f; }
+.enc-tag.bad { border-color: rgba(224,106,85,.5); color: #e06a55; }
+.enc-panel h2 {
+  margin: 0 0 12px; font-size: clamp(22px, 4vw, 34px); font-weight: 600; line-height: 1.25;
+  color: #f0f4ea; text-shadow: 0 2px 18px rgba(0,0,0,.7);
+}
+.enc-text {
+  margin: 0 0 14px; white-space: pre-wrap; font-size: 15px; line-height: 1.75;
+  color: #c4d0c0; text-shadow: 0 1px 8px rgba(0,0,0,.6); max-height: 32vh; overflow: auto;
+}
+.enc-result {
+  margin: 0 0 16px; font-size: 14px; color: #e8b860;
+  text-shadow: 0 1px 6px rgba(0,0,0,.5);
+}
+.enc-hint { margin: 12px 0 0; }
+body.encounter-on .hud-top,
+body.encounter-on .dock,
+body.encounter-on .drawer,
+body.encounter-on .story-wrap,
+body.encounter-on .sheet { visibility: hidden; }
+@keyframes encIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: scale(1.02); } }
+@keyframes encPanel { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+
 @media (max-width: 1440px) {
   .hud-btn span { display: none; }
 }

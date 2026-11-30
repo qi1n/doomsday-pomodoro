@@ -11,7 +11,7 @@
       settings: { focus: 25, short: 5, long: 15, sound: true, voice: true, notify: false, strict: false, debug: false, speed: 1,
         ritual: true, calm: true, ambient: 'fire', ambVol: 2, presence: 'soft', recall: true, requireGoal: false, weekGoal: 600 },
       focusLog: [], combo: { day: '', n: 0 },
-      nohitN: 0, tickets: 0, redeemed: [], weekReport: '', albums: [], sparks: [], crates: 0, daily: null,
+      nohitN: 0, tickets: 0, redeemed: [], weekReport: '', albums: [], sparks: [], crates: 0, daily: null, lastEncounter: '',
       coupons: [
         { id: 'c1', name: '🧋 一杯奶茶', cost: 4 },
         { id: 'c2', name: '📺 看一集剧', cost: 3 },

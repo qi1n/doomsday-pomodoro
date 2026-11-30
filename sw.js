@@ -1,8 +1,10 @@
-const CACHE = 'doomsday-pomo-v4-1';
+const CACHE = 'doomsday-pomo-v4-2';
 const FILES = [
   './', './index.html', './css/style.css', './icon.svg', './manifest.webmanifest',
   './js/util.js', './js/data.js', './js/story.js', './js/pixel.js', './js/store.js', './js/meta.js', './js/cards.js', './js/ai.js',
   './js/combat.js', './js/run.js', './js/scene.js', './js/ui.js', './js/main.js',
+  './img/enc/enc-sick.jpg', './img/enc/enc-mold.jpg', './img/enc/enc-rats.jpg',
+  './img/enc/enc-neighbor.jpg', './img/enc/enc-biscuit.jpg', './img/enc/enc-empty.jpg',
 ];
 
 self.addEventListener('install', e => {

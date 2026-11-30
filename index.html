@@ -23,6 +23,18 @@
   <main id="main" class="dock"></main>
   <aside class="drawer" id="side"></aside>
   <div class="ritual hidden" id="ritual" data-a="ritualSkip"></div>
+  <div class="encounter hidden" id="encounter" aria-live="polite">
+    <div class="enc-bg" id="encBg"></div>
+    <div class="enc-veil"></div>
+    <div class="enc-panel">
+      <small class="enc-tag" id="encTag">奇遇</small>
+      <h2 id="encTitle"></h2>
+      <p class="enc-text" id="encText"></p>
+      <p class="enc-result" id="encResult"></p>
+      <button class="primary big" data-a="dismissEncounter">……继续活下去</button>
+      <p class="enc-hint tiny dim">学习会改变营地里发生的事。隔得越久，世界越不客气。</p>
+    </div>
+  </div>
   <button class="presence hidden" id="presence" data-a="confirm"></button>
   <section class="sheet hidden" id="sheet"><div class="sheet-head"><h2 id="sheetTitle"></h2><button class="ghost sheet-x" data-a="tab" data-v="camp" title="回到画面（Esc）">✕ 返回</button></div><div id="sheetBody"></div></section>
 </div>

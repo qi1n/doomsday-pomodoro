@@ -160,16 +160,53 @@
       if ((r.meds || 0) > 0) { r.meds--; return G.Run.heroDef(h.id).name + '发烧了，用掉 1 药品压住；生命仍受损。'; }
       return (h.id === 'you' ? '你' : G.Run.heroDef(h.id).name) + '发烧了，没药，硬扛（生命下降）。';
     } },
-    { id: 'abduct', icon: '😨', title: '空了一张床', text: '天亮清点人数时，少了一个人。门外有拖拽的痕迹，和几片不该出现在营地里的布料。', w: 10, when: (s, r) => s.gap >= 2 && r.team.filter(h => h.id !== 'you' && !h.injured).length >= 1 && !r.abducted, apply: r => {
-      const mate = G.U.pick(r.team.filter(h => h.id !== 'you' && !h.injured));
-      const d = G.Run.heroDef(mate.id);
-      r.abducted = { id: mate.id, uid: mate.uid, lv: mate.lv, xp: mate.xp, name: d.name };
-      r.team = r.team.filter(h => h.uid !== mate.uid);
-      r.hope = Math.max(0, r.hope - 1);
-      return d.name + ' 被丧尸掳走了。希望 -1。远征里会出现「追踪踪迹」。';
-    } },
     { id: 'theft', icon: '🐀', title: '粮袋被咬穿', text: '不是人偷的——是饿坏了的东西从墙缝钻进来。', w: 14, when: s => s.yMin < 15, apply: r => { const n = Math.min(r.food, 5 + (s.gap > 1 ? 3 : 0)); r.food -= n; return '食物 -' + n; } },
     { id: 'grey', icon: '🌫', title: '普通的一天', text: '没有喜讯，也没有噩耗。在战争里，这就算运气。', w: 18, when: () => true, apply: () => '你把水壶灌满，继续活下去。' },
+  ];
+
+  // 全屏奇遇：隔较久才触发；学得多→好事，荒废几天→坏事（This War of Mine 写实壁纸）
+  D.ENCOUNTERS = [
+    { id: 'neighbor', tone: 'good', img: 'img/enc/enc-neighbor.jpg', title: '门口有人敲门',
+      text: '不是丧尸的撞法。是短促的、还懂礼貌的两下。\n\n邻居把一篮菜塞进来，自己先退了半步：「我家孩子说……你们夜里还在看书。这些，分一点。」',
+      w: 24, when: s => s.gap <= 1 && s.yMin >= 40,
+      apply: r => { r.food += 8; return '邻居送来的菜：食物 +8'; } },
+    { id: 'biscuit', tone: 'good', img: 'img/enc/enc-biscuit.jpg', title: '快过期的饼干',
+      text: '废墟货架底层压着一盒饼干，日期模糊，但铝箔还密封。\n\n有人说「别吃」，有人说「过期也比饿强」。你想起昨天背过的保质与储存——至少知道怎么判断它还能不能碰。',
+      w: 20, when: s => s.gap <= 1 && (s.yMin >= 25 || s.yGoals >= 1),
+      apply: r => { r.food += 5; r.sp += 4; return '饼干入袋：食物 +5 · SP +4'; } },
+    { id: 'warmth', tone: 'good', img: 'img/enc/enc-neighbor.jpg', title: '有人把火拨旺了',
+      text: '你趴桌睡着前，有人把毯子盖到你肩上。早晨锅里多了一勺粥。\n\n「你学，我们守。」——就这一句。',
+      w: 14, when: s => s.streak >= 3 || s.yMin >= 60,
+      apply: r => { G.Run.healAll(0.12); r.sp += 5; return '士气回升：全队回复 12% · SP +5'; } },
+    { id: 'sick', tone: 'bad', img: 'img/enc/enc-sick.jpg', title: '有人烧得起不来',
+      text: '床板吱呀一声。那个人脸色发白，额头烫得吓人。\n\n战争里生病，往往不是因为病毒——是因为太久没人把该做的事做完：轮班、清洁、读懂药瓶上的字。',
+      w: 22, when: s => s.gap >= 2,
+      apply: r => {
+        const h = r.team.find(x => x.id !== 'you' && !x.injured) || r.team[0];
+        if (!h) return '虚惊一场。';
+        h.hp = Math.max(1, Math.round(h.hp * 0.55));
+        if ((r.meds || 0) > 0) { r.meds--; return (h.id === 'you' ? '你' : G.Run.heroDef(h.id).name) + '高烧，耗 1 药品压住，生命仍大减。'; }
+        return (h.id === 'you' ? '你' : G.Run.heroDef(h.id).name) + '高烧，没药，硬扛。';
+      } },
+    { id: 'mold', tone: 'bad', img: 'img/enc/enc-mold.jpg', title: '菜发霉了',
+      text: '木箱里那点青菜已经长出灰绿的毛。气味先到，画面后到。\n\n你本来可以更早处理它们——如果那天不是把时间耗在别的地方。',
+      w: 18, when: s => s.gap >= 2 || s.yMin < 10,
+      apply: r => { const lost = Math.min(r.food, 6 + Math.min(6, G.Meta.studyPulse().gap)); r.food -= lost; return '霉掉的口粮：食物 -' + lost; } },
+    { id: 'rats', tone: 'bad', img: 'img/enc/enc-rats.jpg', title: '老鼠先到了',
+      text: '夜里有细碎的声音。天亮时，粮袋破了，地面全是爪印。\n\n老鼠不怕空屋子——它们怕的是有人一直守着、一直收拾、一直在。',
+      w: 18, when: s => s.gap >= 2,
+      apply: r => { const lost = Math.min(r.food, 8); r.food -= lost; return '被啃的储备：食物 -' + lost; } },
+    { id: 'empty', tone: 'bad', img: 'img/enc/enc-empty.jpg', title: '空了一张床',
+      text: '毯子还在，人却不在了。门半敞着，雾往里灌。\n\n地上有拖痕。有人没能等到你把该学的学完、把该守的守住。',
+      w: 12, when: (s, r) => s.gap >= 3 && r.team.filter(h => h.id !== 'you' && !h.injured).length >= 1 && !r.abducted,
+      apply: r => {
+        const mate = G.U.pick(r.team.filter(h => h.id !== 'you' && !h.injured));
+        const d = G.Run.heroDef(mate.id);
+        r.abducted = { id: mate.id, uid: mate.uid, lv: mate.lv, xp: mate.xp, name: d.name };
+        r.team = r.team.filter(h => h.uid !== mate.uid);
+        r.hope = Math.max(0, r.hope - 1);
+        return d.name + ' 失踪了。希望 -1。远征可追踪踪迹。';
+      } },
   ];
 
   D.MOOD = {

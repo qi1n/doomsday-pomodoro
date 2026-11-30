@@ -157,7 +157,7 @@
       sp: 16, food: 22 + 12 * (t.food || 0), ammo: 12 + 10 * (t.ammo || 0), scrap: 6 + 8 * (t.scrap || 0), meds: 2,
       hope: 0, team: [], relics: [], buildings: { tent: 0, bed: 0, wall: t.wall ? 1 : 0, garden: 0, filter: 0, bench: 0, clinic: 0, tower: 0, radio: 0 },
       wallHp: 0, atkBonus: 0, weaponBuys: 0, log: [], stats: { kills: 0, battles: 0, waves: 0, focusMin: 0 },
-      morning: null, abducted: null,
+      morning: null, encounter: null, abducted: null,
       node: null, map: null, threat: null, reward: null, breakOver: false, seen: [], recruit: null,
       lights: 0, pages: 0, weather: null, quest: null,
     };
@@ -172,21 +172,57 @@
     R.log(ch.sub + '「' + ch.name + '」开始：' + length + ' 个番茄钟的远征');
     R.log(r.weather.icon + ' 今夜天气：' + r.weather.name + '——' + r.weather.flavor);
     G.Meta.ensureDaily();
-    R.rollMorning(true);
+    R.rollEncounter();
+    if (!(r.encounter && !r.encounter.dismissed)) R.rollMorning(true);
     G.S.ui.setup = null;
     ui().render();
   };
 
-  // ---------- 早晨事件（This War of Mine 式：世界对懈怠很残酷） ----------
+  // ---------- 全屏奇遇（隔很久；学习好坏决定基调） ----------
+  R.rollEncounter = function (force) {
+    const r = run(); if (!r) return null;
+    const day = U.dayKey();
+    if (r.encounter && r.encounter.day === day) return r.encounter;
+    if (!force && !G.Meta.encounterReady()) return null;
+    const pulse = G.Meta.studyPulse();
+    const good = pulse.gap <= 1 && (pulse.yMin >= 25 || pulse.streak >= 3);
+    let pool = D.ENCOUNTERS.filter(e => (!e.when || e.when(pulse, r)) && (good ? e.tone === 'good' : e.tone === 'bad'));
+    if (!pool.length) pool = D.ENCOUNTERS.filter(e => !e.when || e.when(pulse, r));
+    if (!pool.length) return null;
+    const pick = U.weighted(pool.map(e => ({ k: e, w: e.w }))).k;
+    let result = '';
+    try { result = pick.apply(r, pulse) || ''; } catch (err) { console.warn('encounter', err); result = '虚惊一场。'; }
+    meta().lastEncounter = day;
+    r.encounter = {
+      day, id: pick.id, tone: pick.tone, img: pick.img,
+      title: pick.title, text: R.storyText(pick.text), result, dismissed: false,
+    };
+    // 有全屏奇遇时，早晨小卡片不再叠一层
+    r.morning = { day, id: 'skip', dismissed: true };
+    R.log((pick.tone === 'good' ? '✦' : '☠') + ' 奇遇：' + pick.title + (result ? '——' + result : ''));
+    G.S.save && G.S.save();
+    return r.encounter;
+  };
+  R.dismissEncounter = function () {
+    const r = run(); if (!r || !r.encounter) return;
+    r.encounter.dismissed = true;
+    ui().render();
+  };
+
+  // ---------- 早晨事件（轻量日常；重大事件交给全屏奇遇） ----------
   R.rollMorning = function (force) {
     const r = run(); if (!r) return null;
     const day = U.dayKey();
     if (!force && r.morning && r.morning.day === day) return r.morning;
+    if (r.encounter && r.encounter.day === day && !r.encounter.dismissed) {
+      r.morning = { day, id: 'skip', dismissed: true };
+      return r.morning;
+    }
     const pulse = G.Meta.studyPulse();
     const radio = r.buildings.radio || 0;
     const pool = D.MORNING.filter(e => {
       if (e.when && !e.when(pulse, r)) return false;
-      if (radio && (e.id === 'abduct' || e.id === 'rust') && U.chance(0.35 * radio)) return false;
+      if (radio && e.id === 'rust' && U.chance(0.35 * radio)) return false;
       return true;
     });
     const pick = U.weighted((pool.length ? pool : D.MORNING).map(e => ({ k: e, w: e.w }))).k;
