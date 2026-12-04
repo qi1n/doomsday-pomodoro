@@ -67,25 +67,25 @@
   D.ROLE_NAMES = { gunner: '枪手', hunter: '弓手', medic: '医疗', brawler: '格斗', tank: '坦克', engineer: '工程', support: '辅助', you: '主角' };
 
   D.ENEMIES = {
-    walker: { name: '游荡者', hp: 38, atk: 4, def: 1, spd: 7, cost: 8, from: 0 },
-    runner: { name: '奔跑者', hp: 28, atk: 5, def: 0, spd: 14, cost: 9, from: 1 },
-    spitter: { name: '吐酸者', hp: 30, atk: 5, def: 0, spd: 9, cost: 11, from: 2, ranged: true },
-    bloater: { name: '胖子', hp: 55, atk: 3, def: 1, spd: 5, cost: 12, from: 3, explode: 8 },
-    brute: { name: '屠夫', hp: 90, atk: 9, def: 3, spd: 6, cost: 22, from: 4 },
-    nurse: { name: '护士', hp: 34, atk: 3, def: 0, spd: 10, cost: 12, from: 1, healer: true },
-    riot: { name: '防暴丧尸', hp: 52, atk: 5, def: 5, spd: 6, cost: 16, from: 2 },
-    crow: { name: '乌鸦', hp: 22, atk: 4, def: 0, spd: 17, cost: 7, from: 0, fly: true },
-    diver: { name: '水鬼', hp: 58, atk: 7, def: 2, spd: 7, cost: 18, from: 3, drain: 0.4 },
-    soldier: { name: '败军残兵', hp: 48, atk: 6, def: 3, spd: 8, cost: 15, from: 1 },
-    wolf: { name: '野狼', hp: 36, atk: 7, def: 0, spd: 16, cost: 12, from: 1 },
-    plant: { name: '藤蔓尸', hp: 44, atk: 5, def: 2, spd: 6, cost: 14, from: 2, healer: true },
-    color: { name: '星之彩', hp: 40, atk: 6, def: 0, spd: 11, cost: 16, from: 2, ranged: true, fly: true, drain: 0.35 },
-    boss: { name: '变异母体', hp: 380, atk: 13, def: 3, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, summon: ['walker', 'runner'] } },
-    doctor: { name: '白衣主任', hp: 360, atk: 12, def: 4, spd: 9, cost: 999, from: 99, boss: { every: 3, aoe: 0.45, selfHeal: 0.05, summon: ['nurse', 'nurse'] } },
-    maw: { name: '深海巨口', hp: 420, atk: 14, def: 3, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.6, summon: ['crow', 'crow', 'diver'] } },
-    colonel: { name: '败军司令', hp: 400, atk: 14, def: 5, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.5, summon: ['soldier', 'soldier'] } },
-    root: { name: '祭坛树心', hp: 440, atk: 13, def: 4, spd: 6, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, selfHeal: 0.04, summon: ['plant', 'wolf'] } },
-    cthulhu: { name: '不可名状者', hp: 480, atk: 15, def: 4, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.65, summon: ['color', 'color', 'diver'] } },
+    walker: { name: '游荡者', hp: 48, atk: 5, def: 1, spd: 7, cost: 8, from: 0 },
+    runner: { name: '奔跑者', hp: 36, atk: 6, def: 0, spd: 14, cost: 9, from: 1 },
+    spitter: { name: '吐酸者', hp: 38, atk: 6, def: 0, spd: 9, cost: 11, from: 2, ranged: true },
+    bloater: { name: '胖子', hp: 72, atk: 4, def: 2, spd: 5, cost: 12, from: 3, explode: 10 },
+    brute: { name: '屠夫', hp: 115, atk: 11, def: 3, spd: 6, cost: 22, from: 4 },
+    nurse: { name: '护士', hp: 42, atk: 4, def: 0, spd: 10, cost: 12, from: 1, healer: true },
+    riot: { name: '防暴丧尸', hp: 68, atk: 6, def: 6, spd: 6, cost: 16, from: 2 },
+    crow: { name: '乌鸦', hp: 28, atk: 5, def: 0, spd: 17, cost: 7, from: 0, fly: true },
+    diver: { name: '水鬼', hp: 74, atk: 8, def: 2, spd: 7, cost: 18, from: 3, drain: 0.45 },
+    soldier: { name: '败军残兵', hp: 60, atk: 7, def: 3, spd: 8, cost: 15, from: 1 },
+    wolf: { name: '野狼', hp: 44, atk: 8, def: 0, spd: 16, cost: 12, from: 1 },
+    plant: { name: '藤蔓尸', hp: 56, atk: 6, def: 2, spd: 6, cost: 14, from: 2, healer: true },
+    color: { name: '星之彩', hp: 52, atk: 7, def: 0, spd: 11, cost: 16, from: 2, ranged: true, fly: true, drain: 0.4 },
+    boss: { name: '变异母体', hp: 460, atk: 15, def: 3, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, summon: ['walker', 'runner'] } },
+    doctor: { name: '白衣主任', hp: 440, atk: 14, def: 4, spd: 9, cost: 999, from: 99, boss: { every: 3, aoe: 0.45, selfHeal: 0.05, summon: ['nurse', 'nurse'] } },
+    maw: { name: '深海巨口', hp: 520, atk: 16, def: 3, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.6, summon: ['crow', 'crow', 'diver'] } },
+    colonel: { name: '败军司令', hp: 500, atk: 16, def: 5, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.5, summon: ['soldier', 'soldier'] } },
+    root: { name: '祭坛树心', hp: 540, atk: 15, def: 4, spd: 6, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, selfHeal: 0.04, summon: ['plant', 'wolf'] } },
+    cthulhu: { name: '不可名状者', hp: 600, atk: 17, def: 4, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.65, summon: ['color', 'color', 'diver'] } },
   };
 
   D.RELICS = {
@@ -139,14 +139,14 @@
     { kind: 'job', id: 'bench', icon: '🔩', name: '工作台复装', hot: 'tools', desc: '手工压几发，很慢。', build: 'bench', hideTech: 'tools', broke: '材料不够', cost: { scrap: 2 }, fx: [{ giveLv: { key: 'ammo', n: 2, build: 'bench' } }], text: o => '一发一发压出来的。\n\n弹药 +' + o.n + '。' },
     { kind: 'job', id: 'clinic', icon: '🏥', name: '医务室包扎', hot: 'clinic', desc: '花一瓶药，让伤员撑过下一夜。', build: 'clinic', broke: '没有药品', cost: { meds: 1 }, fx: [{ heal: 0.28 }, { clearInjury: 1 }], text: () => '药不多，先用在最撑不住的人身上。\n\n全队回复 28%，重伤归队。' },
 
-    { kind: 'tech', id: 'boards', icon: '🪟', name: '封窗', hot: 'win', floor: '一楼', min: 25, cost: { scrap: 4 }, desc: '木板钉上破窗。寒夜少烧 1 份燃料。', craft: { name: '木柴', cost: { scrap: 1 }, give: { fuel: 2 }, text: '把拆下的板边劈成柴。' } },
-    { kind: 'tech', id: 'cabinet', icon: '🗄', name: '木柜', hot: 'upcabinet', floor: '二楼', min: 50, cost: { scrap: 6 }, desc: '口粮上锁。每钟少吃 1（至少仍吃 1），立刻食物 +4。', onInstall: [{ give: { food: 4 } }], craft: { name: '密封口粮', cost: { food: 1 }, give: { food: 3 }, text: '柜里分装好，少浪费一点。' } },
-    { kind: 'tech', id: 'door', icon: '🚪', name: '铁门', hot: 'door', floor: '一楼', min: 90, cost: { scrap: 8 }, desc: '门能从里面闩死。每钟围墙多回一点，门外的东西更难贴上来。', onInstall: [{ wallFlat: 12 }], craft: { name: '门闩', cost: { scrap: 2 }, give: { scrap: 0 }, heal: 0, wall: 8, text: '把闩重新楔紧。' } },
-    { kind: 'tech', id: 'bunk', icon: '🛏', name: '床架', hot: 'bunk', floor: '二楼', min: 140, cost: { scrap: 8 }, desc: '二楼换成真正的床。每钟全队额外回复 4%。', craft: { name: '厚毯子', cost: { scrap: 1 }, give: {}, heal: 0.08, text: '学习间隙把毯子补好，人暖和一点。' } },
-    { kind: 'tech', id: 'hearth', icon: '🔥', name: '壁炉', hot: 'stove', floor: '一楼', min: 200, cost: { scrap: 10 }, desc: '一楼砌出炉膛。燃料需求再 -1，立刻燃料 +2。', onInstall: [{ give: { fuel: 2 } }], craft: { name: '一锅汤', cost: { food: 1, fuel: 1 }, give: { food: 4 }, text: '炉上炖着，比干啃强。' } },
-    { kind: 'tech', id: 'shelf', icon: '📚', name: '书架', hot: 'shelf', floor: '阁楼', min: 280, cost: { scrap: 6 }, desc: '阁楼放得下笔记。每次专注额外 +3 SP。', craft: { name: '手抄笔记', cost: {}, give: { sp: 8 }, text: '边学边抄一页，比只看记得住。' } },
-    { kind: 'tech', id: 'tools', icon: '🔧', name: '工具墙', hot: 'tools', floor: '一楼', min: 360, cost: { scrap: 12 }, desc: '锤子钉子挂上墙。每钟 +1 材料，修墙更省。', craft: { name: '复装弹', cost: { scrap: 2 }, give: { ammo: 4 }, text: '工作台上慢慢压了几发。' } },
-    { kind: 'tech', id: 'watch', icon: '👁', name: '瞭望窗', hot: 'watch', floor: '阁楼', min: 480, cost: { scrap: 10 }, desc: '阁楼留一条能观察的窗。尸群被挡在更外面。', craft: { name: '夜巡记录', cost: {}, give: { sp: 4 }, hope: 1, text: '从阁楼看了一圈，心里有数一点。' } },
+    { kind: 'tech', id: 'boards', icon: '🪟', name: '封窗', hot: 'win', floor: '一楼', min: 30, cost: { scrap: 5 }, desc: '木板钉上破窗。寒夜少烧 1 份燃料。', craft: { name: '木柴', cost: { scrap: 1 }, give: { fuel: 2 }, text: '把拆下的板边劈成柴。' } },
+    { kind: 'tech', id: 'cabinet', icon: '🗄', name: '木柜', hot: 'upcabinet', floor: '二楼', min: 70, cost: { scrap: 7 }, desc: '口粮上锁。每钟少吃 1（至少仍吃 1），立刻食物 +4。', onInstall: [{ give: { food: 4 } }], craft: { name: '密封口粮', cost: { food: 1 }, give: { food: 3 }, text: '柜里分装好，少浪费一点。' } },
+    { kind: 'tech', id: 'door', icon: '🚪', name: '铁门', hot: 'door', floor: '一楼', min: 120, cost: { scrap: 10 }, desc: '门能从里面闩死。每钟围墙多回一点，门外的东西更难贴上来。', onInstall: [{ wallFlat: 12 }], craft: { name: '门闩', cost: { scrap: 2 }, give: { scrap: 0 }, heal: 0, wall: 8, text: '把闩重新楔紧。' } },
+    { kind: 'tech', id: 'bunk', icon: '🛏', name: '床架', hot: 'bunk', floor: '二楼', min: 180, cost: { scrap: 10 }, desc: '二楼换成真正的床。每钟全队额外回复 4%。', craft: { name: '厚毯子', cost: { scrap: 1 }, give: {}, heal: 0.08, text: '学习间隙把毯子补好，人暖和一点。' } },
+    { kind: 'tech', id: 'hearth', icon: '🔥', name: '壁炉', hot: 'stove', floor: '一楼', min: 260, cost: { scrap: 12 }, desc: '一楼砌出炉膛。燃料需求再 -1，立刻燃料 +2。', onInstall: [{ give: { fuel: 2 } }], craft: { name: '一锅汤', cost: { food: 1, fuel: 1 }, give: { food: 4 }, text: '炉上炖着，比干啃强。' } },
+    { kind: 'tech', id: 'shelf', icon: '📚', name: '书架', hot: 'shelf', floor: '阁楼', min: 340, cost: { scrap: 8 }, desc: '阁楼放得下笔记。每次专注额外 +3 SP。', craft: { name: '手抄笔记', cost: {}, give: { sp: 8 }, text: '边学边抄一页，比只看记得住。' } },
+    { kind: 'tech', id: 'tools', icon: '🔧', name: '工具墙', hot: 'tools', floor: '一楼', min: 420, cost: { scrap: 14 }, desc: '锤子钉子挂上墙。每钟 +1 材料，修墙更省。', craft: { name: '复装弹', cost: { scrap: 2 }, give: { ammo: 4 }, text: '工作台上慢慢压了几发。' } },
+    { kind: 'tech', id: 'watch', icon: '👁', name: '瞭望窗', hot: 'watch', floor: '阁楼', min: 560, cost: { scrap: 12 }, desc: '阁楼留一条能观察的窗。尸群被挡在更外面。', craft: { name: '夜巡记录', cost: {}, give: { sp: 4 }, hope: 1, text: '从阁楼看了一圈，心里有数一点。' } },
 
     { kind: 'build', id: 'tent', icon: '⛺', name: '帐篷', hot: 'tent', desc: lv => '小队容量 +1（当前 +' + lv + '）', levels: [{ scrap: 12, food: 12 }, { scrap: 24, food: 18 }, { scrap: 40, food: 24 }] },
     { kind: 'build', id: 'bed', icon: '🛏', name: '通铺', hot: 'bed', desc: lv => '休息质量提升；每钟全队回复 ' + (3 * Math.max(1, lv)) + '%', levels: [{ scrap: 10, food: 6 }, { scrap: 18, food: 10 }, { scrap: 28, food: 14 }] },
@@ -168,24 +168,26 @@
   });
 
   D.SHOP = [
-    { key: 'food', name: '压缩食物包', desc: '食物 +8', price: 22 },
-    { key: 'fuel', name: '一捆柴火', desc: '燃料 +5', price: 18 },
-    { key: 'ammo', name: '弹药箱', desc: '弹药 +6', price: 24 },
-    { key: 'scrap', name: '建材包', desc: '材料 +6', price: 24 },
-    { key: 'meds', name: '药品箱', desc: '药品 +2', price: 28 },
-    { key: 'medkit', name: '急救箱', desc: '消耗 2 药品：全队回复 50%，重伤归队', price: 22 },
-    { key: 'weapon', name: '武器改良', desc: '全队攻击 +1（可叠加，越来越贵）', price: 55 },
-    { key: 'hope', name: '系统祝福', desc: '希望 +1（不超过上限）', price: 100 },
+    { key: 'food', name: '压缩食物包', desc: '食物 +8', price: 30 },
+    { key: 'fuel', name: '一捆柴火', desc: '燃料 +5', price: 26 },
+    { key: 'ammo', name: '弹药箱', desc: '弹药 +6', price: 34 },
+    { key: 'scrap', name: '建材包', desc: '材料 +6', price: 34 },
+    { key: 'meds', name: '药品箱', desc: '药品 +2', price: 38 },
+    { key: 'medkit', name: '急救箱', desc: '消耗 2 药品：全队回复 50%，重伤归队', price: 30 },
+    { key: 'weapon', name: '武器改良', desc: '全队攻击 +1（可叠加，越来越贵）', price: 70 },
+    { key: 'hope', name: '系统祝福', desc: '希望 +1（不超过上限）', price: 140 },
   ];
 
   // 探索分区：风险越高，搜刮越好，也越容易打起来
   D.ZONES = [
-    { id: 'flat', name: '居民楼', icon: '🏠', risk: 1, riskName: '相对安全', w: 26, fightChance: 0.22, loot: { food: [2, 5], scrap: [1, 3], ammo: [0, 1], meds: [0, 0], fuel: [0, 2] }, places: ['单元楼走廊', '被撬的防盗门', '天台水箱旁'] },
-    { id: 'mart', name: '超市废墟', icon: '🛒', risk: 2, riskName: '有风险', w: 20, fightChance: 0.45, loot: { food: [4, 9], scrap: [1, 3], ammo: [0, 2], meds: [0, 1], fuel: [0, 1] }, places: ['生鲜冷柜', '收银台后仓', '停车场入口'] },
-    { id: 'site', name: '工地', icon: '🚧', risk: 2, riskName: '有风险', w: 16, fightChance: 0.4, loot: { food: [0, 2], scrap: [4, 9], ammo: [0, 1], meds: [0, 0], fuel: [2, 5] }, places: ['脚手架底下', '材料堆', '工棚'] },
-    { id: 'clinic', name: '社区诊所', icon: '🏥', risk: 3, riskName: '危险', w: 14, fightChance: 0.55, loot: { food: [1, 3], scrap: [0, 2], ammo: [0, 1], meds: [1, 2], fuel: [0, 1] }, places: ['药房铁柜', '输液室', '值班室'] },
-    { id: 'depot', name: '军需外围', icon: '🪖', risk: 3, riskName: '危险', w: 12, fightChance: 0.62, loot: { food: [1, 3], scrap: [3, 7], ammo: [3, 7], meds: [0, 1], fuel: [1, 3] }, places: ['铁丝网缺口', '弹药箱残壳', '哨所'] },
-    { id: 'dark', name: '封锁巷弄', icon: '🌑', risk: 4, riskName: '极度危险', w: 8, fightChance: 0.78, loot: { food: [3, 7], scrap: [3, 7], ammo: [2, 5], meds: [0, 1], fuel: [1, 3] }, places: ['无灯巷口', '封死的地下通道', '涂鸦墙后'] },
+    { id: 'flat', name: '居民楼', icon: '🏠', risk: 1, riskName: '相对安全', w: 24, fightChance: 0.32, loot: { food: [1, 4], scrap: [1, 2], ammo: [0, 1], meds: [0, 0], fuel: [0, 1] }, places: ['单元楼走廊', '被撬的防盗门', '天台水箱旁'] },
+    { id: 'mart', name: '超市废墟', icon: '🛒', risk: 2, riskName: '有风险', w: 20, fightChance: 0.55, loot: { food: [3, 7], scrap: [1, 2], ammo: [0, 2], meds: [0, 1], fuel: [0, 1] }, places: ['生鲜冷柜', '收银台后仓', '停车场入口'] },
+    { id: 'site', name: '工地', icon: '🚧', risk: 2, riskName: '有风险', w: 16, fightChance: 0.5, loot: { food: [0, 2], scrap: [3, 7], ammo: [0, 1], meds: [0, 0], fuel: [1, 4] }, places: ['脚手架底下', '材料堆', '工棚'] },
+    { id: 'clinic', name: '社区诊所', icon: '🏥', risk: 3, riskName: '危险', w: 14, fightChance: 0.65, loot: { food: [1, 2], scrap: [0, 2], ammo: [0, 1], meds: [1, 2], fuel: [0, 1] }, places: ['药房铁柜', '输液室', '值班室'] },
+    { id: 'depot', name: '军需外围', icon: '🪖', risk: 3, riskName: '危险', w: 12, fightChance: 0.72, loot: { food: [1, 2], scrap: [2, 5], ammo: [2, 5], meds: [0, 1], fuel: [1, 2] }, places: ['铁丝网缺口', '弹药箱残壳', '哨所'] },
+    { id: 'dark', name: '封锁巷弄', icon: '🌑', risk: 4, riskName: '极度危险', w: 10, fightChance: 0.85, loot: { food: [2, 5], scrap: [2, 5], ammo: [1, 4], meds: [0, 1], fuel: [1, 2] }, places: ['无灯巷口', '封死的地下通道', '涂鸦墙后'] },
+    { id: 'schoolyard', name: '学校操场', icon: '🏫', risk: 2, riskName: '有风险', w: 12, fightChance: 0.48, loot: { food: [1, 3], scrap: [1, 4], ammo: [0, 2], meds: [0, 1], fuel: [0, 2] }, places: ['升旗台下', '体育馆侧门', '自行车棚'] },
+    { id: 'plant', name: '废弃厂房', icon: '🏭', risk: 3, riskName: '危险', w: 10, fightChance: 0.68, loot: { food: [0, 2], scrap: [4, 8], ammo: [1, 3], meds: [0, 0], fuel: [2, 5] }, places: ['传送带旁', '锅炉房', '装卸月台'] },
   ];
 
   // 早晨事件：与昨日学习状态挂钩（忽视学习 → 世界变残酷）
@@ -204,6 +206,11 @@
     } },
     { id: 'theft', icon: '🐀', title: '粮袋被咬穿', text: '不是人偷的——是饿坏了的东西从墙缝钻进来。', w: 14, when: s => s.yMin < 15, apply: r => { const n = Math.min(r.food, 5 + (s.gap > 1 ? 3 : 0)); r.food -= n; return '食物 -' + n; } },
     { id: 'grey', icon: '🌫', title: '普通的一天', text: '没有喜讯，也没有噩耗。在战争里，这就算运气。', w: 18, when: () => true, apply: () => '你把水壶灌满，继续活下去。' },
+    { id: 'siren', icon: '🚨', title: '远处又拉警报', text: '警笛断断续续。有人说那是诱饵，有人说真有活人在呼救。你们谁也没出门——但精神多耗了一截。', w: 14, when: s => s.gap >= 1, apply: (r, s) => { r.hope = Math.max(0, (r.hope || 0) - (s.gap >= 2 ? 1 : 0)); r.sp = Math.max(0, r.sp - 4); return s.gap >= 2 ? '希望 -1 · SP -4（听了一夜警报）' : 'SP -4（精神紧绷）'; } },
+    { id: 'leak', icon: '💧', title: '屋顶又漏了', text: '水滴在笔记本上。你拿盆去接，顺手把湿透的柴拨到一边。', w: 13, when: s => s.yMin < 30, apply: r => { r.fuel = Math.max(0, (r.fuel || 0) - 1); r.water = (r.water || 0) + 1; return '湿柴报废：燃料 -1，接了点雨水：水 +1'; } },
+    { id: 'quarrel', icon: '🗣', title: '屋里起了争执', text: '为了罐头怎么分，有人嗓门抬高了。你把昨天算过的配给账摊开——数字比嗓门管用。', w: 12, when: s => s.yMin >= 20 && s.gap <= 1, apply: r => { r.sp += 4; return '用账本压住火气：SP +4'; } },
+    { id: 'footprints', icon: '👣', title: '墙外有新脚印', text: '不是你们的尺码。围墙脚下泥里一串新鲜印子，到拐角就断了。', w: 12, when: s => s.gap >= 2, apply: r => { const lost = Math.max(4, Math.round(G.Run.wallMax() * 0.12)); r.wallHp = Math.max(0, r.wallHp - lost); return '夜里有人试探围墙：围墙 -' + lost; } },
+    { id: 'share_note', icon: '📎', title: '有人抄了你的笔记', text: '书桌多了一页工整的抄写。「你睡着了，我怕忘。」——署名是队友的字。', w: 10, when: s => s.yMin >= 35 || s.streak >= 2, apply: r => { r.ammo += 2; r.sp += 3; return '按笔记复装了两发：弹药 +2 · SP +3'; } },
   ];
 
   // 全屏奇遇：隔较久才触发；学得多→好事，荒废几天→坏事（This War of Mine 写实壁纸）
@@ -369,6 +376,55 @@
         r.team.forEach(h => { if (!h.injured) h.hp = Math.max(1, Math.round(h.hp * 0.92)); });
         return '虱蚤肆虐：全队轻微掉血，整夜没睡好';
       } },
+
+    { id: 'lesson', tone: 'good', img: 'img/enc/enc-books.jpg', title: '废墟里的小课堂',
+      text: '两个孩子蹲在水泥地上，用树枝写拼音。看见你，他们把本子往你手里一塞。\n\n「老师说……你会讲。」你讲了二十分钟。走时他们塞给你半块饼干。',
+      w: 13, when: s => s.gap <= 1 && (s.yMin >= 30 || s.yGoals >= 1),
+      apply: r => {
+        r.food += 3; r.sp += 8;
+        const hop = G.U.chance(0.4);
+        if (hop) r.hope = Math.min(G.Run.hopeMax(), (r.hope || 0) + 1);
+        return '小课堂：食物 +3 · SP +8' + (hop ? ' · 希望 +1' : '');
+      } },
+    { id: 'battery', tone: 'good', img: 'img/enc/enc-radio.jpg', title: '还能用的电芯',
+      text: '报废对讲机里抠出两节电芯。电压不稳，但够电台再吱一声。\n\n你把参数记在便签上——像整理一道计算题。',
+      w: 12, when: s => s.gap <= 1 && s.yMin >= 25,
+      apply: r => { r.scrap += 4; r.sp += 5; return '电芯与零件：材料 +4 · SP +5'; } },
+    { id: 'patrol', tone: 'good', img: 'img/enc/enc-scrap.jpg', title: '联合巡夜',
+      text: '邻营派人来约：今晚一起守街口，各出一人。\n\n你把轮班表算清楚，换来半箱钉子和一句「下次喊你们」。',
+      w: 11, when: s => s.gap <= 1 && s.streak >= 2,
+      apply: r => { r.scrap += 6; r.ammo += 4; return '联防报酬：材料 +6 · 弹药 +4'; } },
+
+    { id: 'siege_probe', tone: 'bad', img: 'img/enc/enc-door.jpg', title: '试探性的撞击',
+      text: '不是尸潮，是有节奏的撞门。一下，停，再一下。像在量你们的墙还剩多厚。\n\n天亮时门闩歪了，沙袋少了两袋。',
+      w: 16, when: s => s.gap >= 1,
+      apply: r => {
+        const lost = Math.max(6, Math.round(G.Run.wallMax() * 0.18));
+        r.wallHp = Math.max(0, r.wallHp - lost);
+        r.ammo = Math.max(0, (r.ammo || 0) - 3);
+        return '试探撞击：围墙 -' + lost + ' · 弹药 -3（吓退用的）';
+      } },
+    { id: 'blacklist', tone: 'bad', img: 'img/enc/enc-quarrel.jpg', title: '交易被拒',
+      text: '流浪商人把秤一收：「你们营地名声不好听——有人说你们不学、不守、爱抢。」\n\n无论真假，价已经翻上去了。',
+      w: 12, when: s => s.gap >= 2 || s.yMin < 10,
+      apply: r => { r.sp = Math.max(0, (r.sp || 0) - 8); return '被抬价与白眼：SP -8'; } },
+    { id: 'ash_rain', tone: 'bad', img: 'img/enc/enc-frost.jpg', title: '灰雨落了一夜',
+      text: '天空像烧过。落下来的不是雪，是细灰，糊住窗缝，呛得人咳嗽。\n\n滤布不够用。有人把唯一干净的纱布也盖上了桶口。',
+      w: 13, when: s => s.gap >= 2,
+      apply: r => {
+        r.water = Math.max(0, (r.water || 0) - 1);
+        r.meds = Math.max(0, (r.meds || 0) - ((r.meds || 0) > 0 && G.U.chance(0.5) ? 1 : 0));
+        r.team.forEach(h => { if (!h.injured) h.hp = Math.max(1, Math.round(h.hp * 0.9)); });
+        return '灰雨：水 -1 · 全队呛咳掉血';
+      } },
+    { id: 'false_hope', tone: 'bad', img: 'img/enc/enc-empty.jpg', title: '广播里的假消息',
+      text: '短波说东城通了，车队在发口粮。你们空欢喜跑了一趟——只有空街和笑声一样的风。\n\n回来时鞋底磨穿，希望也薄了一层。',
+      w: 12, when: s => s.gap >= 1,
+      apply: r => {
+        r.hope = Math.max(0, (r.hope || 0) - 1);
+        r.food = Math.max(0, (r.food || 0) - 2);
+        return '空跑一趟：希望 -1 · 食物 -2（路上垫肚子）';
+      } },
   ];
 
   D.MOOD = {
@@ -428,12 +484,14 @@
   ];
   // 今日广播任务（每天一换）
   D.DAILY = [
-    { id: 'min50', icon: '⏱', text: '今天专注满 50 分钟', check: s => s.todayMin >= 50 },
-    { id: 'subj25', icon: '📚', text: '同一学科学满 25 分钟', check: s => Object.values(s.bySubj).some(v => v >= 25) },
-    { id: 'goal2', icon: '🎯', text: '完成 2 次小目标', check: s => s.goals >= 2 },
-    { id: 'note2', icon: '✏️', text: '写下 2 条学习笔记', check: s => s.notes >= 2 },
-    { id: 'nohit1', icon: '🛡', text: '完成 1 次完美守夜', check: s => s.nohit >= 1 },
-    { id: 'card3', icon: '🃏', text: '复习知识卡满 3 次', check: s => s.reviews >= 3 },
+    { id: 'min50', icon: '⏱', title: '电台点名', text: '今天专注满 50 分钟', how: '点书桌开始专注，今天累计学满 50 分钟。', check: s => s.todayMin >= 50, progress: s => Math.min(50, s.todayMin) + '/50 分钟' },
+    { id: 'subj25', icon: '📚', title: '单科深挖', text: '同一学科学满 25 分钟', how: '选一个学科，连续或分几钟学满 25 分钟。', check: s => Object.values(s.bySubj).some(v => v >= 25), progress: s => { const m = Math.max(0, ...Object.values(s.bySubj || { 0: 0 })); return Math.min(25, m) + '/25 分钟'; } },
+    { id: 'goal2', icon: '🎯', title: '小目标两次', text: '完成 2 次小目标', how: '开钟前写下小目标，结束时勾选「完成」。', check: s => s.goals >= 2, progress: s => Math.min(2, s.goals) + '/2 次' },
+    { id: 'note2', icon: '✏️', title: '笔记留痕', text: '写下 2 条学习笔记', how: '专注结算时在笔记框写几句再提交。', check: s => s.notes >= 2, progress: s => Math.min(2, s.notes) + '/2 条' },
+    { id: 'nohit1', icon: '🛡', title: '完美守夜', text: '完成 1 次完美守夜', how: '专注全程不走神、不长时间离开，撑完一钟。', check: s => s.nohit >= 1, progress: s => Math.min(1, s.nohit) + '/1 次' },
+    { id: 'card3', icon: '🃏', title: '知识卡复习', text: '复习知识卡满 3 次', how: '打开知识卡，把到期的卡片答对 3 次。', check: s => s.reviews >= 3, progress: s => Math.min(3, s.reviews) + '/3 次' },
+    { id: 'min80', icon: '📡', title: '长波守听', text: '今天专注满 80 分钟', how: '多坐几钟，累计学满 80 分钟换空投。', check: s => s.todayMin >= 80, progress: s => Math.min(80, s.todayMin) + '/80 分钟' },
+    { id: 'goal1note1', icon: '📋', title: '有目标有笔记', text: '完成 1 次小目标并写 1 条笔记', how: '同一天里：完成小目标至少一次，并提交过笔记。', check: s => s.goals >= 1 && s.notes >= 1, progress: s => '目标 ' + Math.min(1, s.goals) + '/1 · 笔记 ' + Math.min(1, s.notes) + '/1' },
   ];
   // 文明火种：从废墟里救回来的知识碎片
   D.SPARK_KINDS = {
@@ -443,14 +501,30 @@
     lamp: { icon: '🔦', name: '应急灯芯' },
   };
   D.SPARK_LABELS = ['求生手册第 3 页', '德语动词表残片', '数学公式便签', '英语单词卡', '抗生素说明书', '城市手绘地图', '电台频率条', '未烧焦的课本页'];
-  // 队友委托
+  // 队友委托：need = min/goal/note/card/focus/chore/scavenge/fortify/wave
   D.COMMISSIONS = [
-    { id: 'xm_med', hero: 'xiaoman', icon: '💊', title: '小满的药学课', text: '「抗生素说明书我看不懂英文……你能不能讲清楚？」', need: 'min', n: 25, subjHint: '任意', reward: { bond: 2, sp: 12 } },
-    { id: 'aj_map', hero: 'ajie', icon: '🗺️', title: '阿杰要路线图', text: '「市中心那条路，你把方位算明白再告诉我。」', need: 'min', n: 25, reward: { scrap: 8, sp: 10 } },
-    { id: 'lz_cook', hero: 'laozhou', icon: '🥫', title: '老周的配给账', text: '「口粮怎么分，得算清楚。你来记一笔。」', need: 'goal', n: 1, reward: { food: 10, sp: 8 } },
-    { id: 'll_drill', hero: 'lili', icon: '🥊', title: '莉莉的特训笔记', text: '「动作要领写下来，我好对照着练。」', need: 'note', n: 1, reward: { ammo: 8, sp: 8 } },
-    { id: 'dc_hunt', hero: 'laochen', icon: '🏹', title: '老陈认路', text: '「野地里的记号，你帮我整理成卡片。」', need: 'card', n: 2, reward: { food: 6, scrap: 4, sp: 10 } },
-    { id: 'dz_build', hero: 'dazhuang', icon: '🧱', title: '大壮要图纸', text: '「围墙怎么加固，照着书上的图画。」', need: 'min', n: 30, reward: { scrap: 12, sp: 10 } },
+    { id: 'xm_med', hero: 'xiaoman', icon: '💊', title: '小满的药学课', text: '「抗生素说明书我看不懂英文……你能不能讲清楚？」', how: '去书桌专注累计 25 分钟（任意学科）。', need: 'min', n: 25, reward: { bond: 2, sp: 12 } },
+    { id: 'aj_map', hero: 'ajie', icon: '🗺️', title: '阿杰要路线图', text: '「市中心那条路，你把方位算明白再告诉我。」', how: '去书桌专注累计 25 分钟。', need: 'min', n: 25, reward: { scrap: 8, sp: 10 } },
+    { id: 'lz_cook', hero: 'laozhou', icon: '🥫', title: '老周的配给账', text: '「口粮怎么分，得算清楚。你来记一笔。」', how: '开钟写小目标，结算时勾选「完成」。', need: 'goal', n: 1, reward: { food: 10, sp: 8 } },
+    { id: 'll_drill', hero: 'lili', icon: '🥊', title: '莉莉的特训笔记', text: '「动作要领写下来，我好对照着练。」', how: '专注结算时在笔记框写几句再提交。', need: 'note', n: 1, reward: { ammo: 8, sp: 8 } },
+    { id: 'dc_hunt', hero: 'laochen', icon: '🏹', title: '老陈认路', text: '「野地里的记号，你帮我整理成卡片。」', how: '做或复习知识卡，累计有效 2 次。', need: 'card', n: 2, reward: { food: 6, scrap: 4, sp: 10 } },
+    { id: 'dz_build', hero: 'dazhuang', icon: '🧱', title: '大壮要图纸', text: '「围墙怎么加固，照着书上的图画。」', how: '去书桌专注累计 30 分钟。', need: 'min', n: 30, reward: { scrap: 12, sp: 10 } },
+    { id: 'xm_dose', hero: 'xiaoman', icon: '🧪', title: '剂量别算错', text: '「孩子的退烧药……按体重怎么算？你帮我验算一遍。」', how: '开钟写小目标并完成 1 次。', need: 'goal', n: 1, reward: { meds: 1, bond: 1, sp: 10 } },
+    { id: 'aj_watch', hero: 'ajie', icon: '🔭', title: '夜巡班表', text: '「三点到五点那段最危险。你把班表排明白。」', how: '专注结算时写一条笔记。', need: 'note', n: 1, reward: { ammo: 6, scrap: 4, sp: 8 } },
+    { id: 'lz_fuel', hero: 'laozhou', icon: '🪵', title: '柴火账', text: '「今夜能烧几捆？你按天气算，别拍脑袋。」', how: '去书桌专注累计 20 分钟。', need: 'min', n: 20, reward: { fuel: 3, sp: 8 } },
+    { id: 'll_form', hero: 'lili', icon: '🥋', title: '防守站位图', text: '「尸潮来时谁守门、谁补枪，画给我。」', how: '做或复习 1 张知识卡。', need: 'card', n: 1, reward: { ammo: 10, sp: 8 } },
+    { id: 'dc_trap', hero: 'laochen', icon: '🪤', title: '陷阱笔记', text: '「我在林子里埋的记号，你整理成能教别人的卡片。」', how: '做或复习知识卡 2 次。', need: 'card', n: 2, reward: { food: 4, scrap: 6, sp: 10 } },
+    { id: 'dz_gate', hero: 'dazhuang', icon: '🚪', title: '门闩受力', text: '「这闩能抗几下撞击？你按力学估一下，别吹。」', how: '去书桌专注累计 35 分钟。', need: 'min', n: 35, reward: { scrap: 10, sp: 12 } },
+    { id: 'any_water', hero: null, icon: '💧', title: '水房别停', text: '「桶又空了。学习的时候记得派人滤水。」', how: '专注时点左下「水桶/滤水」，安排雨水过滤岗位，撑完一钟。', need: 'chore', chore: 'water', n: 1, reward: { water: 2, sp: 6 } },
+    { id: 'any_wall', hero: null, icon: '🧱', title: '墙要有人钉', text: '「沙袋松了。学习时让人去围墙那边。」', how: '专注时点围墙，安排维修岗位，撑完一钟。', need: 'chore', chore: 'wall', n: 1, reward: { scrap: 4, sp: 6 } },
+    { id: 'any_cook', hero: null, icon: '🍲', title: '炉边凑合一锅', text: '「别只啃冷的。学习时有人看炉子。」', how: '专注时点炉火/壁炉，安排做简略食物，撑完一钟。', need: 'chore', chore: 'cook', n: 1, reward: { food: 4, sp: 6 } },
+    { id: 'any_scrap', hero: null, icon: '🔩', title: '翻箱倒柜', text: '「材料堆还能抠。学习时派人拆箱子。」', how: '专注时点物资箱，安排收集素材，撑完一钟。', need: 'chore', chore: 'scrap', n: 1, reward: { scrap: 5, sp: 6 } },
+    { id: 'any_out', hero: null, icon: '🔦', title: '必须出门一趟', text: '「屋里坐不住了——休息时选外出搜刮。」', how: '专注结算后，休息阶段选「外出搜刮」。', need: 'scavenge', n: 1, reward: { food: 4, scrap: 4, sp: 8 } },
+    { id: 'any_fort', hero: null, icon: '🛡', title: '今晚只干一件', text: '「墙、汤、弹，今晚必须加固一件。」', how: '休息阶段选「加固阵地」，再在工坊里做完一件。', need: 'fortify', n: 1, reward: { scrap: 3, fuel: 1, sp: 8 } },
+    { id: 'any_wave', hero: null, icon: '☠', title: '撑过这一夜', text: '「尸潮要来。别想着跑——打退它。」', how: '下一波尸潮战斗胜利即可。', need: 'wave', n: 1, reward: { ammo: 6, sp: 10 } },
+    { id: 'any_two', hero: null, icon: '📚', title: '连坐两钟', text: '「别只学一截就歇。连着完成两钟专注。」', how: '再完成 2 次专注结算（不论长短）。', need: 'focus', n: 2, reward: { sp: 14, scrap: 3 } },
+    { id: 'xm_clinic', hero: 'xiaoman', icon: '🩹', title: '换药别手抖', text: '「纱布怎么缠，你边学边让人在药箱练。」', how: '专注时点药箱，安排包扎护理岗位。', need: 'chore', chore: 'clinic', n: 1, reward: { meds: 1, bond: 1, sp: 8 } },
+    { id: 'dz_study', hero: 'dazhuang', icon: '📐', title: '图纸要读懂', text: '「别只会抡锤子。你先把结构图画明白。」', how: '专注时点书桌，安排攀科技岗位，完成一钟。', need: 'chore', chore: 'study', n: 1, reward: { scrap: 8, sp: 10 } },
   ];
   D.SUBJ_COLORS = ['#8fd46f', '#6aa8d8', '#e8b860', '#e06a55', '#c080e0', '#60c0b0', '#f090b0', '#d0d060'];
 
@@ -461,7 +535,16 @@
     { id: 'city', name: '大楼避难所', icon: '🏢', desc: '居民楼剖面，窗外是城市废墟。' },
     { id: 'school', name: '废弃学校', icon: '🏫', desc: '教室改成营地，操场旗杆还在。' },
     { id: 'factory', name: '破败工厂', icon: '🏭', desc: '锈蚀车间与烟囱，管道从墙上穿过。' },
-    { id: 'chapter', name: '跟随章节', icon: '📖', desc: '窗外景致跟当前主线章节走。' },
+    { id: 'hospital', name: '白色医院', icon: '🏥', desc: '红十字还亮着，雨打在急救棚上。' },
+    { id: 'harbor', name: '雾港货栈', icon: '⚓', desc: '吊车与集装箱，潮气和雾一起涌进来。' },
+    { id: 'war', name: '军垒残骸', icon: '🪖', desc: '焦土、铁丝网，旗杆只剩半截。' },
+    { id: 'forest', name: '老村密林', icon: '🌲', desc: '盘山小路与村屋，孢子在树荫里飘。' },
+    { id: 'cosmic', name: '星落之谷', icon: '☄️', desc: '异色天幕与陨坑，屋里也会泛紫光。' },
+    { id: 'metro', name: '地铁站台', icon: '🚇', desc: '瓷砖与铁轨，闸机半开着。' },
+    { id: 'church', name: '破损礼拜堂', icon: '⛪', desc: '尖顶歪了，彩窗只剩碎光。' },
+    { id: 'market', name: '露天市集', icon: '🧺', desc: '遮阳棚和摊位骨架，夜里还有人换罐头。' },
+    { id: 'library', name: '市立图书馆', icon: '📖', desc: '柱廊与书架，灯还想亮一盏。' },
+    { id: 'chapter', name: '跟随章节', icon: '🧭', desc: '窗外景致跟当前主线章节走。' },
   ];
 
   D.FOCUS_LINES = [

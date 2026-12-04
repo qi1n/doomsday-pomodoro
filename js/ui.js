@@ -132,27 +132,37 @@
 
   // ---------- 顶栏 ----------
   function topbar() {
-    const r = run(), rk = G.Meta.rank();
+    const r = run(), rk = G.Meta.rank(), ui = S().ui;
     let html = '<button class="hud-rank" data-a="tab" data-v="honor" title="军衔 · 打开荣誉殿堂">' + img(P.medal(rk.i), 22) + '<span><b>' + esc(rk.name) + '</b><small>知识战力 ' + G.Meta.knowledgePower() + '</small></span></button>';
     if (r) {
-      const pill = (icon, v, tip) => '<span class="pill" title="' + tip + '">' + icon + '<b>' + v + '</b></span>';
+      const pill = (icon, v, tip, extra) => '<span class="pill' + (extra ? ' pill-extra' : '') + '" title="' + tip + '">' + icon + '<b>' + v + '</b></span>';
       const hearts = '❤'.repeat(Math.max(0, r.hope)) + '<i>' + '♡'.repeat(Math.max(0, R().hopeMax() - r.hope)) + '</i>';
-      html += '<div class="pills">' + pill('🍅', Math.min(r.pomo + 1, r.length) + '/' + r.length, '远征进度：第几个番茄钟') +
-        '<span class="pill hope" title="希望：战斗失败会失去 1 点，耗尽则本局结束">' + hearts + '</span>' +
-        pill('💠', r.sp, '生存点 SP：知识换物资，越来越贵') + pill('🥫', r.food, '食物：每钟口粮、招募') +
-        pill('🪵', r.fuel || 0, '燃料：取暖；寒潮夜消耗更多，没柴会掉血掉希望') +
-        pill('💧', r.water || 0, '水：每夜喝 1。没有水就得多吃一份食物') +
-        pill('🔫', r.ammo, '子弹：战斗消耗') + pill('🔩', r.scrap, '材料：加固阵地') +
-        pill('💊', r.meds || 0, '药品：医务室与急救') +
-        ((r.guilt || 0) > 0 ? pill('😔', r.guilt, '愧疚：坏选择的长期代价，夜里可能掉希望') : '') +
-        (G.Meta.combo() >= 2 ? pill('🔥', G.Meta.combo(), '今日连击') : '') + '</div>';
+      const open = !!ui.pillsOpen;
+      html += '<div class="pills' + (open ? ' expanded' : '') + '">' +
+        pill('🍅', Math.min(r.pomo + 1, r.length) + '/' + r.length, '远征进度') +
+        '<span class="pill hope" title="希望">' + hearts + '</span>' +
+        pill('💠', r.sp, '生存点 SP') +
+        pill('🥫', r.food, '食物') +
+        pill('🪵', r.fuel || 0, '燃料') +
+        pill('💧', r.water || 0, '水', true) +
+        pill('🔫', r.ammo, '子弹', true) +
+        pill('🔩', r.scrap, '材料', true) +
+        pill('💊', r.meds || 0, '药品', true) +
+        ((r.guilt || 0) > 0 ? pill('😔', r.guilt, '愧疚', true) : '') +
+        (G.Meta.combo() >= 2 ? pill('🔥', G.Meta.combo(), '今日连击', true) : '') +
+        '<button class="pill-more" data-a="togglePills" title="展开或收起物资">' + (open ? '«' : '···') + '</button></div>';
     }
     return html;
   }
   function tabs() {
     const ui = S().ui, t = ui.tab, due = G.Cards.dueReal().length;
+    const z = Number((meta().settings && meta().settings.zoom) || 1);
     const btn = (a, v, icon, name, on, badge) => '<button class="hud-btn' + (on ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '" title="' + name + '">' + icon + '<span>' + name + '</span>' + (badge ? '<em>' + badge + '</em>' : '') + '</button>';
-    return btn('drawer', '', '⛺', run() ? '小队·营地' : '纪录', ui.drawer && t === 'camp') +
+    return '<div class="zoom-bar" title="画面缩放 · Ctrl+滚轮">' +
+      '<button data-a="zoomBy" data-v="-1" title="缩小">−</button>' +
+      '<span class="zoom-lbl">' + Math.round(z * 100) + '%</span>' +
+      '<button data-a="zoomBy" data-v="1" title="放大">+</button></div>' +
+      btn('drawer', '', '⛺', run() ? '小队·营地' : '纪录', ui.drawer && t === 'camp') +
       btn('tab', 'cards', '🃏', '知识卡', t === 'cards', due) + btn('tab', 'honor', '🎖', '荣誉', t === 'honor') + btn('tab', 'settings', '⚙', '设置', t === 'settings') +
       btn('fullscreen', '', '⛶', document.fullscreenElement ? '退出全屏' : '全屏') + btn('zen', '', '👁', '只看画面');
   }
@@ -191,13 +201,13 @@
     if (!ui.setup) {
       const top = D.CHAPTERS.filter(c => R().chapterUnlocked(c.id)).pop();
       const fresh = top && !meta().chapterClears[top.id] ? top.id : (ui.chapter || 1);
-      ui.setup = { length: 8, picks: R().setupPicks(), pick: null, chapter: R().chapterUnlocked(fresh) ? fresh : 1, shelter: meta().settings.shelter || 'city' };
+      ui.setup = { length: 10, picks: R().setupPicks(), pick: null, chapter: R().chapterUnlocked(fresh) ? fresh : 1, shelter: meta().settings.shelter || 'city' };
     }
     const st = ui.setup;
     if (!st.pick) st.pick = st.picks[0];
     if (!st.shelter) st.shelter = meta().settings.shelter || 'city';
     ui.chapter = st.chapter;
-    const lens = [[4, '短途', '约 2 小时 · 直接决战'], [8, '标准', '约 4 小时 · 1 次尸潮'], [12, '远征', '约 6 小时 · 2 次尸潮']];
+    const lens = [[6, '短途', '约 3 小时 · 2 次尸潮'], [10, '标准', '约 5 小时 · 3 次尸潮'], [16, '远征', '约 8 小时 · 5 次尸潮']];
     const first = !meta().sessions.length && !meta().runs.length;
     const ch = D.CHAPTERS.find(c => c.id === st.chapter);
     const intro = first ? D.STORY[0].text : ch.diary ? ch.diary[0].text : '你又一次在废墟里醒来。上一次的记忆还在——你学过的一切，都还在。\n\n系统：「知识战力已继承。选择这次远征的长度和第一位同伴。」';
@@ -262,7 +272,7 @@
       techLadder() +
       shelfNotes(r) +
       '<p class="tiny dim">' + esc(R().planHint()) + '</p>' +
-      (goals.length ? '<div class="day-goals">' + goals.map(g => '<span class="goal-chip">' + g.icon + ' ' + esc(g.text) + '</span>').join('') + '</div>' : '') +
+      (goals.length ? '<div class="day-goals">' + goals.map(g => '<span class="goal-chip" title="' + esc(g.how || '') + '">' + g.icon + ' ' + esc(g.title || g.text) + '</span>').join('') + '</div>' : '') +
       (ids.length ? '<div class="fireside-line"><span class="tiny amber">💬 篝火夜谈</span>' + storyChips(ids) + '</div>' : '') + '</section>';
   }
   function showStory(id, st, idx) {
@@ -275,22 +285,50 @@
 
   function nowHint() {
     const r = run();
+    const board = R().missionBoard();
+    const top = board.find(m => m.kind === 'quest' || m.kind === 'daily') || board[0];
+    if (top) {
+      if (top.done) return (top.kind === 'quest' ? '委托完成——点「领取」。' : '广播完成——点「领空投」。') + (top.how ? ' ' + top.how : '');
+      return (top.how || top.line || top.title);
+    }
     const nxt = R().nextTech();
     if ((r.fuel || 0) <= 0) return '点炉子。没有柴，夜里会先冻着。';
     if ((r.water || 0) <= 0) return '学习时点水房做雨水过滤。没水就会多吃一份食物。';
     if (r.wallHp < R().wallMax() * 0.5) return '墙破了。休息时点墙，今晚只补一件。';
     if (nxt && nxt.left <= 0) return '点右侧火种柜，可以装上' + nxt.def.name + '。';
     if (nxt) return '去书桌学习。火种柜下一件是' + nxt.def.name + '，还差 ' + nxt.left + ' 分钟。';
-    return '去书桌学习。';
+    return '去书桌学习。学完再决定加固、外出或休息。';
+  }
+
+  function missionBoardHtml() {
+    const items = R().missionBoard();
+    if (!items.length) return '';
+    return '<div class="mission-board"><div class="mb-head">当前任务</div>' + items.map((m, i) => {
+      const cls = 'mb-item' + (i === 0 ? ' primary' : '') + (m.done ? ' done' : '');
+      return '<div class="' + cls + '"><div class="mb-top"><span class="mb-icon">' + m.icon + '</span><b>' + esc(m.title) + '</b>' +
+        (m.progress ? '<span class="mb-prog">' + esc(m.progress) + '</span>' : '') +
+        (m.done ? '<span class="mb-tag">可领</span>' : '') + '</div>' +
+        (m.how ? '<p class="mb-how">' + esc(m.how) + '</p>' : (m.line ? '<p class="mb-how">' + esc(m.line) + '</p>' : '')) +
+        '</div>';
+    }).join('') + '</div>';
   }
 
   function shelfNotes(r) {
     const daily = G.Meta.dailyProgress(), w = r.weather;
     const qd = R().questDef(), q = r.quest;
     let html = '';
-    if (w) html += '<p class="tiny dim">' + w.icon + ' ' + esc(w.name) + '</p>';
-    if (!daily.d.claimed) html += '<p class="tiny dim">' + daily.def.icon + ' ' + esc(daily.def.text) + (daily.ok ? ' · 可以领空投' : '') + '</p>';
-    if (qd && q && !q.claimed) html += '<p class="tiny dim">' + qd.icon + ' 委托 · ' + esc(qd.title) + ' ' + Math.min(q.cur, qd.n) + '/' + qd.n + ' · ' + esc(qd.text) + '</p>';
+    if (w) html += '<p class="tiny dim">' + w.icon + ' ' + esc(w.name) + ' — ' + esc(w.flavor || '') + '</p>';
+    if (!daily.d.claimed) {
+      html += '<p class="tiny">' + daily.def.icon + ' <b>' + esc(daily.def.title || '今日广播') + '</b> · ' + esc(daily.def.text) +
+        (daily.def.progress ? '（' + esc(daily.def.progress(daily.st)) + '）' : '') +
+        (daily.ok ? ' · 可以领空投' : '') + '</p>';
+      if (daily.def.how) html += '<p class="tiny dim">怎么做：' + esc(daily.def.how) + '</p>';
+    }
+    if (qd && q && !q.claimed) {
+      html += '<p class="tiny">' + qd.icon + ' <b>委托 · ' + esc(qd.title) + '</b> ' + esc(R().questProgress()) + '</p>';
+      html += '<p class="tiny dim">' + esc(qd.text) + '</p>';
+      if (qd.how) html += '<p class="tiny dim">怎么做：' + esc(qd.how) + '</p>';
+    }
     return html;
   }
 
@@ -306,6 +344,7 @@
     let html = '';
     R().rollEncounter();
     R().rollMorning();
+    R().ensureQuest();
     syncEncounter();
     const acts = [];
     const morn = r.morning;
@@ -314,10 +353,11 @@
     if (daily.ok && !daily.d.claimed) acts.push('<button data-a="claimDaily">📦 领空投</button>');
     if (meta().crates) acts.push('<button data-a="openCrate">📦 ×' + meta().crates + '</button>');
     const qd = R().questDef(), q = r.quest;
-    if (qd && q && q.done && !q.claimed) acts.push('<button class="primary" data-a="claimQuest">' + qd.icon + ' 领取</button>');
-    else if (!q && r.team.some(h => h.id !== 'you')) acts.push('<button data-a="pickQuest" title="听队友的委托">📡</button>');
+    if (qd && q && q.done && !q.claimed) acts.push('<button class="primary" data-a="claimQuest">' + qd.icon + ' 领取委托</button>');
+    else if (!q) acts.push('<button data-a="pickQuest" title="听电台/队友的委托">📡 接委托</button>');
     if (r.recruit) html += '<section class="card">' + head('招募幸存者', 'RECRUIT') + '<p class="dim tiny">傍晚，三个人站在营地门口。你手里的食物只够留下一个人。</p><div class="cards3">' + r.recruit.map(id => heroCard(R().heroDef(id), 'recruitPick', false)).join('') + '</div></section>';
     if (acts.length) html += '<div class="immersive-acts">' + acts.join('') + '</div>';
+    html += missionBoardHtml();
     const sub = meta().subjects.find(s => s.id === meta().lastSubject) || meta().subjects[0];
     const needGoal = !!set.requireGoal;
     const expanded = !!ui.studyOpen || (needGoal && !(ui.goal || '').trim());
@@ -328,7 +368,8 @@
     }
     return html + '<section class="study-sheet"><div class="fb-row"><div class="chips">' + subj + '</div><button class="ghost" data-a="studyOpen" title="收起">✕</button></div>' +
       '<div class="fb-row"><input id="goalInput" maxlength="60" placeholder="' + (needGoal ? '这一钟的小目标' : '小目标，可空') + '" value="' + esc(ui.goal || '') + '">' +
-      '<select data-c="focusLen" title="分钟">' + lens + '</select><button class="primary" data-a="startFocus" title="' + esc(R().focusPreview()) + '">▶</button></div></section>';
+      '<select data-c="focusLen" title="分钟">' + lens + '</select><button class="primary" data-a="startFocus" title="' + esc(R().focusPreview()) + '">▶</button></div>' +
+      '<p class="now-hint">' + esc(nowHint()) + '</p></section>';
   }
 
   function planView() {
@@ -336,7 +377,7 @@
     return '<section class="card">' + head('休息 · 怎么过？', 'PLAN') + breakBar('休息时间') +
       '<p class="story-text">专注告一段落。战争里没有白来的物资——你要决定这一段休息拿去干什么。</p>' +
       '<p class="amber tiny">' + esc(hint) + '</p>' +
-      (goals.length ? '<div class="day-goals">' + goals.map(g => '<span class="goal-chip">' + g.icon + ' ' + esc(g.text) + '</span>').join('') + '</div>' : '') +
+      (goals.length ? '<div class="day-goals">' + goals.map(g => '<span class="goal-chip" title="' + esc(g.how || '') + '">' + g.icon + ' ' + esc(g.title || g.text) + '</span>').join('') + '</div>' : '') +
       '<div class="plan-grid">' +
       '<button class="plan-card" data-a="choosePlan" data-v="fortify"><span class="nd-icon">🧱</span><b>加固阵地</b><small>用装好的器材干一件</small><p>补墙、炖汤、压弹、放哨。这一段休息只干得了一件。</p></button>' +
       '<button class="plan-card primary-ish" data-a="choosePlan" data-v="scavenge"><span class="nd-icon">🔦</span><b>外出搜刮</b><small>分区探索 · 可能战斗</small><p>食物、材料、药品都在废墟里。风险自担。</p></button>' +
@@ -665,7 +706,7 @@
       }).join('') + '</div></section>' +
       aiSettings() +
       '<section class="card">' + head('营地外观', 'SHELTER') +
-      '<p class="tiny dim">大楼 / 学校 / 工厂会换天空、门前街景、墙面地板；「跟随章节」跟主线走。局内改了立刻换景。</p>' +
+      '<p class="tiny dim">十二种落脚：大楼、学校、工厂、医院、雾港、军垒、密林、星落、地铁、礼拜堂、市集、图书馆；「跟随章节」跟主线走。局内改了立刻换景。</p>' +
       '<div class="chips">' + (D.SHELTERS || []).map(sh =>
         '<button class="chip-btn' + ((s.shelter || 'city') === sh.id ? ' on' : '') + '" data-a="setShelter" data-v="' + sh.id + '" title="' + esc(sh.desc) + '">' + sh.icon + ' ' + esc(sh.name) + '</button>'
       ).join('') + '</div></section>' +
@@ -875,6 +916,7 @@
             seen.push(UI.lastCard.id);
             streak = gr === 'good' ? streak + 1 : 0;
             meta().stats.reviewsToday = (meta().stats.reviewsToday || 0) + 1;
+            R().tickQuest({ card: 1 });
           }
           UI.toast('到期复习完毕，可以开始专注了');
           UI.render();
@@ -936,7 +978,9 @@
   A.claimQuest = () => {
     const got = R().claimQuest();
     if (!got) return;
-    UI.toast(got.def.icon + ' ' + got.def.title + ' · ' + got.lines.join(' · '));
+    let msg = got.def.icon + ' ' + got.def.title + ' · ' + got.lines.join(' · ');
+    if (got.next) msg += ' · 新委托：' + got.next.title;
+    UI.toast(msg);
     G.SFX.play('fanfare'); UI.render();
   };
   A.libraryQuiz = () => R().libraryQuiz();
@@ -1037,6 +1081,19 @@
   A.setupShelter = v => {
     if (!(D.SHELTERS || []).some(s => s.id === v)) return;
     S().ui.setup.shelter = v; meta().settings.shelter = v; G.SFX.play('click'); S().save(); UI.render();
+  };
+  A.togglePills = () => { S().ui.pillsOpen = !S().ui.pillsOpen; $('topbar').innerHTML = topbar(); };
+  A.zoomBy = dir => {
+    const steps = [0.75, 1, 1.25, 1.5, 2];
+    const cur = Number((meta().settings && meta().settings.zoom) || 1);
+    let i = steps.findIndex(z => Math.abs(z - cur) < 0.01);
+    if (i < 0) i = 1;
+    i = Math.max(0, Math.min(steps.length - 1, i + Number(dir)));
+    meta().settings.zoom = steps[i];
+    S().save();
+    if (G.Scene && G.Scene.fit) G.Scene.fit();
+    $('tabs').innerHTML = tabs();
+    G.SFX.play('click');
   };
   A.setShelter = v => {
     if (!(D.SHELTERS || []).some(s => s.id === v)) return;

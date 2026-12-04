@@ -15,7 +15,7 @@
     return r.team.reduce((s, h) => { const d = R.heroDef(h.id); return d && d.perk.key === key ? s + d.perk.val : s; }, 0);
   };
   R.capacity = () => 2 + (run().buildings.tent || 0) + R.perk('capacity');
-  R.wallMax = () => 30 + 40 * (run().buildings.wall || 0) + R.perk('fortify') + (R.hasTech && R.hasTech('door') ? 12 : 0);
+  R.wallMax = () => 22 + 36 * (run().buildings.wall || 0) + R.perk('fortify') + (R.hasTech && R.hasTech('door') ? 10 : 0);
   R.skillPowerBonus = () => R.perk('skillPower') + (R.hasRelic('highlighter') ? 0.5 : 0);
   R.hopeMax = () => 3 + (R.hasRelic('photo') ? 1 : 0);
   R.lootMul = k => k === 'food' ? 1 + R.perk('searchFood') + (R.hasRelic('opener') ? 0.5 : 0)
@@ -142,7 +142,8 @@
     if (R.hasTech('boards')) cold = Math.max(0, cold - 1);
     let stove = r.buildings.stove || 0;
     if (R.hasTech('hearth')) stove += 1;
-    return Math.max(0, 1 + cold - stove);
+    // 夜里总要烧一点；炉子只能减，减不到零除非炉火很旺
+    return Math.max(stove >= 3 ? 0 : 1, 2 + cold - stove);
   };
   R.unlockTech = function (id) {
     const def = D.SHELTER_TECH.find(t => t.id === id);
@@ -250,6 +251,8 @@
       const detail = bits.length ? '（' + bits.join(' · ') + '）' : '';
       notes.push(c.icon + ' ' + c.name + detail);
       R.log('学习时：' + c.name + detail);
+      const qMsg = R.tickQuest({ chore: c.id });
+      if (qMsg) notes.push(qMsg);
     });
     return notes;
   };
@@ -321,8 +324,8 @@
     meta().settings.shelter = skin;
     const r = {
       id: U.uid(), started: Date.now(), length, pomo: 0, phase: 'camp', chapter, shelter: skin,
-      sp: 12, food: 12, ammo: 8, scrap: 4, meds: 1,
-      fuel: 3, water: 2, guilt: 0,
+      sp: 8, food: 8, ammo: 5, scrap: 3, meds: 1,
+      fuel: 2, water: 1, guilt: 0,
       hope: 0, team: [], relics: [], buildings: { tent: 0, bed: 0, wall: 0, stove: 0, garden: 0, filter: 0, bench: 0, clinic: 0, tower: 0, radio: 0 },
       wallHp: 0, atkBonus: 0, weaponBuys: 0, log: [], stats: { kills: 0, battles: 0, waves: 0, focusMin: 0 },
       morning: null, encounter: null, abducted: null,
@@ -344,6 +347,7 @@
     G.Meta.ensureDaily();
     R.rollEncounter();
     if (!(r.encounter && !r.encounter.dismissed)) R.rollMorning(true);
+    R.pickQuest();
     G.S.ui.setup = null;
     ui().render();
   };
@@ -411,7 +415,7 @@
   R.focusPreview = function () {
     const r = run(), n = r.pomo + 1;
     if (n >= r.length) return '⚠ 完成后：最终决战 · ' + D.ENEMIES[R.chapter().boss].name;
-    if (n % 4 === 0) return '⚠ 完成后：尸潮来袭（长休息 ' + meta().settings.long + ' 分钟）';
+    if (n % 3 === 0) return '⚠ 完成后：尸潮来袭（长休息 ' + meta().settings.long + ' 分钟）';
     return '完成后：休息 ' + meta().settings.short + ' 分钟 + 远征';
   };
 
@@ -425,12 +429,12 @@
     ui().render();
   };
 
-  R.GOAL_SP = [0, 4, 10];
+  R.GOAL_SP = [0, 3, 7];
   // 开始前给玩家看的奖励预估，以及还能再加的项目
   R.focusEstimate = function (min, hasGoal) {
-    const sure = Math.round(min * 1.2) + 4 + R.perk('spBonus') + (R.hasRelic('tomato') ? 6 : 0) + (R.hasRelic('alarm') ? 8 : 0);
+    const sure = Math.round(min * 0.95) + 3 + R.perk('spBonus') + (R.hasRelic('tomato') ? 6 : 0) + (R.hasRelic('alarm') ? 8 : 0);
     const combo = G.Meta.comboBonus(G.Meta.combo() + 1);
-    const more = [[hasGoal ? '完成小目标' : '写一个小目标并完成', R.GOAL_SP[2]], ['写笔记', 5 + (R.hasRelic('notebook') ? 8 : 0)], ['做知识卡', 3], ['心流', 4 + (R.hasRelic('coffee') ? 10 : 0)]];
+    const more = [[hasGoal ? '完成小目标' : '写一个小目标并完成', R.GOAL_SP[2]], ['写笔记', 4 + (R.hasRelic('notebook') ? 8 : 0)], ['做知识卡', 3], ['心流', 5 + (R.hasRelic('coffee') ? 10 : 0)]];
     return { sure: sure + combo, combo, more };
   };
 
@@ -441,13 +445,13 @@
     const honor = G.Meta.recordSession({ minutes: info.honorMinutes != null ? info.honorMinutes : info.minutes, subjectId: info.subjectId, goal: info.goal, goalDone, note, quality, distractions: info.distractions, paused: info.paused, nohit: info.nohit });
 
     const gains = [];
-    const base = Math.round(info.minutes * 1.2);
+    const base = Math.round(info.minutes * 0.95);
     gains.push(['专注 ' + info.minutes + ' 分钟', base]);
     if (info.goal && goalDone === 2) gains.push(['🎯 完成小目标', R.GOAL_SP[2]]);
     if (info.goal && goalDone === 1) gains.push(['🎯 完成一部分目标', R.GOAL_SP[1]]);
-    if (quality === 2) gains.push(['状态不错', 4]);
-    if (quality === 3) gains.push(['进入心流', 8]);
-    if (note) gains.push(['写下学习笔记', 5]);
+    if (quality === 2) gains.push(['状态不错', 3]);
+    if (quality === 3) gains.push(['进入心流', 6]);
+    if (note) gains.push(['写下学习笔记', 4]);
     if (cq && ca) gains.push(['制作知识卡', 3]);
     if (info.aiCards) gains.push(['🤖 整理 AI 知识卡 ×' + info.aiCards, Math.min(10, info.aiCards * 2)]);
     if (R.perk('spBonus')) gains.push(['队员 · 快速学习', R.perk('spBonus')]);
@@ -478,7 +482,8 @@
     const w = r.weather || D.WEATHER[0];
     if (w && w.id !== 'clear') upkeep.push(w.icon + ' ' + w.name + '：' + w.flavor);
     const b = r.buildings;
-    let eat = Math.max(1, r.team.length - R.perk('ration') - (b.filter || 0) - (R.hasTech('cabinet') ? 1 : 0));
+    // 人多嘴杂：至少每人 1，再扣一点「营地底耗」
+    let eat = Math.max(1, r.team.length + 1 - R.perk('ration') - (b.filter || 0) - (R.hasTech('cabinet') ? 1 : 0));
     if ((r.water || 0) >= 1) { r.water -= 1; upkeep.push('💧 饮水 -1'); }
     else { eat += 1; upkeep.push('💧 没水，多耗 1 份食物'); }
     if (r.food >= eat) { r.food -= eat; upkeep.push('口粮 -' + eat + ' 食物'); }
@@ -544,14 +549,14 @@
       }
     }
     // 学习不会自动把墙修满——只是有人抽空钉了几颗钉子
-    r.wallHp = Math.min(R.wallMax(), r.wallHp + Math.round(R.wallMax() * 0.04));
+    r.wallHp = Math.min(R.wallMax(), r.wallHp + Math.round(R.wallMax() * 0.02));
     const bondNews = addBond(r);
     if (bondNews.length) upkeep.push('💬 和 ' + bondNews.join('、') + ' 更熟了，今晚篝火边有新故事');
     upkeep.push('🔦 营地多亮了一盏灯（本局 ' + r.lights + ' 盏）');
 
     // C/E: 广播任务与队友委托进度
     G.Meta.dailyProgress();
-    const qMsg = R.tickQuest({ min: info.honorMinutes || info.minutes, goal: goalDone === 2, note: !!note, card: !!(cq && ca) });
+    const qMsg = R.tickQuest({ min: info.honorMinutes || info.minutes, goal: goalDone === 2, note: !!note, card: !!(cq && ca), focus: 1 });
     if (qMsg) upkeep.push(qMsg);
 
     const nx = r.pomo < r.length ? R.diary() : null;
@@ -570,14 +575,29 @@
   R.pickQuest = function () {
     const r = run(); if (!r || r.quest) return null;
     const mates = r.team.filter(h => h.id !== 'you').map(h => h.id);
-    const pool = D.COMMISSIONS.filter(c => !c.hero || mates.includes(c.hero) || mates.length === 0);
+    const last = r.lastQuestId || '';
+    let pool = D.COMMISSIONS.filter(c => (!c.hero || mates.includes(c.hero)) && c.id !== last);
+    if (!pool.length) pool = D.COMMISSIONS.filter(c => !c.hero || mates.includes(c.hero));
+    if (!pool.length) pool = D.COMMISSIONS.filter(c => !c.hero);
     const c = U.pick(pool.length ? pool : D.COMMISSIONS);
     r.quest = { id: c.id, cur: 0, done: false, claimed: false };
+    r.lastQuestId = c.id;
     return c;
+  };
+  R.ensureQuest = function () {
+    const r = run(); if (!r) return null;
+    if (r.quest && !r.quest.claimed) return R.questDef();
+    return R.pickQuest();
   };
   R.questDef = () => {
     const r = run(); if (!r || !r.quest) return null;
     return D.COMMISSIONS.find(c => c.id === r.quest.id) || null;
+  };
+  R.questProgress = function () {
+    const q = run() && run().quest, def = R.questDef();
+    if (!q || !def) return '';
+    if (def.need === 'min') return Math.min(q.cur, def.n) + '/' + def.n + ' 分钟';
+    return Math.min(q.cur, def.n) + '/' + def.n;
   };
   R.tickQuest = function (ev) {
     const r = run(), q = r && r.quest, def = R.questDef();
@@ -586,6 +606,11 @@
     if (def.need === 'goal' && ev.goal) q.cur += 1;
     if (def.need === 'note' && ev.note) q.cur += 1;
     if (def.need === 'card' && ev.card) q.cur += 1;
+    if (def.need === 'focus' && ev.focus) q.cur += 1;
+    if (def.need === 'chore' && ev.chore && (!def.chore || def.chore === ev.chore)) q.cur += 1;
+    if (def.need === 'scavenge' && ev.scavenge) q.cur += 1;
+    if (def.need === 'fortify' && ev.fortify) q.cur += 1;
+    if (def.need === 'wave' && ev.wave) q.cur += 1;
     if (q.cur >= def.n) {
       q.done = true;
       return '📡 委托完成：' + def.title + '（去营地领取）';
@@ -604,7 +629,37 @@
     G.Meta.addSpark('lamp', def.title, true);
     r.quest = null;
     R.log('完成委托：' + def.title);
-    return { def, lines };
+    const next = R.pickQuest();
+    return { def, lines, next };
+  };
+
+  // 当前该做什么：委托 + 广播 + 营地节奏，给码头任务板用
+  R.missionBoard = function () {
+    const r = run(); if (!r) return [];
+    const items = [];
+    const qd = R.questDef(), q = r.quest;
+    if (qd && q && !q.claimed) {
+      items.push({
+        kind: 'quest', icon: qd.icon, title: qd.title, line: qd.text,
+        how: qd.how || '', progress: R.questProgress(), done: !!q.done, pri: q.done ? 0 : 1,
+      });
+    }
+    const daily = G.Meta.dailyProgress();
+    if (daily && daily.def && !daily.d.claimed) {
+      items.push({
+        kind: 'daily', icon: daily.def.icon, title: daily.def.title || '今日广播', line: daily.def.text,
+        how: daily.def.how || '', progress: daily.def.progress ? daily.def.progress(daily.st) : '',
+        done: !!daily.ok, pri: daily.ok ? 0 : 2,
+      });
+    }
+    R.dayGoals().slice(0, 2).forEach(g => {
+      items.push({
+        kind: 'goal', icon: g.icon, title: g.title || g.text, line: g.detail || g.text,
+        how: g.how || '', progress: '', done: false, pri: 3 + (g.pri || 0),
+      });
+    });
+    items.sort((a, b) => a.pri - b.pri);
+    return items.slice(0, 2);
   };
 
   function rewardOptions(quality) {
@@ -621,12 +676,12 @@
         const k = U.weighted(w).k; used.add(k);
         return { type: 'relic', key: k };
       },
-      food: () => ({ type: 'res', icon: '🥫', name: '半袋口粮', desc: '食物 +8', give: { food: 8 } }),
-      fuel: () => ({ type: 'res', icon: '🔥', name: '干柴', desc: '燃料 +4', give: { fuel: 4 } }),
-      ammo: () => ({ type: 'res', icon: '📦', name: '几发复装弹', desc: '弹药 +6', give: { ammo: 6 } }),
-      scrap: () => ({ type: 'res', icon: '🔩', name: '一小堆废铁', desc: '材料 +6', give: { scrap: 6 } }),
-      sp: () => ({ type: 'res', icon: '💠', name: '系统津贴', desc: 'SP +12', give: { sp: 12 } }),
-      heal: () => ({ type: 'heal', icon: '❤️', name: '全员治疗', desc: '全队回复 60%，重伤者归队' }),
+      food: () => ({ type: 'res', icon: '🥫', name: '半袋口粮', desc: '食物 +5', give: { food: 5 } }),
+      fuel: () => ({ type: 'res', icon: '🔥', name: '干柴', desc: '燃料 +3', give: { fuel: 3 } }),
+      ammo: () => ({ type: 'res', icon: '📦', name: '几发复装弹', desc: '弹药 +4', give: { ammo: 4 } }),
+      scrap: () => ({ type: 'res', icon: '🔩', name: '一小堆废铁', desc: '材料 +4', give: { scrap: 4 } }),
+      sp: () => ({ type: 'res', icon: '💠', name: '系统津贴', desc: 'SP +8', give: { sp: 8 } }),
+      heal: () => ({ type: 'heal', icon: '❤️', name: '全员治疗', desc: '全队回复 45%，重伤者归队' }),
       train: () => { const h = U.pick(heroes); return { type: 'train', icon: '🎯', name: '特训 · ' + R.heroDef(h.id).name, desc: '等级 +1（生命、攻击提升）', uid: h.uid }; },
       weapon: () => ({ type: 'weapon', icon: '🔧', name: '武器改良', desc: '全队攻击 +1' }),
     };
@@ -652,7 +707,7 @@
     let msg = '';
     if (o.type === 'relic') { R.addRelic(o.key); msg = D.RELICS[o.key].icon + ' ' + D.RELICS[o.key].name; }
     if (o.type === 'res') { give(o.give); msg = o.name + ' · ' + o.desc; }
-    if (o.type === 'heal') { R.healAll(0.6); msg = '全队状态恢复'; }
+    if (o.type === 'heal') { R.healAll(0.45); msg = '全队状态恢复'; }
     if (o.type === 'weapon') { r.atkBonus++; msg = '全队攻击 +1'; }
     if (o.type === 'train') {
       const h = r.team.find(x => x.uid === o.uid);
@@ -672,7 +727,7 @@
       r.phase = 'threat';
       G.Timer.startBreak(set.long);
       G.SFX.play('alarm');
-    } else if (r.pomo % 4 === 0) {
+    } else if (r.pomo % 3 === 0) {
       r.threat = makeThreat('wave');
       r.phase = 'threat';
       G.Timer.startBreak(set.long);
@@ -690,26 +745,26 @@
   R.dayGoals = function () {
     const r = run(); if (!r) return [];
     const g = [];
-    const toWave = 4 - (r.pomo % 4);
-    if (r.pomo < r.length) g.push({ icon: '📚', text: '再完成专注（知识才能换活路）', pri: 1 });
-    if (toWave === 1) g.push({ icon: '⚠', text: '下一钟后尸潮——先加固或补弹药', pri: 0 });
-    else if (toWave === 2) g.push({ icon: '🧱', text: '尸潮将近，检查围墙与口粮', pri: 2 });
-    if (r.wallHp < R.wallMax() * 0.65) g.push({ icon: '🧱', text: '围墙受损，需要修补或升级', pri: 1 });
-    if ((r.fuel || 0) < 2) g.push({ icon: '🔥', text: '燃料不够过冬，去工地捡柴', pri: 0 });
-    if (r.food < r.team.length * 2) g.push({ icon: '🥫', text: '口粮告急，外出找吃的', pri: 0 });
-    if ((r.guilt || 0) >= 2) g.push({ icon: '😔', text: '愧疚还压在胸口', pri: 2 });
-    if ((r.meds || 0) <= 0 && r.team.some(h => h.injured || h.hp < R.heroStats(h).maxHp * 0.5)) g.push({ icon: '💊', text: '缺药，诊所/搜刮优先', pri: 1 });
-    if (r.abducted) g.push({ icon: '🔦', text: '救出 ' + r.abducted.name, pri: 0 });
-    if ((r.buildings.wall || 0) < 1) g.push({ icon: '🏗', text: '建起第一道围墙', pri: 2 });
-    else if ((r.buildings.wall || 0) < 2 && r.pomo >= 3) g.push({ icon: '🏗', text: '把围墙升到 Lv.2', pri: 3 });
-    if (r.pomo + 1 >= r.length) g.push({ icon: '⚔', text: '决战将至，攒满弹药与希望', pri: 0 });
+    const rem = r.pomo % 3, toWave = rem === 0 ? 3 : 3 - rem;
+    if (r.pomo < r.length) g.push({ icon: '📚', title: '坐下学习', text: '再完成专注（知识才能换活路）', how: '点底部书桌开始专注。学完才能换物资与科技。', pri: 1 });
+    if (toWave === 1) g.push({ icon: '⚠', title: '尸潮将至', text: '下一钟后尸潮——先加固或补弹药', how: '休息时选「加固阵地」补墙压弹，或外出找弹药。', pri: 0 });
+    else if (toWave === 2) g.push({ icon: '🧱', title: '防线预警', text: '尸潮将近，检查围墙与口粮', how: '这一钟学完后，优先加固或补口粮。', pri: 2 });
+    if (r.wallHp < R.wallMax() * 0.65) g.push({ icon: '🧱', title: '围墙受损', text: '围墙受损，需要修补或升级', how: '学习时点围墙安排维修，或休息时选加固钉补。', pri: 1 });
+    if ((r.fuel || 0) < 2) g.push({ icon: '🔥', title: '燃料告急', text: '燃料不够过冬，去工地捡柴', how: '休息外出选工地；或学习时让人拆箱子换材料再劈柴。', pri: 0 });
+    if (r.food < r.team.length * 2) g.push({ icon: '🥫', title: '口粮告急', text: '口粮告急，外出找吃的', how: '休息选「外出搜刮」去超市或居民楼。', pri: 0 });
+    if ((r.guilt || 0) >= 2) g.push({ icon: '😔', title: '愧疚未散', text: '愧疚还压在胸口', how: '少做亏心事；有机会就救人、分享物资。', pri: 2 });
+    if ((r.meds || 0) <= 0 && r.team.some(h => h.injured || h.hp < R.heroStats(h).maxHp * 0.5)) g.push({ icon: '💊', title: '缺药', text: '缺药，诊所/搜刮优先', how: '外出选社区诊所，或学习时点药箱包扎。', pri: 1 });
+    if (r.abducted) g.push({ icon: '🔦', title: '救人', text: '救出 ' + r.abducted.name, how: '休息外出时追踪踪迹，准备战斗救人。', pri: 0 });
+    if ((r.buildings.wall || 0) < 1) g.push({ icon: '🏗', title: '第一道墙', text: '建起第一道围墙', how: '攒材料后在建设里升级围墙。', pri: 2 });
+    else if ((r.buildings.wall || 0) < 2 && r.pomo >= 3) g.push({ icon: '🏗', title: '加高围墙', text: '把围墙升到 Lv.2', how: '继续攒材料，在建设面板升围墙。', pri: 3 });
+    if (r.pomo + 1 >= r.length) g.push({ icon: '⚔', title: '决战将近', text: '决战将至，攒满弹药与希望', how: '多学几钟、压弹、补希望，准备最终战。', pri: 0 });
     g.sort((a, b) => a.pri - b.pri);
     return g.slice(0, 4);
   };
 
   R.planHint = function () {
     const r = run(); if (!r) return '';
-    const toWave = 4 - (r.pomo % 4);
+    const rem = r.pomo % 3, toWave = rem === 0 ? 3 : 3 - rem;
     if ((r.fuel || 0) < R.fuelNeed() + 1) return '燃料告急，寒夜会先于丧尸带走人。';
     if (r.food < r.team.length * 2) return '口粮不够，建议外出搜刮。';
     if ((r.guilt || 0) >= 3) return '队里气氛压抑——愧疚还没散。';
@@ -723,6 +778,7 @@
     const r = run(); if (!r || r.phase !== 'plan') return;
     G.SFX.play('click');
     if (act === 'scavenge') {
+      R.tickQuest({ scavenge: 1 });
       r.map = genMap();
       r.phase = 'map';
       R.log('休息行动：外出搜刮');
@@ -793,6 +849,8 @@
     r.node = { type: 'result', title: job.icon + ' ' + job.name, text: text || '干完了。' };
     r.phase = 'node';
     R.log('加固：' + job.name);
+    const qMsg = R.tickQuest({ fortify: 1 });
+    if (qMsg) r.node.text += '\n\n' + qMsg;
     G.SFX.play('pick');
     G.S.save && G.S.save();
     ui().render();
@@ -818,9 +876,9 @@
     list.forEach(k => { c[k] = (c[k] || 0) + 1; });
     return Object.keys(c).map(k => D.ENEMIES[k].name + ' ×' + c[k]).join(' · ');
   };
-  const chapBonus = () => 0.15 * (R.chapter().id - 1);
-  const scaleNow = () => 1 + 0.09 * run().pomo + chapBonus();
-  const waveScale = () => scaleNow() * 1.18 * (1 - 0.04 * (run().buildings.radio || 0));
+  const chapBonus = () => 0.22 * (R.chapter().id - 1);
+  const scaleNow = () => 1 + 0.12 * run().pomo + chapBonus();
+  const waveScale = () => scaleNow() * 1.35 * (1 - 0.035 * (run().buildings.radio || 0));
   const BOSS_ESCORT = {
     boss: ['walker', 'walker'], doctor: ['nurse', 'riot'], maw: ['diver', 'crow'],
     colonel: ['soldier', 'riot'], root: ['plant', 'wolf'], cthulhu: ['color', 'color'],
@@ -833,8 +891,8 @@
       if (r.length >= 12) enemies.push('brute');
       return { type, enemies, title: '最终决战 · ' + D.ENEMIES[ch.boss].name, text: R.storyText(ch.bossText) };
     }
-    const night = r.pomo / 4;
-    return { type, enemies: encounter(62 + r.pomo * 16, 9, r.pomo), title: '第 ' + night + ' 夜 · 尸潮来袭', text: R.storyText(ch.waveText) };
+    const night = Math.ceil(r.pomo / 3);
+    return { type, enemies: encounter(80 + r.pomo * 22, 11, r.pomo), title: '第 ' + night + ' 夜 · 尸潮来袭', text: R.storyText(ch.waveText) };
   }
 
   // ---------- 远征地图 ----------
@@ -1084,7 +1142,9 @@
     if (n) G.Meta.addSpark('tape', '课堂笔记');
     if (good >= 2) G.Meta.addSpark('page', '板书抄本', true);
     meta().stats.reviewsToday = (meta().stats.reviewsToday || 0) + n;
-    r.node = { type: 'result', title: '🎓 临时课堂', text: '复习了 ' + n + ' 张，记得 ' + good + ' 张。\n\nSP +' + sp + (good >= 2 ? '\n火种柜多了一页板书抄本。' : '') };
+    let qExtra = '';
+    for (let i = 0; i < n; i++) { const m = R.tickQuest({ card: 1 }); if (m) qExtra = m; }
+    r.node = { type: 'result', title: '🎓 临时课堂', text: '复习了 ' + n + ' 张，记得 ' + good + ' 张。\n\nSP +' + sp + (good >= 2 ? '\n火种柜多了一页板书抄本。' : '') + (qExtra ? '\n\n' + qExtra : '') };
     ui().render();
   };
 
@@ -1302,9 +1362,11 @@
     } else if (cfg.type === 'wave') {
       if (win) {
         meta().stats.waves++; r.stats.waves++;
-        const got = give({ sp: 12 + r.pomo, scrap: 8, food: 5, ammo: 3 });
+        const got = give({ sp: 6 + Math.floor(r.pomo * 0.6), scrap: 4, food: 2, ammo: 2 });
         title = '尸潮击退';
         text = '枪声持续了很久。天亮时，围墙外堆满了尸体——搜刮尸体也搜不出多少能用的。\n\n消耗子弹 ' + b.ammoUsed + ' · 击杀 ' + b.kills + '\n勉强捡回：' + got;
+        const qWave = R.tickQuest({ wave: 1 });
+        if (qWave) text += '\n\n' + qWave;
         const eng = r.team.find(h => h.id !== 'you' && !h.injured && R.heroDef(h.id).role === 'engineer');
         if (eng && r.wallHp < R.wallMax()) {
           const amt = Math.max(8, Math.round(R.wallMax() * (0.18 + 0.04 * (eng.lv || 1))));
@@ -1377,7 +1439,7 @@
 
   R.fightThreat = function () {
     const r = run(), t = r.threat; if (!t) return;
-    if (t.type === 'boss') R.startBattle({ type: 'boss', title: t.title, enemies: t.enemies, scale: scaleNow(), bossScale: 0.5 + 0.0625 * r.length + chapBonus() });
+    if (t.type === 'boss') R.startBattle({ type: 'boss', title: t.title, enemies: t.enemies, scale: scaleNow(), bossScale: 0.9 + 0.09 * r.length + chapBonus() });
     else R.startBattle({ type: 'wave', title: t.title, enemies: t.enemies, scale: waveScale() });
   };
   R.fortify = function () {
@@ -1390,7 +1452,7 @@
   };
 
   // ---------- 营地 ----------
-  R.weaponPrice = () => 30 + 15 * run().weaponBuys;
+  R.weaponPrice = () => 42 + 18 * run().weaponBuys;
   R.shopPrice = it => it.key === 'weapon' ? R.weaponPrice() : it.price;
   R.buy = function (key) {
     const r = run(), it = D.SHOP.find(x => x.key === key);

@@ -10,7 +10,7 @@
       created: Date.now(),
       profile: { name: '你', look: { skin: '#f0c8a0', hair: '#3a2a20', hs: 2, cloth: '#3a6a4a', pants: '#3a3a5a', acc: 4, wpn: 'pistol' } },
       settings: { focus: 25, short: 5, long: 15, sound: true, voice: true, notify: false, strict: false, debug: false, speed: 1,
-        ritual: true, calm: true, ambient: 'fire', ambVol: 2, presence: 'soft', recall: true, requireGoal: false, weekGoal: 600, shelter: 'city' },
+        ritual: true, calm: true, ambient: 'fire', ambVol: 2, presence: 'soft', recall: true, requireGoal: false, weekGoal: 600, shelter: 'city', zoom: 1 },
       focusLog: [], combo: { day: '', n: 0 },
       nohitN: 0, tickets: 0, redeemed: [], weekReport: '', albums: [], sparks: [], crates: 0, daily: null, lastEncounter: '',
       coupons: [

@@ -23,11 +23,13 @@
     S.ctx.fillStyle = col;
     glyphs(str, x, y, col, sc);
   }
-  // 中文徽记（像素字库只有数字符号）
+  // 中文徽记（像素字库只有数字符号）；画在整数格上减少发糊
   function tag(str, x, y, col) {
     const c = S.ctx;
+    x = Math.round(x); y = Math.round(y);
     c.save();
-    c.font = '10px sans-serif';
+    c.imageSmoothingEnabled = false;
+    c.font = 'bold 11px "Microsoft YaHei UI", "PingFang SC", sans-serif';
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillStyle = '#0a0f0b';
@@ -70,10 +72,21 @@
     let bands = mood === 'alarm' ? ['#1a0e12', '#24121a', '#2e161c', '#3a1a1e', '#46201e']
       : mood === 'dawn' ? ['#2a2a4a', '#4a3a5a', '#7a4a5a', '#c06a50', '#e8a060']
       : ['#101820', '#141e28', '#182430', '#1c2a34', '#223038'];
-    if (mood !== 'alarm' && mood !== 'dawn' && sc === 'school') {
-      bands = ['#0c1a22', '#102430', '#143040', '#1a3848', '#204050'];
-    } else if (mood !== 'alarm' && mood !== 'dawn' && sc === 'factory') {
-      bands = ['#1a100c', '#221610', '#2a1c12', '#322218', '#3a2a1c'];
+    if (mood !== 'alarm' && mood !== 'dawn' && sc) {
+      const skies = {
+        school: ['#0c1a22', '#102430', '#143040', '#1a3848', '#204050'],
+        factory: ['#1a100c', '#221610', '#2a1c12', '#322218', '#3a2a1c'],
+        hospital: ['#0e181c', '#142024', '#1a2a30', '#203038', '#283840'],
+        harbor: ['#0a1420', '#101c2c', '#162438', '#1c2c44', '#243450'],
+        war: ['#18140e', '#201810', '#281c12', '#302214', '#382818'],
+        forest: ['#0c1810', '#122018', '#182820', '#1e3028', '#243830'],
+        cosmic: ['#100818', '#180c28', '#201038', '#2a1448', '#341858'],
+        metro: ['#0c1014', '#12181c', '#182024', '#1e282c', '#243034'],
+        church: ['#101018', '#16141e', '#1c1a26', '#22202e', '#2a2636'],
+        market: ['#14100c', '#1c1610', '#241c14', '#2c2218', '#34281c'],
+        library: ['#10141c', '#161a24', '#1c202c', '#242834', '#2c3040'],
+      };
+      if (skies[sc]) bands = skies[sc];
     }
     const y0 = tall ? CAM_TOP - 8 : 0;
     const bh = Math.ceil((HORIZON - y0) / bands.length);
@@ -275,59 +288,236 @@
     rect(x + 76, base - h - 20, 2, 28, '#6a6a60');
     tag('厂', x + 36, base - h + 12, '#c08050');
   }
-  // 营地门前街：地板盖住远景底部后，再补一层场景地标（旗杆/烟囱/废墟）
+  // 地铁站：入口亭 + 铁轨
+  function metro(off, mood) {
+    const base = HORIZON;
+    const x = IN_W + 6, w = W - IN_W - 8;
+    rect(x, base - 52, w, 52, mood === 'dawn' ? '#3a4448' : '#1a2428');
+    rect(x + 10, base - 64, w - 20, 14, '#2a3438');
+    rect(x + 18, base - 72, 8, 10, '#c0a040');
+    for (let i = 0; i < 4; i++) rect(x + 12 + i * 22, base - 44, 14, 18, '#0a1014');
+    rect(x + 8, base - 18, w - 16, 4, '#8a8a80');
+    for (let i = 0; i < 8; i++) {
+      const rx = Math.round(((i * 28 - off * 0.5) % (W + 40) + W + 40) % (W + 40) - 20);
+      rect(rx, base - 4, 22, 2, '#4a4a48'); rect(rx + 2, base - 2, 2, 2, '#6a6a60'); rect(rx + 16, base - 2, 2, 2, '#6a6a60');
+    }
+    tag('站', x + 14, base - 56, '#a0c0c8');
+  }
+  // 礼拜堂：歪尖顶 + 碎彩窗
+  function church(off, mood) {
+    const base = HORIZON;
+    const x = IN_W + 10, w = 88, h = 78;
+    rect(x, base - h, w, h, mood === 'dawn' ? '#4a4850' : '#242830');
+    rect(x + w / 2 - 10, base - h - 28, 20, 28, '#2a2c34');
+    rect(x + w / 2 - 2, base - h - 40, 4, 14, '#8a8a80');
+    rect(x + w / 2 - 14, base - h - 8, 28, 8, '#5a3030');
+    const glass = ['#c04060', '#40a0c0', '#e0c040', '#60c080'];
+    for (let i = 0; i < 4; i++) {
+      rect(x + 10 + i * 18, base - h + 16, 12, 22, glass[i]);
+      rect(x + 15 + i * 18, base - h + 16, 1, 22, '#1a1c20');
+      rect(x + 10 + i * 18, base - h + 26, 12, 1, '#1a1c20');
+    }
+    rect(x + w / 2 - 8, base - 16, 16, 16, '#0a0c10');
+    tag('堂', x + 14, base - h + 8, '#c0a070');
+  }
+  // 露天市集：遮阳棚与摊架
+  function market(off, mood) {
+    const base = HORIZON;
+    const awn = ['#8a3030', '#3a5a7a', '#6a7a30', '#7a5a30'];
+    for (let i = 0; i < 5; i++) {
+      const x = Math.round(IN_W + 8 + i * 22 - (off * 0.15) % 8);
+      const h = 28 + (i % 3) * 6;
+      rect(x, base - h, 20, h, mood === 'dawn' ? '#4a3a30' : '#2a2218');
+      rect(x - 2, base - h - 6, 24, 6, awn[i % 4]);
+      for (let k = 0; k < 3; k++) rect(x + 2 + k * 5, base - h + 4, 3, 4, Math.sin(tSkin(i + k)) > 0 ? '#c09040' : '#1a1410');
+    }
+    rect(IN_W + 4, base - 8, W - IN_W - 6, 3, '#5a4030');
+    tag('市', IN_W + 12, base - 40, '#d0a060');
+  }
+  function tSkin(n) { return S.t / 1600 + n; }
+  // 图书馆：柱廊与大窗
+  function library(off, mood) {
+    const base = HORIZON;
+    const x = IN_W + 6, w = W - IN_W - 8, h = 86;
+    rect(x, base - h, w, h, mood === 'dawn' ? '#4a4850' : '#2a2c38');
+    rect(x, base - h, w, 6, '#6a5a40');
+    for (let i = 0; i < 5; i++) {
+      rect(x + 8 + i * 18, base - h + 10, 6, h - 18, '#3a3c48');
+      rect(x + 8 + i * 18, base - h + 8, 6, 3, '#8a7a58');
+    }
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const lit = Math.sin(c + r + S.t / 2100) > 0.2;
+      rect(x + 16 + c * 28, base - h + 22 + r * 18, 18, 12, lit ? '#e0c878' : '#0c1018');
+    }
+    rect(x + w / 2 - 10, base - 20, 20, 20, '#0a0e14');
+    tag('图', x + 20, base - h + 14, '#c0b080');
+  }
+  // 营地门前街 + 楼上窗外远景（随楼层加高，右侧景色贯穿）
   function yardSkin(sc, mood, t) {
     const x0 = IN_W + 4;
     const street = FLOOR_Y + 8;
+    const far = sc === 'school' ? '#142028' : sc === 'factory' ? '#18100c' : sc === 'hospital' ? '#141c20'
+      : sc === 'harbor' ? '#0e1824' : sc === 'war' ? '#181410' : sc === 'forest' ? '#101810'
+      : sc === 'cosmic' ? '#100818' : sc === 'metro' ? '#101418' : sc === 'church' ? '#14141c'
+      : sc === 'market' ? '#18140e' : sc === 'library' ? '#12141c' : '#12181a';
+    const sil = sc === 'school' ? '#1a2830' : sc === 'factory' ? '#221810' : sc === 'hospital' ? '#1a2428'
+      : sc === 'harbor' ? '#1a2838' : sc === 'war' ? '#221c14' : sc === 'forest' ? '#1a2818'
+      : sc === 'cosmic' ? '#1a1028' : sc === 'metro' ? '#1a2228' : sc === 'church' ? '#1c1c28'
+      : sc === 'market' ? '#221810' : sc === 'library' ? '#1a1c28' : '#1a221c';
+    rect(x0, CAM_TOP + 4, W - x0 - 2, street - (CAM_TOP + 4), far);
+    for (let i = 0; i < 6; i++) {
+      const bx = x0 + 4 + i * 18;
+      const bh = 28 + (i * 17) % 40;
+      rect(bx, FLOOR3 - bh, 14 + (i % 3) * 4, bh, sil);
+    }
     if (sc === 'school') {
-      rect(x0, 8, W - x0 - 2, FLOOR_Y - 10, '#1a2830');
-      rect(x0 + 8, 14, 70, 48, mood === 'dawn' ? '#4a5058' : '#243038');
-      rect(x0 + 8, 14, 70, 3, '#8a4840');
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      rect(x0 + 6, FLOOR2 - 50, 72, 58, mood === 'dawn' ? '#4a5058' : '#243038');
+      rect(x0 + 6, FLOOR2 - 50, 72, 3, '#8a4840');
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
         const lit = Math.sin(c + r + t / 2000) > 0.25;
-        rect(x0 + 14 + c * 20, 22 + r * 12, 14, 8, lit ? '#e0d070' : '#0c1418');
+        rect(x0 + 12 + c * 22, FLOOR2 - 42 + r * 12, 16, 8, lit ? '#e0d070' : '#0c1418');
       }
-      rect(x0 + 12, 18, 8, 3, '#d03030');
-      rect(x0 + 14, 16, 4, 8, '#d03030');
-      const pole = x0 + 86;
-      rect(pole, 18, 2, street - 18, '#9a9a98');
+      rect(x0 + 10, FLOOR2 - 46, 10, 4, '#d03030');
+      rect(x0 + 12, FLOOR2 - 50, 6, 10, '#d03030');
+      const pole = x0 + 88;
+      rect(pole, FLOOR3 - 20, 2, street - (FLOOR3 - 20), '#9a9a98');
       const flap = Math.round(Math.sin(t / 480) * 2);
-      rect(pole + 2, 20 + flap, 20, 12, mood === 'alarm' ? '#6a2030' : '#3a5888');
-      rect(pole + 2, 24 + flap, 16, 1, '#e0c060');
+      rect(pole + 2, FLOOR3 - 18 + flap, 22, 12, mood === 'alarm' ? '#6a2030' : '#3a5888');
+      rect(pole + 2, FLOOR3 - 14 + flap, 16, 1, '#e0c060');
       rect(x0, street - 4, W - x0, 3, '#6a5040');
       for (let i = 0; i < 6; i++) rect(x0 + 6 + i * 16, street - 5, 10, 1, '#d0b060');
-      rect(x0 + 4, street + 6, 28, 4, '#3a4a38');
-      tag('操', x0 + 88, 36, '#8ab0c0');
+      rect(x0 + 4, street + 6, 36, 5, '#3a4a38');
+      rect(x0 + 50, street + 4, 20, 8, '#2a3428');
+      tag('操', pole + 4, FLOOR3, '#8ab0c0');
     } else if (sc === 'factory') {
-      rect(x0, 6, W - x0 - 2, FLOOR_Y - 8, '#1a100c');
-      rect(x0 + 6, 4, 12, street - 6, mood === 'dawn' ? '#5a5048' : '#2a2620');
-      rect(x0 + 3, 2, 18, 6, '#4a4440');
-      for (let k = 0; k < 5; k++) {
-        const puff = x0 + 8 + Math.round(Math.sin(t / 500 + k) * 3);
-        rect(puff, -2 - k * 5, 8 - Math.min(4, k), 4, '#6a6860');
+      rect(x0 + 4, ATTIC - 10, 14, street - (ATTIC - 10), mood === 'dawn' ? '#5a5048' : '#2a2620');
+      rect(x0 + 1, ATTIC - 14, 20, 6, '#4a4440');
+      for (let k = 0; k < 6; k++) {
+        const puff = x0 + 6 + Math.round(Math.sin(t / 500 + k) * 3);
+        rect(puff, ATTIC - 18 - k * 6, 9 - Math.min(5, k), 4, '#6a6860');
       }
-      rect(x0 + 24, 28, W - x0 - 28, street - 30, '#2e2218');
-      rect(x0 + 24, 28, W - x0 - 28, 3, '#a05028');
-      for (let yy = 36; yy < street - 8; yy += 10) for (let xx = x0 + 30; xx < W - 10; xx += 14) {
+      rect(x0 + 22, FLOOR2 - 36, W - x0 - 26, street - (FLOOR2 - 36), '#2e2218');
+      rect(x0 + 22, FLOOR2 - 36, W - x0 - 26, 3, '#a05028');
+      for (let yy = FLOOR2 - 26; yy < street - 8; yy += 10) for (let xx = x0 + 28; xx < W - 8; xx += 14) {
         rect(xx, yy, 10, 6, Math.sin(xx + yy + t / 1400) > 0.2 ? '#7a4020' : '#0a0c0c');
       }
-      rect(x0 + 28, 18, 3, 12, '#5a5a50');
-      rect(x0 + 26, 16, 40, 3, '#b08840');
-      [[x0 + 30, 18], [x0 + 52, 14], [x0 + 74, 16]].forEach(([tx, th], i) => {
+      rect(x0 + 26, FLOOR2 - 48, 3, 14, '#5a5a50');
+      rect(x0 + 24, FLOOR2 - 50, 48, 3, '#b08840');
+      [[x0 + 28, 18], [x0 + 52, 14], [x0 + 76, 16]].forEach(([tx, th], i) => {
         rect(tx, street - th, 14, th, i % 2 ? '#8a3a28' : '#3a4a4a');
         rect(tx + 2, street - th + 3, 10, 1, '#2a2018');
       });
       rect(x0, street - 2, W - x0, 3, '#4a3020');
-      tag('烟', x0 + 4, 18, '#a09080');
+      tag('烟', x0 + 2, ATTIC, '#a09080');
+    } else if (sc === 'hospital') {
+      rect(x0 + 8, FLOOR2 - 44, 70, 54, mood === 'dawn' ? '#4a5058' : '#2a3438');
+      rect(x0 + 8, FLOOR2 - 44, 70, 3, '#c8d0d0');
+      rect(x0 + 34, FLOOR2 - 56, 18, 12, '#2a3438');
+      rect(x0 + 40, FLOOR2 - 54, 3, 9, '#c03030'); rect(x0 + 37, FLOOR2 - 51, 9, 3, '#c03030');
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        rect(x0 + 14 + c * 20, FLOOR2 - 36 + r * 12, 14, 8, Math.sin(c + r + t / 1800) > 0.3 ? '#a8c0b0' : '#121a1a');
+      }
+      rect(x0 + 84, street - 22, 28, 14, '#3a4048');
+      rect(x0 + 88, street - 26, 18, 6, '#2a3038');
+      rect(x0, street - 3, W - x0, 3, '#4a5058');
+      tag('医', x0 + 12, FLOOR2 - 40, '#c06060');
+    } else if (sc === 'harbor') {
+      rect(x0, street - 18, W - x0, 18, mood === 'dawn' ? '#3a4a6a' : '#0e1a26');
+      for (let i = 0; i < 10; i++) rect(x0 + i * 12, street - 14 + (i % 4), 8, 1, '#2a4058');
+      rect(x0 + 10, FLOOR3 - 30, 4, street - (FLOOR3 - 30) - 14, '#3a3020');
+      rect(x0 + 4, FLOOR3 - 32, 40, 3, '#8a5a20');
+      [[x0 + 50, 16, '#8a3a2a'], [x0 + 74, 12, '#2a5a7a'], [x0 + 96, 14, '#6a7a3a']].forEach(([tx, th, c]) => {
+        rect(tx, street - th - 16, 20, th, c);
+      });
+      tag('港', x0 + 16, FLOOR3 - 20, '#8ab0c8');
+    } else if (sc === 'war') {
+      [[x0 + 8, 36], [x0 + 50, 28], [x0 + 86, 32]].forEach(([bx, bh], i) => {
+        rect(bx, street - bh, 28, bh, mood === 'dawn' ? '#3a3028' : '#1a1814');
+        for (let k = 0; k < 3; k++) rect(bx + 4 + k * 7, street - bh + 6, 4, 4, '#0e100e');
+        if (i === 0) { rect(bx - 4, street - 12, 18, 8, '#2a3020'); rect(bx + 16, street - 20, 3, 12, '#4a4a38'); }
+      });
+      for (let i = 0; i < 10; i++) {
+        rect(x0 + 4 + i * 11, street - 7, 1, 6, '#6a6a60');
+        rect(x0 + 4 + i * 11, street - 8, 5, 1, '#8a8a80');
+      }
+      rect(x0 + 100, street - 34, 2, 34, '#5a4a30');
+      rect(x0 + 102, street - 32, 10, 5, mood === 'alarm' ? '#8a2020' : '#4a3030');
+      tag('垒', x0 + 12, street - 40, '#a08060');
+    } else if (sc === 'forest') {
+      for (let i = 0; i < 7; i++) {
+        const tx = x0 + 6 + i * 16, th = 34 + (i % 4) * 8;
+        rect(tx + 3, street - th, 3, th, '#2a1a10');
+        rect(tx, street - th - 8, 10, 10, mood === 'dawn' ? '#3a5a30' : '#1a3020');
+      }
+      [[x0 + 20, 20], [x0 + 70, 16]].forEach(([hx, hh]) => {
+        rect(hx, street - hh, 24, hh, '#3a2a20');
+        rect(hx - 2, street - hh - 5, 28, 5, '#5a3030');
+        rect(hx + 9, street - 8, 6, 8, '#1a1410');
+      });
+      tag('林', x0 + 24, street - 48, '#6a9060');
+    } else if (sc === 'cosmic') {
+      for (let i = 0; i < 5; i++) {
+        const bx = x0 + 8 + i * 20;
+        rect(bx, FLOOR3 - 20 - i * 4, 14, 40 + i * 4, '#1a1428');
+        if (Math.sin(t / 900 + i) > 0) rect(bx + 4, FLOOR3 - 10, 4, 4, ['#c060ff', '#40e0c0', '#ffe060'][i % 3]);
+      }
+      const pit = x0 + 48;
+      for (let yy = 0; yy < 12; yy++) for (let xx = -14; xx <= 14; xx++) {
+        if (xx * xx + yy * yy * 2 < 200) rect(pit + xx, street - 2 - yy, 1, 1, yy > 7 ? '#1a1028' : '#2a1840');
+      }
+      rect(pit - 2, street - 14, 4, 4, '#c060ff');
+      tag('星', x0 + 10, FLOOR3 - 24, '#c080ff');
+    } else if (sc === 'metro') {
+      rect(x0 + 6, FLOOR2 - 40, 90, 50, '#1a2428');
+      rect(x0 + 16, FLOOR2 - 52, 70, 14, '#2a3438');
+      for (let i = 0; i < 3; i++) rect(x0 + 22 + i * 24, FLOOR2 - 34, 16, 22, '#0a1014');
+      rect(x0 + 10, street - 10, W - x0 - 14, 3, '#8a8a80');
+      for (let i = 0; i < 6; i++) rect(x0 + 12 + i * 18, street - 6, 14, 2, '#4a4a48');
+      tag('轨', x0 + 20, FLOOR2 - 46, '#a0c0c8');
+    } else if (sc === 'church') {
+      rect(x0 + 16, FLOOR2 - 48, 64, 58, mood === 'dawn' ? '#4a4850' : '#242830');
+      rect(x0 + 40, FLOOR2 - 72, 16, 24, '#2a2c34');
+      rect(x0 + 46, FLOOR2 - 84, 3, 14, '#8a8a80');
+      const glass = ['#c04060', '#40a0c0', '#e0c040'];
+      for (let i = 0; i < 3; i++) {
+        rect(x0 + 24 + i * 18, FLOOR2 - 36, 12, 20, glass[i]);
+        rect(x0 + 29 + i * 18, FLOOR2 - 36, 1, 20, '#1a1c20');
+      }
+      rect(x0 + 40, street - 16, 14, 16, '#0a0c10');
+      tag('堂', x0 + 22, FLOOR2 - 44, '#c0a070');
+    } else if (sc === 'market') {
+      const awn = ['#8a3030', '#3a5a7a', '#6a7a30', '#7a5a30'];
+      for (let i = 0; i < 4; i++) {
+        const sx = x0 + 8 + i * 26, sh = 30 + (i % 2) * 8;
+        rect(sx, street - sh, 22, sh, '#2a2218');
+        rect(sx - 2, street - sh - 6, 26, 6, awn[i]);
+        rect(sx + 4, street - sh + 6, 6, 5, Math.sin(t / 1400 + i) > 0 ? '#c09040' : '#1a1410');
+      }
+      rect(x0, street - 3, W - x0, 3, '#5a4030');
+      tag('市', x0 + 14, street - 48, '#d0a060');
+    } else if (sc === 'library') {
+      rect(x0 + 8, FLOOR2 - 50, 96, 60, mood === 'dawn' ? '#4a4850' : '#2a2c38');
+      rect(x0 + 8, FLOOR2 - 50, 96, 4, '#6a5a40');
+      for (let i = 0; i < 4; i++) {
+        rect(x0 + 16 + i * 22, FLOOR2 - 46, 5, 46, '#3a3c48');
+        rect(x0 + 16 + i * 22, FLOOR2 - 48, 5, 3, '#8a7a58');
+      }
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+        rect(x0 + 24 + c * 26, FLOOR2 - 30 + r * 16, 16, 10, Math.sin(c + r + t / 2000) > 0.2 ? '#e0c878' : '#0c1018');
+      }
+      tag('图', x0 + 28, FLOOR2 - 44, '#c0b080');
     } else {
-      // 大楼：碎墙与残骸
-      rect(x0 + 10, 20, 36, 40, '#1a221c');
-      rect(x0 + 12, 24, 8, 6, Math.sin(t / 1800) > 0 ? '#c09040' : '#0e1612');
-      rect(x0 + 28, 36, 8, 6, '#0e1612');
-      rect(x0 + 52, 32, 28, 28, '#16201a');
-      for (let k = 0; k < 8; k++) rect(x0 + 52 + k * 3, 28, 3, 4 + (k % 3) * 3, '#121a16');
+      rect(x0 + 8, FLOOR3 - 40, 40, 56, '#1a221c');
+      rect(x0 + 12, FLOOR3 - 32, 10, 8, Math.sin(t / 1800) > 0 ? '#c09040' : '#0e1612');
+      rect(x0 + 28, FLOOR3 - 18, 10, 8, '#0e1612');
+      rect(x0 + 56, FLOOR2 - 20, 34, 48, '#16201a');
+      for (let k = 0; k < 10; k++) rect(x0 + 56 + k * 3, FLOOR2 - 28, 3, 6 + (k % 4) * 4, '#121a16');
+      rect(x0 + 20, ATTIC + 10, 28, 36, '#141c18');
+      for (let k = 0; k < 5; k++) if (Math.sin(t / 1600 + k) > 0.3) rect(x0 + 24 + (k % 3) * 8, ATTIC + 16 + Math.floor(k / 3) * 12, 4, 5, '#a08040');
       rect(286, FLOOR_Y + 16, 28, 8, '#1a1412');
       rect(292, FLOOR_Y + 10, 14, 6, '#100e0c');
+      rect(x0 + 4, street + 8, 22, 6, '#2a2418');
+      rect(x0 + 40, street + 10, 16, 4, '#1a1612');
     }
   }
   function ash(t) {
@@ -363,8 +553,8 @@
   }
   function backdrop(off, mood) {
     const sc = shelterScene();
-    if (sc === 'forest' || sc === 'cosmic' || sc === 'school' || sc === 'factory') { /* 特色远景，不叠默认城市剪影 */ }
-    else city(off * 0.2, mood);
+    const skipCity = { forest: 1, cosmic: 1, school: 1, factory: 1, metro: 1, church: 1, market: 1, library: 1, harbor: 1, war: 1 };
+    if (!skipCity[sc]) city(off * 0.2, mood);
     if (sc === 'hospital') hospital(off, mood);
     else if (sc === 'harbor') harbor(off, mood);
     else if (sc === 'war') war(off, mood);
@@ -372,6 +562,10 @@
     else if (sc === 'cosmic') cosmic(off, mood);
     else if (sc === 'school') school(off, mood);
     else if (sc === 'factory') factory(off, mood);
+    else if (sc === 'metro') metro(off, mood);
+    else if (sc === 'church') church(off, mood);
+    else if (sc === 'market') market(off, mood);
+    else if (sc === 'library') library(off, mood);
   }
 
 
@@ -381,52 +575,160 @@
     const run = G.S.run, b = (run && run.buildings) || {};
     const cold = run && run.weather ? (run.weather.cold || 0) : 0;
     const school = sc === 'school', factory = sc === 'factory';
-    const wall = school ? (mood === 'dawn' ? '#4a5040' : '#2a3428')
-      : factory ? (mood === 'dawn' ? '#4a3a32' : '#2a1e18')
-      : (mood === 'dawn' ? '#322e36' : '#1a1e1c');
+    const walls = {
+      school: mood === 'dawn' ? '#4a5040' : '#2a3428',
+      factory: mood === 'dawn' ? '#4a3a32' : '#2a1e18',
+      hospital: mood === 'dawn' ? '#4a5458' : '#2a3438',
+      harbor: mood === 'dawn' ? '#3a4a58' : '#1a2834',
+      war: mood === 'dawn' ? '#4a4030' : '#2a2418',
+      forest: mood === 'dawn' ? '#3a4a38' : '#1e2a1c',
+      cosmic: mood === 'dawn' ? '#3a2a4a' : '#1a1428',
+      metro: mood === 'dawn' ? '#3a4448' : '#1a2228',
+      church: mood === 'dawn' ? '#4a4850' : '#242830',
+      market: mood === 'dawn' ? '#4a3a30' : '#2a2218',
+      library: mood === 'dawn' ? '#4a4858' : '#2a2c38',
+    };
+    const wall = walls[sc] || (mood === 'dawn' ? '#322e36' : '#1a1e1c');
     rect(0, top, IN_W, floor - top, wall);
-    // 学校：墙裙 + 黑板；工厂：铁皮瓦楞
+    // 学校：墙裙 + 黑板；工厂：铁皮管道；其它场景各自室内装饰
     if (school) {
-      // 教室墙裙 + 大黑板（别被家具挡住，靠中上）
-      rect(0, floor - 12, IN_W, 12, '#3a4a38');
-      for (let i = 0; i < 8; i++) rect(6 + i * 24, floor - 11, 14, 1, '#6a7a58');
-      rect(40, top + 4, 100, 36, '#14241c');
-      rect(44, top + 7, 92, 30, '#1e3228');
-      for (let i = 0; i < 6; i++) rect(50 + i * 14, top + 12, 10, 1, '#4a6a58');
-      for (let i = 0; i < 4; i++) rect(50 + i * 18, top + 20, 12, 1, '#3a5a48');
-      rect(78, top + 38, 18, 3, '#c0a060');
-      rect(42, top + 40, 8, 3, '#d0c8a0');
-      tag('教', 74, top + 22, '#8aba90');
+      rect(0, floor - 14, IN_W, 14, '#3a4a38');
+      for (let i = 0; i < 8; i++) rect(6 + i * 24, floor - 12, 14, 1, '#6a7a58');
+      const boardY = top + Math.floor((floor - top) * 0.22);
+      rect(36, boardY, 110, 40, '#14241c');
+      rect(40, boardY + 3, 102, 34, '#1e3228');
+      for (let i = 0; i < 6; i++) rect(46 + i * 15, boardY + 8, 11, 1, '#4a6a58');
+      for (let i = 0; i < 5; i++) rect(48 + i * 18, boardY + 18, 12, 1, '#3a5a48');
+      rect(80, boardY + 38, 20, 3, '#c0a060');
+      rect(40, boardY + 40, 8, 3, '#d0c8a0');
+      tag('教', 78, boardY + 16, '#8aba90');
+      rect(8, boardY + 8, 16, 20, '#3a2a18');
+      rect(10, boardY + 10, 12, 16, '#5a4030');
+      rect(160, boardY + 6, 14, 18, '#2a3a48');
+      for (let i = 0; i < 3; i++) rect(20 + i * 28, floor - 28, 8, 10, '#4a5a40');
     } else if (factory) {
       for (let y = top; y < floor; y += 5) {
         rect(0, y, IN_W, 2, y % 10 ? '#241810' : '#32241c');
         rect(0, y + 2, IN_W, 1, '#1a120e');
       }
       rect(0, top, IN_W, 4, '#5a4030');
-      rect(6, top + 8, IN_W - 18, 4, '#7a6a50');
-      rect(18, top + 8, 4, 28, '#5a4a3a');
-      rect(86, top + 6, 4, 32, '#5a4a3a');
-      rect(148, top + 10, 4, 24, '#5a4a3a');
-      rect(6, top + 28, 50, 4, '#8a4a28');
-      rect(60, top + 34, 70, 3, '#6a5a48');
-      // 墙上阀门
-      rect(100, top + 16, 10, 10, '#4a5058');
-      rect(103, top + 19, 4, 4, '#c0a060');
-      tag('厂', 26, top + 16, '#c89060');
+      rect(6, top + 10, IN_W - 18, 4, '#7a6a50');
+      rect(18, top + 10, 4, 40, '#5a4a3a');
+      rect(86, top + 8, 4, 48, '#5a4a3a');
+      rect(148, top + 14, 4, 36, '#5a4a3a');
+      rect(6, top + 36, 50, 4, '#8a4a28');
+      rect(60, top + 48, 90, 3, '#6a5a48');
+      rect(70, top + 48, 3, floor - (top + 48) - 14, '#5a4a3a');
+      rect(100, top + 22, 12, 12, '#4a5058');
+      rect(103, top + 25, 6, 6, '#c0a060');
+      rect(130, top + 28, 16, 10, '#3a4038');
+      tag('厂', 26, top + 22, '#c89060');
+    } else if (sc === 'hospital') {
+      rect(0, floor - 12, IN_W, 12, '#3a484c');
+      for (let i = 0; i < 10; i++) rect(4 + i * 19, floor - 10, 12, 1, '#c8d0d0');
+      rect(40, top + 16, 80, 28, '#e8eef0');
+      rect(70, top + 20, 4, 20, '#c03030'); rect(62, top + 28, 20, 4, '#c03030');
+      rect(10, top + 20, 18, 24, '#4a5a60');
+      rect(150, top + 18, 22, 30, '#3a4a50');
+      tag('护', 48, top + 22, '#c06060');
+    } else if (sc === 'harbor') {
+      for (let y = top; y < floor; y += 6) rect(0, y, IN_W, 1, '#2a3848');
+      rect(20, top + 14, 60, 8, '#8a5a20');
+      rect(100, top + 20, 50, 6, '#3a3020');
+      [[30, 14], [70, 10], [120, 12]].forEach(([cx, ch], i) => {
+        rect(cx, floor - ch - 8, 18, ch, ['#8a3a2a', '#2a5a7a', '#6a7a3a'][i]);
+      });
+      tag('仓', 24, top + 18, '#8ab0c8');
+    } else if (sc === 'war') {
+      for (let i = 0; i < 6; i++) rect(10 + i * 30, top + 12, 22, 14, '#2a2418');
+      rect(0, floor - 10, IN_W, 10, '#3a3428');
+      for (let i = 0; i < 12; i++) { rect(6 + i * 16, floor - 16, 10, 6, '#4a5040'); rect(8 + i * 16, floor - 18, 6, 2, '#5a6050'); }
+      rect(140, top + 20, 30, 4, '#8a3030');
+      tag('防', 20, top + 18, '#a08060');
+    } else if (sc === 'forest') {
+      for (let i = 0; i < 4; i++) {
+        rect(16 + i * 44, top + 10, 4, floor - top - 24, '#2a1a10');
+        rect(12 + i * 44, top + 6, 12, 8, '#1a3020');
+      }
+      rect(0, floor - 10, IN_W, 10, '#2a3420');
+      tag('木', 40, top + 22, '#6a9060');
+    } else if (sc === 'cosmic') {
+      for (let i = 0; i < 8; i++) {
+        const col = ['#c060ff', '#40e0c0', '#ffe060', '#ff60a0'][i % 4];
+        if (Math.sin(t / 700 + i) > 0.1) rect(12 + i * 22, top + 14 + (i % 3) * 10, 6, 6, col);
+      }
+      rect(40, top + 30, 90, 20, '#1a1028');
+      tag('落', 70, top + 34, '#c080ff');
+    } else if (sc === 'metro') {
+      for (let y = top; y < floor; y += 8) {
+        for (let x = 0; x < IN_W; x += 12) rect(x, y, 11, 7, ((x + y) / 8 | 0) % 2 ? '#2a3438' : '#1e282c');
+      }
+      rect(20, top + 16, 40, 20, '#0a1014');
+      rect(80, top + 16, 40, 20, '#0a1014');
+      rect(0, floor - 8, IN_W, 3, '#8a8a80');
+      tag('站', 28, top + 20, '#a0c0c8');
+    } else if (sc === 'church') {
+      const glass = ['#c04060', '#40a0c0', '#e0c040', '#60c080'];
+      for (let i = 0; i < 4; i++) {
+        rect(20 + i * 40, top + 10, 24, 36, glass[i]);
+        rect(31 + i * 40, top + 10, 1, 36, '#1a1c20');
+        rect(20 + i * 40, top + 27, 24, 1, '#1a1c20');
+      }
+      rect(70, floor - 28, 40, 4, '#5a4a30');
+      tag('祷', 80, top + 22, '#c0a070');
+    } else if (sc === 'market') {
+      const awn = ['#8a3030', '#3a5a7a', '#6a7a30'];
+      for (let i = 0; i < 3; i++) {
+        rect(16 + i * 56, top + 8, 48, 6, awn[i]);
+        rect(20 + i * 56, top + 16, 40, 28, '#3a2a20');
+        rect(28 + i * 56, top + 22, 10, 8, Math.sin(t / 1200 + i) > 0 ? '#c09040' : '#1a1410');
+      }
+      tag('摊', 24, top + 20, '#d0a060');
+    } else if (sc === 'library') {
+      for (let i = 0; i < 5; i++) {
+        rect(12 + i * 36, top + 8, 28, floor - top - 20, '#3a2a1c');
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
+          rect(15 + i * 36 + c * 8, top + 12 + r * 12, 6, 9, ['#8a3030', '#2a4a6a', '#6a5a30', '#4a3a58'][(i + r + c) % 4]);
+        }
+      }
+      tag('书', 50, top + 18, '#c0b080');
+    } else {
+      for (let i = 0; i < 5; i++) {
+        rect(16 + i * 34, top + 18 + (i % 2) * 10, 22, 16, '#242820');
+        rect(18 + i * 34, top + 20 + (i % 2) * 10, 18, 2, '#1a1e1a');
+      }
+      rect(8, top + 8, 3, floor - top - 20, '#2a2a28');
+      rect(4, top + 40, 40, 2, '#3a3a38');
+      rect(150, top + 28, 28, 18, '#2a2420');
+      rect(154, top + 32, 20, 2, '#1a1614');
     }
-    const wins = school ? [[10, 40], [100, 40]] : factory ? [[14, 24], [70, 24], [126, 24]] : [[12, 32], [58, 36], [112, 30]];
+    const winMap = {
+      school: [[10, 40], [100, 40]],
+      factory: [[14, 24], [70, 24], [126, 24]],
+      hospital: [[16, 36], [90, 36]],
+      church: [[18, 28], [70, 28], [122, 28]],
+      library: [[14, 30], [80, 34], [140, 28]],
+      metro: [[20, 36], [100, 36]],
+    };
+    const wins = winMap[sc] || [[12, 32], [58, 36], [112, 30]];
     wins.forEach(([wx, ww], i) => {
-      const wy = top + (school ? 12 : 8);
-      const wh = school ? 26 : 22;
+      const wy = top + (school || sc === 'church' ? 12 : 8);
+      const wh = school ? 26 : sc === 'church' ? 30 : 22;
       const boarded = G.Run.hasTech && (G.Run.hasTech('boards') || G.Run.hasTech('watch'));
-      const board = boarded ? (i !== wins.length - 1 || !G.Run.hasTech('watch')) : (!school && !factory && (i === 1 || (cold >= 2 && i === 0)));
+      const board = boarded ? (i !== wins.length - 1 || !G.Run.hasTech('watch')) : (!school && !factory && sc !== 'church' && (i === 1 || (cold >= 2 && i === 0)));
       rect(wx, wy, ww, wh, factory ? '#0a0806' : '#0a1014');
       if (board) {
         for (let k = 0; k < 4; k++) rect(wx + 2 + k * Math.max(4, (ww - 8) / 4), wy + 2, 4, wh - 4, '#3a2a18');
         rect(wx + 4, wy + wh / 2, ww - 8, 1, '#5a4a28');
       } else {
         const glow = lit && Math.sin(t / 1600 + i) > 0.2;
-        const glass = school ? (glow ? '#2a4a38' : '#102018') : factory ? (glow ? '#4a2818' : '#120e0a') : (glow ? (mood === 'alarm' ? '#6a2820' : '#1a3040') : '#0e1820');
+        let glass = glow ? (mood === 'alarm' ? '#6a2820' : '#1a3040') : '#0e1820';
+        if (school) glass = glow ? '#2a4a38' : '#102018';
+        else if (factory) glass = glow ? '#4a2818' : '#120e0a';
+        else if (sc === 'cosmic') glass = glow ? '#402060' : '#14081c';
+        else if (sc === 'church') glass = ['#c04060', '#40a0c0', '#e0c040'][i % 3];
+        else if (sc === 'library') glass = glow ? '#e0c878' : '#0c1018';
+        else if (sc === 'hospital') glass = glow ? '#a8c0b0' : '#121a1a';
         rect(wx + 2, wy + 2, ww - 4, wh - 4, glass);
         if (school) {
           rect(wx + ww / 3, wy + 2, 1, wh - 4, '#2a3438');
@@ -435,11 +737,11 @@
         } else if (factory) {
           for (let gx = 4; gx < ww - 4; gx += 6) rect(wx + gx, wy + 2, 1, wh - 4, '#2a2018');
           for (let gy = 4; gy < wh - 4; gy += 6) rect(wx + 2, wy + gy, ww - 4, 1, '#2a2018');
-        } else {
+        } else if (sc !== 'church') {
           rect(wx + ww / 2 - 1, wy + 2, 1, wh - 4, '#2a3438');
           rect(wx + 2, wy + 11, ww - 4, 1, '#2a3438');
         }
-        if (cold >= 1 && !factory) {
+        if (cold >= 1 && !factory && sc !== 'church') {
           S.ctx.save(); S.ctx.globalAlpha = 0.35 + cold * 0.1; S.ctx.fillStyle = '#d0e0e8';
           for (let fy = 0; fy < wh - 4; fy += 3) for (let fx = 0; fx < ww - 4; fx += 4) {
             if ((fx + fy + i) % 5 < 2) S.ctx.fillRect(wx + 2 + fx, wy + 2 + fy, 2, 2);
@@ -463,7 +765,8 @@
       rect(170 + dx, doorY + 6, 8, 14, school ? '#1a2818' : '#1a2218');
       rect(184 + dx, doorY + 16, 4, 3, '#c0a060');
     }
-    rect(0, top - 2, IN_W, 3, school ? '#4a5a40' : factory ? '#5a4030' : '#2a2218');
+    const beams = { school: '#4a5a40', factory: '#5a4030', hospital: '#c8d0d0', harbor: '#8a5a20', war: '#5a4a30', forest: '#3a4a30', cosmic: '#4a3060', metro: '#8a8a80', church: '#5a4a30', market: '#6a4a30', library: '#6a5a40' };
+    rect(0, top - 2, IN_W, 3, beams[sc] || '#2a2218');
     // 场景徽记（门外可见）
     if (sc === 'hospital') {
       rect(IN_W + 8, top + 6, 10, 8, '#c03030'); rect(IN_W + 11, top + 3, 4, 14, '#c03030');
@@ -479,6 +782,16 @@
     } else if (factory) {
       rect(4, top + 4, 28, 10, '#3a2a20');
       tag('厂', 10, top + 5, '#c08050');
+    } else if (sc === 'metro') {
+      rect(4, top + 4, 24, 10, '#2a3438'); tag('轨', 8, top + 5, '#a0c0c8');
+    } else if (sc === 'church') {
+      rect(4, top + 4, 22, 10, '#2a2c34'); tag('堂', 8, top + 5, '#c0a070');
+    } else if (sc === 'market') {
+      rect(4, top + 4, 24, 10, '#3a2a20'); tag('市', 8, top + 5, '#d0a060');
+    } else if (sc === 'library') {
+      rect(4, top + 4, 24, 10, '#2a2c38'); tag('图', 8, top + 5, '#c0b080');
+    } else if (sc === 'harbor') {
+      rect(4, top + 4, 24, 10, '#1a2834'); tag('港', 8, top + 5, '#8ab0c8');
     }
     if (b.stove) rect(140, floor - 4, 22, 4, '#3a3a40');
     void run;
@@ -497,23 +810,35 @@
   }
   function campProps(sc, t, mood) {
     const run = G.S.run;
-    const school = sc === 'school', factory = sc === 'factory';
-    // 一楼地板：学校绿胶皮、工厂锈铁板、大楼木条
+    const floors = {
+      school: ['#2a3428', '#323c30', '#1a241c', '#1e2420'],
+      factory: ['#2a1e16', '#32261c', '#1a120e', '#1a1410'],
+      hospital: ['#2a3438', '#323c40', '#1a2224', '#1a2226'],
+      harbor: ['#1a2830', '#223040', '#0e1820', '#121c28'],
+      war: ['#2a2418', '#322c20', '#1a1610', '#1a1612'],
+      forest: ['#1e2a1c', '#263428', '#121a12', '#141c14'],
+      cosmic: ['#1a1428', '#221c30', '#100818', '#120a1a'],
+      metro: ['#1a2228', '#222a30', '#101418', '#12161a'],
+      church: ['#242830', '#2c3038', '#14141c', '#16161e'],
+      market: ['#2a2218', '#322a20', '#1a1410', '#1a1410'],
+      library: ['#2a2c38', '#323440', '#1a1c24', '#181a22'],
+    };
+    const f = floors[sc] || ['#241c16', '#2a221c', '#1a1612', '#141210'];
     for (let y = FLOOR_Y; y < H; y += 7) {
-      const a = school ? (((y / 7) | 0) % 2 ? '#2a3428' : '#323c30')
-        : factory ? (((y / 7) | 0) % 2 ? '#2a1e16' : '#32261c')
-        : (((y / 7) | 0) % 2 ? '#241c16' : '#2a221c');
-      const line = school ? '#1a241c' : factory ? '#1a120e' : '#1a1612';
+      const a = ((y / 7) | 0) % 2 ? f[0] : f[1];
       rect(0, y, IN_W, 6, a);
-      rect(0, y, IN_W, 1, line);
+      rect(0, y, IN_W, 1, f[2]);
     }
-    if (school) {
+    if (sc === 'school') {
       for (let x = 8; x < IN_W - 8; x += 36) rect(x, FLOOR_Y + 2, 22, 1, '#4a5a40');
-    } else if (factory) {
+    } else if (sc === 'factory') {
       for (let x = 4; x < IN_W; x += 8) rect(x, FLOOR_Y + 1, 3, H - FLOOR_Y - 2, x % 16 ? '#241810' : '#1a120e');
+    } else if (sc === 'metro') {
+      for (let x = 4; x < IN_W; x += 16) rect(x, FLOOR_Y + 2, 10, 1, '#8a8a80');
+    } else if (sc === 'library') {
+      for (let x = 10; x < IN_W - 10; x += 28) rect(x, FLOOR_Y + 1, 18, 1, '#6a5a40');
     }
-    const yardFloor = school ? '#1e2420' : factory ? '#1a1410' : '#141210';
-    rect(IN_W, FLOOR_Y, W - IN_W, H - FLOOR_Y, yardFloor);
+    rect(IN_W, FLOOR_Y, W - IN_W, H - FLOOR_Y, f[3]);
     yard(t);
     yardSkin(sc, mood || 'night', t);
     if (run) {
@@ -523,6 +848,10 @@
     if (sc === 'forest') {
       lift(96, H - 12, 14, 5, '#3a2a18', '#120e0a', '#5a4030');
       box(98, H - 16, 4, 4, '#5a4030');
+    } else if (sc === 'harbor') {
+      rect(IN_W + 8, FLOOR_Y + 20, 40, 6, '#0e1a26');
+    } else if (sc === 'market') {
+      rect(IN_W + 10, FLOOR_Y + 14, 24, 4, '#8a3030');
     }
   }
   function clearHotspots() { S.hotspots = []; }
@@ -563,11 +892,15 @@
     const sc = shelterScene();
     if (sc === 'hospital') rain(t, 70);
     else if (sc === 'harbor') fog(t);
-    else if (sc === 'war') rain(t, 35);
+    else if (sc === 'war') { ash(t); rain(t, 20); }
     else if (sc === 'forest') spores(t);
     else if (sc === 'cosmic') colorDust(t);
     else if (sc === 'factory') ash(t);
     else if (sc === 'school') rain(t, 18);
+    else if (sc === 'metro') { /* 地下无天象 */ }
+    else if (sc === 'church') rain(t, 28);
+    else if (sc === 'market') ash(t);
+    else if (sc === 'library') fog(t);
   }
 
   function ruins(off) {
@@ -581,10 +914,11 @@
   }
   function ground(off, mood) {
     const sc = shelterScene();
-    const gc = mood === 'dawn' ? '#3a3024'
-      : sc === 'hospital' ? '#22272a' : sc === 'harbor' ? '#2a2a28'
-      : sc === 'war' ? '#2a2418' : sc === 'forest' ? '#1e2a18' : sc === 'cosmic' ? '#1a1428'
-      : sc === 'school' ? '#2a2c28' : sc === 'factory' ? '#2a221c' : '#2a2418';
+    const grounds = {
+      hospital: '#22272a', harbor: '#1a2830', war: '#2a2418', forest: '#1e2a18', cosmic: '#1a1428',
+      school: '#2a2c28', factory: '#2a221c', metro: '#1a1e22', church: '#222028', market: '#2a2418', library: '#22262e',
+    };
+    const gc = mood === 'dawn' ? '#3a3024' : (grounds[sc] || '#2a2418');
     if (S.ground !== gc) { S.ground = gc; document.documentElement.style.setProperty('--ground', gc); }
     rect(0, HORIZON, W, H - HORIZON, gc);
     rect(0, HORIZON, W, 1, '#3a3022');
@@ -1064,23 +1398,24 @@
     }
     if (S.folk.length > n) S.folk.length = n;
   }
+  // y 与下方楼层常量对齐：ATTIC=-200 / FLOOR3=-120 / FLOOR2=-30 / FLOOR_Y=72
   const STAND = {
-    desk: { x: 68, y: 118, pose: 'study' },
-    crates: { x: 92, y: 148, pose: 'work' },
-    bucket: { x: 16, y: 132, pose: 'sip' },
-    filter: { x: 42, y: 132, pose: 'sip' },
-    tools: { x: 136, y: 146, pose: 'work' },
-    stove: { x: 126, y: 118, pose: 'work' },
-    fire: { x: 126, y: 118, pose: 'work' },
-    fuelpile: { x: 144, y: 124, pose: 'work' },
-    bed: { x: 22, y: 116, pose: 'idle' },
-    tent: { x: 22, y: 116, pose: 'idle' },
+    desk: { x: 72, y: 118, pose: 'study' },
+    crates: { x: 48, y: 150, pose: 'work' },
+    bucket: { x: 18, y: 136, pose: 'sip' },
+    filter: { x: 18, y: 136, pose: 'sip' },
+    tools: { x: 150, y: -128, pose: 'work' },
+    stove: { x: 130, y: 118, pose: 'work' },
+    fire: { x: 130, y: 118, pose: 'work' },
+    fuelpile: { x: 150, y: 126, pose: 'work' },
+    bed: { x: 24, y: 116, pose: 'idle' },
+    tent: { x: 24, y: 116, pose: 'idle' },
     door: { x: 168, y: 120, pose: 'idle' },
-    wall: { x: 170, y: 142, pose: 'work' },
-    shelf: { x: 48, y: 110, pose: 'read' },
-    garden: { x: 78, y: 64, pose: 'work' },
-    clinic: { x: 18, y: 64, pose: 'sip' },
-    sparks: { x: 162, y: 148, pose: 'read' },
+    wall: { x: 178, y: 142, pose: 'work' },
+    shelf: { x: 48, y: -208, pose: 'read' },
+    garden: { x: 86, y: -128, pose: 'work' },
+    clinic: { x: 22, y: -128, pose: 'sip' },
+    sparks: { x: 168, y: 150, pose: 'read' },
   };
   const DUTY_LOOP = {
     study: ['study', 'write', 'think', 'flip'],
@@ -1221,96 +1556,180 @@
     }
   }
 
-  // 两层带阁楼。画面只容一截，上下拖才能看全。和一楼后墙同宽。
-  const CAM_TOP = -196;
-  const FLOOR2 = 12;
-  const ATTIC = -68;
-  const WALL_TOP = 16;
+  // 三层住宅 + 阁楼。画面只容一截，上下拖 / 缩放才能看全。
+  const CAM_TOP = -280;
+  const ATTIC = -200;
+  const FLOOR3 = -120;
+  const FLOOR2 = -30;
+  const WALL_TOP = -26;
   const FLOOR_Y = 72;
   const IN_W = 198;
+  const ZOOM_STEPS = [0.75, 1, 1.25, 1.5, 2];
+  function zoomFactor() {
+    const z = G.S && G.S.meta && G.S.meta.settings && Number(G.S.meta.settings.zoom);
+    return ZOOM_STEPS.indexOf(z) >= 0 ? z : 1;
+  }
+  function slab(y, sc) {
+    const pairs = {
+      school: ['#4a5a40', '#3a4a38'], factory: ['#4a3a28', '#3a2a1c'], hospital: ['#4a585c', '#3a484c'],
+      harbor: ['#3a4a58', '#2a3a48'], war: ['#4a4030', '#3a3020'], forest: ['#3a4a38', '#2a3a28'],
+      cosmic: ['#4a3060', '#3a2050'], metro: ['#4a5458', '#3a4448'], church: ['#4a4850', '#3a3840'],
+      market: ['#4a3a28', '#3a2a1c'], library: ['#4a4a58', '#3a3a48'],
+    };
+    const p = pairs[sc] || ['#3e3428', '#2a241c'];
+    rect(0, y, 78, 3, p[0]);
+    rect(86, y + 1, 48, 2, p[1]);
+    rect(142, y, 56, 3, p[0]);
+    rect(78, y - 2, 8, 3, '#241c16');
+  }
+  function ladder(x, fromY, toY, factory) {
+    const h = fromY - toY;
+    box(x, toY, 3, h, factory ? '#4a4038' : '#3a3024');
+    const steps = Math.max(4, Math.floor(h / 10));
+    for (let i = 0; i < steps; i++) {
+      if (i === 3) continue;
+      lift(x + 1, fromY - 4 - i * Math.floor(h / steps), i === 2 ? 8 : 12, 3, i % 2 ? '#5a4634' : '#3a3024', '#140e0a', '#8a6a48');
+    }
+  }
   function dollhouse(t) {
     const tech = id => G.Run.hasTech && G.Run.hasTech(id);
     const sc = shelterScene();
     const school = sc === 'school', factory = sc === 'factory';
     const L = 0, Rw = IN_W;
-    const skyCut = school ? '#0c1820' : factory ? '#120e0a' : '#0a1018';
+    const tones = {
+      school: { sky: '#0c1820', beam: '#3a4a38', a: '#1a2420', b: '#1c2a22', c: '#1e2a22' },
+      factory: { sky: '#120e0a', beam: '#4a3020', a: '#1a1410', b: '#1c1612', c: '#1e1814' },
+      hospital: { sky: '#0e181c', beam: '#4a585c', a: '#1a2428', b: '#1c282c', c: '#1e2a30' },
+      harbor: { sky: '#0a1420', beam: '#3a4a58', a: '#121c28', b: '#142030', c: '#162438' },
+      war: { sky: '#14100c', beam: '#4a4030', a: '#1a1610', b: '#1c1812', c: '#1e1a14' },
+      forest: { sky: '#0c1810', beam: '#2a3a28', a: '#141c14', b: '#162016', c: '#182418' },
+      cosmic: { sky: '#100818', beam: '#3a2060', a: '#140c20', b: '#161028', c: '#181430' },
+      metro: { sky: '#0c1014', beam: '#4a5458', a: '#12161a', b: '#14181c', c: '#161a20' },
+      church: { sky: '#101018', beam: '#4a4850', a: '#16161e', b: '#181820', c: '#1a1a24' },
+      market: { sky: '#14100c', beam: '#4a3a28', a: '#1a1410', b: '#1c1612', c: '#1e1814' },
+      library: { sky: '#10141c', beam: '#4a4a58', a: '#14161e', b: '#161820', c: '#181a24' },
+    };
+    const tone = tones[sc] || { sky: '#0a1018', beam: '#241c16', a: '#141816', b: '#161a18', c: '#121614' };
+    const skyCut = tone.sky, beam = tone.beam, shellA = tone.a, shell3 = tone.b, shell2 = tone.c;
     rect(-4, CAM_TOP - 8, IN_W + 8, -CAM_TOP + 20, skyCut);
-    for (let i = 0; i < 28; i++) {
-      const sx = (i * 47) % (W - 4), sy = CAM_TOP + 8 + (i * 23) % 90;
-      if ((i + Math.floor(t / 700)) % 4 !== 0) rect(sx, sy, 1, 1, i % 3 ? '#8a9a90' : '#f0f0d0');
+    for (let i = 0; i < 40; i++) {
+      const sx = (i * 47) % (W - 4), sy = CAM_TOP + 8 + (i * 23) % 120;
+      if ((i + Math.floor(t / 700)) % 4 !== 0) rect(sx, sy, 1, 1, sc === 'cosmic' ? ['#c060ff', '#40e0c0', '#ffe060'][i % 3] : (i % 3 ? '#8a9a90' : '#f0f0d0'));
     }
-    // 屋顶：学校平顶旗杆、工厂锯齿铁皮、大楼破瓦
+    // 屋顶
+    const roofY = ATTIC - 28;
     if (school) {
-      rect(0, -168, Rw, 10, '#3a4038');
-      rect(0, -170, Rw, 3, '#5a4840');
-      rect(8, -178, 3, 12, '#8a8a80');
-      rect(11, -176, 14, 8, '#3a5088');
-      rect(0, -158, Rw, 8, '#2a342c');
+      rect(0, roofY, Rw, 10, '#3a4038');
+      rect(0, roofY - 2, Rw, 3, '#5a4840');
+      rect(8, roofY - 14, 3, 14, '#8a8a80');
+      rect(11, roofY - 12, 16, 9, '#3a5088');
+      rect(0, roofY + 10, Rw, 8, '#2a342c');
     } else if (factory) {
-      [[0, 40], [36, 40], [72, 40], [108, 40], [144, 40]].forEach(([sx, sw], i) => {
-        rect(sx, -170 + (i % 2) * 6, sw, 8, i % 2 ? '#4a3a30' : '#3a2e28');
-        rect(sx, -162 + (i % 2) * 6, sw, 3, '#6a4a30');
-      });
-      rect(170, -190, 10, 40, '#2e2a26');
-      rect(168, -194, 14, 5, '#4a4440');
+      for (let i = 0; i < 5; i++) {
+        const sx = i * 40, liftY = roofY + (i % 2) * 6;
+        rect(sx, liftY, 40, 8, i % 2 ? '#4a3a30' : '#3a2e28');
+        rect(sx, liftY + 8, 40, 3, '#6a4a30');
+      }
+      rect(170, roofY - 24, 10, 40, '#2e2a26');
+      rect(168, roofY - 28, 14, 5, '#4a4440');
+    } else if (sc === 'church') {
+      rect(0, roofY + 4, Rw, 10, '#2a2c34');
+      rect(70, roofY - 22, 40, 28, '#242830');
+      rect(86, roofY - 36, 4, 16, '#8a8a80');
+      rect(0, roofY + 14, Rw, 6, '#3a3840');
+    } else if (sc === 'hospital') {
+      rect(0, roofY, Rw, 12, '#3a4448');
+      rect(0, roofY - 2, Rw, 3, '#c8d0d0');
+      rect(88, roofY - 14, 16, 12, '#2a3438');
+      rect(94, roofY - 12, 3, 9, '#c03030'); rect(91, roofY - 9, 9, 3, '#c03030');
+    } else if (sc === 'metro') {
+      rect(0, roofY + 2, Rw, 14, '#2a3438');
+      rect(20, roofY - 8, Rw - 40, 10, '#1a2428');
+      for (let i = 0; i < 6; i++) rect(30 + i * 24, roofY - 4, 12, 4, '#0a1014');
+    } else if (sc === 'library') {
+      rect(0, roofY, Rw, 10, '#3a3c48');
+      rect(0, roofY - 4, Rw, 5, '#6a5a40');
+      for (let i = 0; i < 5; i++) rect(16 + i * 36, roofY - 18, 6, 18, '#3a3c48');
+    } else if (sc === 'harbor') {
+      rect(0, roofY + 2, Rw, 12, '#1a2834');
+      rect(10, roofY - 16, 4, 20, '#3a3020');
+      rect(4, roofY - 18, 48, 3, '#8a5a20');
+    } else if (sc === 'cosmic') {
+      rect(0, roofY, Rw, 10, '#1a1428');
+      for (let i = 0; i < 8; i++) if (Math.sin(t / 800 + i) > 0) rect(10 + i * 22, roofY - 6, 5, 5, ['#c060ff', '#40e0c0', '#ffe060'][i % 3]);
+    } else if (sc === 'market') {
+      for (let i = 0; i < 4; i++) {
+        rect(i * 50, roofY + 2, 48, 10, '#2a2218');
+        rect(i * 50 - 2, roofY - 4, 52, 6, ['#8a3030', '#3a5a7a', '#6a7a30', '#7a5a30'][i]);
+      }
+    } else if (sc === 'war' || sc === 'forest') {
+      for (let i = 0; i < 11; i++) {
+        rect(i * 16, roofY + 4 - Math.abs(5 - i) * 2, 48 - i * 2, 5, sc === 'forest' ? (i % 2 ? '#2a3a28' : '#1e2a1c') : (i % 2 ? '#3a3026' : '#2c241c'));
+      }
+      if (sc === 'war') { rect(160, roofY - 10, 2, 20, '#5a4a30'); rect(162, roofY - 8, 10, 5, '#4a3030'); }
     } else {
-      [[0, -158, 50, 5, '#3a3026'], [18, -162, 46, 5, '#2c241c'], [36, -166, 42, 5, '#3e3428'], [54, -170, 38, 5, '#322820'], [70, -174, 34, 5, '#4a3c30'], [86, -178, 24, 4, '#5a4838'], [108, -174, 26, 5, '#3a342c'], [122, -170, 28, 5, '#2e2822'], [138, -166, 30, 5, '#342c24'], [154, -162, 28, 5, '#2a241e'], [170, -158, 28, 5, '#322820']].forEach(b => rect(b[0], b[1], b[2], b[3], b[4]));
-      rect(116, -172, 20, 12, '#0a1018');
-      rect(132, -170, 28, 6, '#3a403c');
-      rect(136, -169, 10, 1, '#6a4030');
-      rect(148, -168, 6, 1, '#4a3830');
-      rect(8, -160, 34, 7, '#243038');
-      rect(16, -159, 10, 4, '#0a1018');
-      rect(10, -156, 2, 2, '#6a6860');
-      rect(36, -158, 2, 2, '#6a6860');
-      rect(92, -176, 6, 2, '#1a1612');
-      rect(84, -178, 2, 26, '#241c14');
-      rect(24, -158, 2, 10, '#241c16');
+      for (let i = 0; i < 11; i++) {
+        rect(i * 16, roofY + 4 - Math.abs(5 - i) * 3, 50 - i * 2, 5, i % 2 ? '#3a3026' : '#2c241c');
+      }
+      rect(116, roofY - 2, 22, 14, skyCut);
+      rect(8, roofY + 8, 34, 7, '#243038');
+      rect(16, roofY + 9, 10, 4, skyCut);
+      rect(84, roofY - 8, 2, 28, '#241c14');
     }
-    const shell = school ? '#1a2420' : factory ? '#1a1410' : '#141816';
-    rect(L, -150, Rw, ATTIC + 150, shell);
-    rect(0, -152, 64, 3, school ? '#3a4a38' : factory ? '#4a3020' : '#241c16');
-    rect(86, -149, 36, 2, '#1c1814');
-    rect(140, -152, 58, 3, school ? '#3a4a38' : factory ? '#4a3020' : '#241c16');
-    rect(0, ATTIC, 64, 3, school ? '#4a5a40' : factory ? '#5a4030' : '#3a3228');
-    rect(74, ATTIC + 2, 36, 2, '#2a241c');
-    rect(118, ATTIC, 80, 3, school ? '#4a5a40' : factory ? '#5a4030' : '#342c24');
+    // 阁楼壳
+    rect(L, ATTIC - 20, Rw, FLOOR3 - (ATTIC - 20), shellA);
+    rect(0, ATTIC - 22, 64, 3, beam);
+    rect(140, ATTIC - 22, 58, 3, beam);
+    slab(ATTIC, sc);
     rect(64, ATTIC, 10, 4, '#0e1210');
-    rect(86, -150, 2, 22, '#241c14');
-    rect(190, -150, 3, 18, factory ? '#4a3a30' : '#3a3028');
-    rect(8, -150, 6, 10, school ? '#2a4038' : '#243038');
-    rect(L + 10, -136, 26, 16, tech('boards') ? '#3a2a18' : (school ? '#183028' : factory ? '#1a1008' : '#102028'));
-    if (tech('boards')) { for (let k = 0; k < 4; k++) rect(L + 12 + k * 6, -134, 4, 12, '#4a3820'); }
-    else { rect(L + 22, -136, 1, 16, '#2a3438'); rect(L + 10, -128, 26, 1, '#2a3438'); }
-    rect(128, -140, 40, 22, tech('watch') ? '#163040' : (factory ? '#181410' : '#101418'));
-    rect(147, -140, 1, 22, '#2a3438'); rect(128, -129, 40, 1, '#2a3438');
-    if (tech('watch')) { rect(136, -136, 6, 4, '#c0d8e8'); rect(156, -134, 4, 3, '#e8b860'); }
+    rect(L + 10, ATTIC - 48, 26, 18, tech('boards') ? '#3a2a18' : (school ? '#183028' : factory ? '#1a1008' : '#102028'));
+    if (tech('boards')) { for (let k = 0; k < 4; k++) rect(L + 12 + k * 6, ATTIC - 46, 4, 14, '#4a3820'); }
+    else { rect(L + 22, ATTIC - 48, 1, 18, '#2a3438'); rect(L + 10, ATTIC - 39, 26, 1, '#2a3438'); }
+    rect(128, ATTIC - 52, 44, 24, tech('watch') ? '#163040' : (factory ? '#181410' : '#101418'));
+    rect(149, ATTIC - 52, 1, 24, '#2a3438'); rect(128, ATTIC - 40, 44, 1, '#2a3438');
+    if (tech('watch')) { rect(136, ATTIC - 48, 6, 4, '#c0d8e8'); rect(158, ATTIC - 46, 4, 3, '#e8b860'); }
     if (tech('shelf')) {
-      lift(40, ATTIC - 30, 30, 30, '#4a3420', '#1a120c', '#7a5a38');
-      for (let i = 0; i < 6; i++) lift(43 + (i % 3) * 8, ATTIC - 27 + Math.floor(i / 3) * 12, 7, 10, ['#8a3030', '#2a4a6a', '#6a5a30'][i % 3], '#101008', '#c0a060');
+      lift(36, ATTIC - 34, 32, 32, '#4a3420', '#1a120c', '#7a5a38');
+      for (let i = 0; i < 6; i++) lift(39 + (i % 3) * 9, ATTIC - 31 + Math.floor(i / 3) * 13, 7, 10, ['#8a3030', '#2a4a6a', '#6a5a30'][i % 3], '#101008', '#c0a060');
     } else {
-      lift(44, ATTIC - 8, 18, 5, school ? '#3a4a38' : '#2a2824', '#0e0c0a', '#4a4840');
+      lift(40, ATTIC - 10, 22, 6, school ? '#3a4a38' : '#2a2824', '#0e0c0a', '#4a4840');
+      rect(48, ATTIC - 18, 8, 8, '#3a2a18');
     }
-    // 二楼墙色随场景
-    rect(L, ATTIC + 4, Rw, FLOOR2 - ATTIC - 4, school ? '#1e2a22' : factory ? '#1c1612' : '#121614');
+    // 旧箱、破布——阁楼杂物
+    lift(90, ATTIC - 10, 16, 8, '#5a4030', '#1a120c', '#8a6848');
+    rect(112, ATTIC - 14, 10, 12, '#2a3a48');
+    // ——— 三楼：医务 / 电台 / 菜园位 ———
+    rect(L, ATTIC + 4, Rw, FLOOR3 - ATTIC - 4, shell3);
+    slab(FLOOR3, sc);
+    rect(14, FLOOR3 - 40, 24, 16, tech('boards') ? '#3a2a18' : (school ? '#183028' : '#102028'));
+    rect(14, FLOOR3 - 40, 24, 1, '#2a3438'); rect(25, FLOOR3 - 40, 1, 16, '#2a3438');
+    rect(150, FLOOR3 - 40, 24, 16, tech('boards') ? '#3a2a18' : (factory ? '#1a1008' : '#102028'));
     if (school) {
-      rect(36, -52, 40, 18, '#243830');
-      for (let i = 0; i < 3; i++) rect(40 + i * 10, -46, 7, 1, '#4a6a58');
+      rect(70, FLOOR3 - 48, 50, 22, '#243830');
+      for (let i = 0; i < 4; i++) rect(76 + i * 10, FLOOR3 - 40, 7, 1, '#4a6a58');
+      lift(60, FLOOR3 - 14, 18, 8, '#6a5a40', '#1a140c', '#9a8060');
+      box(62, FLOOR3 - 8, 2, 6, '#3a2a1c'); box(72, FLOOR3 - 8, 2, 6, '#3a2a1c');
     } else if (factory) {
-      rect(30, -54, 50, 3, '#6a5a48');
-      rect(40, -54, 3, 20, '#5a4a3a');
-      rect(70, -54, 3, 16, '#5a4a3a');
+      rect(50, FLOOR3 - 52, 70, 3, '#6a5a48');
+      rect(58, FLOOR3 - 52, 3, 28, '#5a4a3a');
+      rect(100, FLOOR3 - 52, 3, 24, '#5a4a3a');
+      lift(70, FLOOR3 - 16, 20, 10, '#4a5058', '#101418', '#7a848c');
     } else {
-      rect(40, -48, 28, 14, '#2a2420');
-      rect(42, -46, 24, 2, '#1a1614');
-      rect(44, -42, 20, 1, '#1a1614');
+      rect(60, FLOOR3 - 44, 36, 18, '#2a2420');
+      rect(62, FLOOR3 - 42, 32, 2, '#1a1614');
+      rect(64, FLOOR3 - 36, 28, 1, '#1a1614');
+      lift(88, FLOOR3 - 12, 14, 8, '#3a4a5a', '#101418', '#6a7a88');
     }
-    rect(L, FLOOR2, 78, 3, school ? '#4a5a40' : factory ? '#4a3a28' : '#3e3428');
-    rect(86, FLOOR2 + 1, 48, 2, '#2a241c');
-    rect(142, FLOOR2, 56, 3, school ? '#4a5a40' : factory ? '#4a3a28' : '#3a3228');
-    rect(78, FLOOR2 - 2, 8, 3, '#241c16');
-    rect(18, ATTIC + 18, 22, 14, tech('boards') ? '#3a2a18' : (school ? '#183028' : '#102028'));
-    rect(150, ATTIC + 18, 22, 14, tech('boards') ? '#3a2a18' : (factory ? '#1a1008' : '#102028'));
+    // 挂画 / 破日历
+    rect(120, FLOOR3 - 50, 18, 14, '#3a3028');
+    rect(122, FLOOR3 - 48, 14, 10, '#6a5a40');
+    rect(4, FLOOR3 - 36, 6, 20, '#2a342c');
+    ladder(160, FLOOR3, ATTIC + 4, factory);
+    // ——— 二楼：卧室 ———
+    rect(L, FLOOR3 + 4, Rw, FLOOR2 - FLOOR3 - 4, shell2);
+    slab(FLOOR2, sc);
+    rect(18, FLOOR3 + 18, 22, 16, tech('boards') ? '#3a2a18' : (school ? '#183028' : '#102028'));
+    rect(150, FLOOR3 + 18, 22, 16, tech('boards') ? '#3a2a18' : (factory ? '#1a1008' : '#102028'));
     if (tech('bunk')) {
       bedSprite(14, FLOOR2, true);
       box(14, FLOOR2 - 30, 3, 24, '#5a4030');
@@ -1323,34 +1742,27 @@
       const locked = tech('cabinet') ? Math.min(4, Math.floor(((G.S.run && G.S.run.food) || 0) / 3)) : 0;
       cabinetSprite(112, FLOOR2, locked);
     }
-    lift(78, FLOOR2 - 8, 12, 4, '#5a4030', '#1a120c', '#8a6848');
-    box(80, FLOOR2 - 14, 2, 6, '#3a2a1c');
-    box(86, FLOOR2 - 14, 2, 6, '#3a2a1c');
-    if (school) {
-      // 二楼课桌排
-      lift(94, ATTIC + 30, 14, 6, '#6a5a40', '#1a140c', '#9a8060');
-      box(96, ATTIC + 36, 2, 6, '#3a2a1c');
-      box(104, ATTIC + 36, 2, 6, '#3a2a1c');
-    } else if (factory) {
-      lift(94, ATTIC + 28, 12, 8, '#4a5058', '#101418', '#7a848c');
-      rect(98, ATTIC + 26, 1, 16, '#5a5a50');
-    } else {
-      lift(94, ATTIC + 28, 10, 10, '#3a4a5a', '#101418', '#6a7a88');
-      rect(98, ATTIC + 26, 1, 14, '#3a3a3a');
-    }
-    box(157, FLOOR2 - 54, 3, 52, factory ? '#4a4038' : '#3a3024');
-    [0, 1, 2, 4, 5, 7].forEach(i => lift(158, FLOOR2 - 3 - i * 8, i === 2 ? 8 : 12, 3, i % 2 ? '#5a4634' : '#3a3024', '#140e0a', '#8a6a48'));
-    rect(0, ATTIC + 8, 3, FLOOR2 - ATTIC - 12, school ? '#2a3a30' : factory ? '#3a2a20' : '#2a2420');
-    rect(IN_W, -150, 3, FLOOR2 + 162, factory ? '#3a3028' : '#2a3330');
-    rect(IN_W - 2, -156, 7, 2, '#3a3028');
-    rect(IN_W + 3, -154, 2, 9, '#2a241c');
+    lift(78, FLOOR2 - 10, 14, 5, '#5a4030', '#1a120c', '#8a6848');
+    box(80, FLOOR2 - 16, 2, 6, '#3a2a1c');
+    box(88, FLOOR2 - 16, 2, 6, '#3a2a1c');
+    // 衣架 / 破镜
+    rect(96, FLOOR3 + 22, 1, 18, '#3a3a3a');
+    lift(92, FLOOR3 + 24, 10, 12, '#3a4a5a', '#101418', '#6a7a88');
+    rect(168, FLOOR3 + 20, 12, 16, '#2a3038');
+    rect(170, FLOOR3 + 22, 8, 12, '#4a6070');
+    ladder(160, FLOOR2, FLOOR3 + 4, factory);
+    // 外墙与竖井
+    rect(0, ATTIC + 8, 3, FLOOR2 - ATTIC - 10, school ? '#2a3a30' : factory ? '#3a2a20' : '#2a2420');
+    rect(IN_W, ATTIC - 24, 3, FLOOR2 - (ATTIC - 24) + 4, factory ? '#3a3028' : '#2a3330');
+    rect(IN_W - 2, ATTIC - 28, 7, 2, '#3a3028');
+    ladder(160, FLOOR_Y - 2, FLOOR2 + 2, factory);
   }
   function dollhouseHot() {
     const tech = id => G.Run.hasTech && G.Run.hasTech(id);
     addHot('bunk', 14, FLOOR2 - 34, 44, 32, tech('bunk') ? '床架 · 每钟回复' : '垫子 · 点亮后每钟回复');
     addHot('upcabinet', 110, FLOOR2 - 26, 22, 24, tech('cabinet') ? '木柜 · 粮食锁在楼上' : '空柜 · 点亮后少吃一份');
-    addHot('shelf', 38, ATTIC - 32, 32, 32, tech('shelf') ? '书架 · 每钟多一点战力' : '阁楼 · 点亮后多记笔记');
-    addHot('watch', 124, -142, 48, 26, tech('watch') ? '瞭望 · 尸群离门更远' : '阁楼窗 · 点亮后看得更远');
+    addHot('shelf', 34, ATTIC - 36, 36, 34, tech('shelf') ? '书架 · 每钟多一点战力' : '阁楼 · 点亮后多记笔记');
+    addHot('watch', 124, ATTIC - 54, 52, 28, tech('watch') ? '瞭望 · 尸群离门更远' : '阁楼窗 · 点亮后看得更远');
   }
 
   // ---------- 营地 ----------
@@ -1364,7 +1776,7 @@
     // 整体压暗减轻；没柴才明显发闷
     const veil = 0.06 + threat * 0.12 + (fuelOn ? 0 : 0.12) - boost * 0.04;
     c.fillStyle = 'rgba(4,6,8,' + Math.max(0.03, veil) + ')';
-    c.fillRect(0, WALL_TOP, IN_W, H - WALL_TOP);
+    c.fillRect(0, CAM_TOP, IN_W, H - CAM_TOP);
     if (fuelOn) {
       const rad = 36 + boost * 28;
       const g = c.createRadialGradient(fx, fy - 8, 2, fx, fy - 4, rad);
@@ -1426,85 +1838,82 @@
     const lights = run ? (run.lights || 0) : 0;
     const fuelOn = !run || (run.fuel || 0) > 0;
     const tech = id => G.Run.hasTech && G.Run.hasTech(id);
-    // 一楼：后排床→书桌→炉；左窗下水房；右侧火种/工作台/材料；中间留走路空地
+    // 一楼留空：床垫左、书桌中、炉火右；水房左前、火种右前。医务/菜园/电台上三楼。
     const back = FLOOR_Y + 34;
     const hasStove = !!(b.stove || tech('hearth'));
-    const fireX = hasStove ? 129 : 128;
+    const fireX = hasStove ? 132 : 130;
     const fireY = back - (hasStove ? 4 : 2);
-    const waterY = FLOOR_Y + 56;
-    const shopY = H - 14;
-    addHot('win', 12, WALL_TOP + 8, 32, 22, tech('boards') ? '封好的窗' : '窗户');
-    addHot('win2', 112, WALL_TOP + 8, 30, 22, tech('watch') ? '瞭望窗' : '窗户');
-    // 通铺改薄垫，少占左下；完整床在二楼
+    const waterY = FLOOR_Y + 58;
+    const shopY = H - 12;
+    addHot('win', 12, WALL_TOP + 10, 32, 24, tech('boards') ? '封好的窗' : '窗户');
+    addHot('win2', 118, WALL_TOP + 10, 30, 24, '一楼窗');
     list.push({ y: back, d: () => {
-      const w = b.bed ? 36 : 28;
-      foot(8, back, w);
-      lift(8, back - 5, w, 5, '#4a3a2c', '#1a120c', '#6a5648');
-      lift(10, back - 8, w - 4, 4, b.bed ? '#8a7a68' : '#6a5a48', '#2a2218', '#b0a090');
-      lift(12, back - 11, 10, 4, '#d0c0a0', '#5a4a38', '#f0e8d0');
+      const w = b.bed ? 34 : 26;
+      foot(10, back, w);
+      lift(10, back - 4, w, 4, '#4a3a2c', '#1a120c', '#6a5648');
+      lift(12, back - 7, w - 4, 3, b.bed ? '#8a7a68' : '#6a5a48', '#2a2218', '#b0a090');
     } });
-    addHot(b.bed ? 'bed' : 'tent', 6, back - 14, b.bed ? 40 : 32, 16, b.bed ? '通铺' : '行军床');
-    list.push({ y: WALL_TOP + 44, d: () => clinicSprite(12, WALL_TOP + 32, !!b.clinic) });
-    addHot('clinic', 10, WALL_TOP + 28, 22, 16, b.clinic ? '医务室' : '药箱');
-    const gx = 78;
-    list.push({ y: WALL_TOP + 42, d: () => gardenBox(gx, WALL_TOP + 32, b.garden || 0, t) });
-    addHot('garden', gx - 2, WALL_TOP + 28, 26, 18, b.garden ? '菜园' : '窗台菜箱');
-    list.push({ y: WALL_TOP + 26, d: () => radioSprite(172, WALL_TOP + 14, !!b.radio) });
-    addHot('radio', 170, WALL_TOP + 4, 20, 22, b.radio ? '短波电台' : '坏电台');
+    addHot(b.bed ? 'bed' : 'tent', 8, back - 12, b.bed ? 38 : 30, 14, b.bed ? '通铺' : '行军床');
+    // 三楼生活区
+    list.push({ y: FLOOR3, d: () => clinicSprite(16, FLOOR3 - 8, !!b.clinic) });
+    addHot('clinic', 12, FLOOR3 - 22, 26, 22, b.clinic ? '医务室' : '药箱');
+    list.push({ y: FLOOR3, d: () => gardenBox(78, FLOOR3 - 8, b.garden || 0, t) });
+    addHot('garden', 74, FLOOR3 - 22, 30, 22, b.garden ? '菜园' : '窗台菜箱');
+    list.push({ y: FLOOR3 - 8, d: () => radioSprite(148, FLOOR3 - 22, !!b.radio) });
+    addHot('radio', 144, FLOOR3 - 36, 28, 28, b.radio ? '短波电台' : '坏电台');
     if (tech('tools')) {
-      list.push({ y: WALL_TOP + 12, d: () => {
-        lift(146, WALL_TOP + 8, 22, 16, '#2a2824', '#0a0c0e', '#5a5850');
-        rect(149, WALL_TOP + 14, 12, 1, '#8a8a90');
-        rect(152, WALL_TOP + 11, 1, 10, '#6a5a40');
-        rect(158, WALL_TOP + 12, 1, 8, '#8a8a90');
-        rect(162, WALL_TOP + 15, 4, 2, '#4a5058');
+      list.push({ y: FLOOR3 - 4, d: () => {
+        lift(112, FLOOR3 - 28, 24, 18, '#2a2824', '#0a0c0e', '#5a5850');
+        rect(115, FLOOR3 - 20, 14, 1, '#8a8a90');
+        rect(118, FLOOR3 - 24, 1, 12, '#6a5a40');
+        rect(126, FLOOR3 - 22, 1, 10, '#8a8a90');
+        rect(132, FLOOR3 - 18, 4, 2, '#4a5058');
       } });
-      addHot('tools', 144, WALL_TOP + 6, 26, 20, '工具墙');
+      addHot('tools', 110, FLOOR3 - 30, 28, 24, '工具墙');
     }
-    const deskX = 58, deskY = back;
+    const deskX = 64, deskY = back;
     if (!focusing && !(S.ritual && t - S.ritual >= 0)) {
       list.push({ y: deskY, d: () => desk(deskX, deskY, t, lights ? 0.55 : 0.25) });
     }
-    addHot('desk', deskX - 2, deskY - 28, 32, 30, '书桌');
+    addHot('desk', deskX - 2, deskY - 28, 34, 30, '书桌');
     if (hasStove) {
-      list.push({ y: back, d: () => stoveSprite(118, back, t, fuelOn || mood === 'alarm' || fireBoost() > 0.2) });
-      addHot('stove', 116, back - 24, 26, 26, tech('hearth') ? '壁炉' : '铁皮炉');
+      list.push({ y: back, d: () => stoveSprite(122, back, t, fuelOn || mood === 'alarm' || fireBoost() > 0.2) });
+      addHot('stove', 120, back - 24, 28, 26, tech('hearth') ? '壁炉' : '铁皮炉');
     } else {
       if (fuelOn || mood === 'alarm' || fireBoost() > 0) list.push({ y: back, d: () => fire(fireX, fireY, t, mood === 'alarm') });
-      else list.push({ y: back, d: () => { foot(119, back, 18); lift(119, back - 4, 18, 4, '#3a2818', '#120e0a', '#5a4030'); box(122, back - 6, 5, 3, '#2a1c10'); box(129, back - 6, 5, 3, '#2a1c10'); } });
-      addHot('fire', 116, back - 18, 26, 22, '篝火');
+      else list.push({ y: back, d: () => { foot(122, back, 18); lift(122, back - 4, 18, 4, '#3a2818', '#120e0a', '#5a4030'); box(125, back - 6, 5, 3, '#2a1c10'); box(132, back - 6, 5, 3, '#2a1c10'); } });
+      addHot('fire', 120, back - 18, 28, 22, '篝火');
     }
-    addHot('fuelpile', 138, FLOOR_Y + 26, 22, 22, '柴堆');
-    // 水房：一处滤水站，桶与滤桶合成一件，避免左下堆叠
+    addHot('fuelpile', 148, FLOOR_Y + 28, 22, 22, '柴堆');
     list.push({ y: waterY, d: () => {
-      if (b.filter) filterBarrel(12, waterY, true);
-      else bucketSprite(14, waterY, run ? (run.water || 0) : 0);
+      if (b.filter) filterBarrel(14, waterY, true);
+      else bucketSprite(16, waterY, run ? (run.water || 0) : 0);
     } });
-    addHot('bucket', 10, waterY - 20, 22, 24, b.filter ? '雨水过滤' : '水桶');
-    addHot('filter', 10, waterY - 20, 22, 24, b.filter ? '雨水收集' : '空桶架');
-    list.push({ y: shopY - 4, d: () => crateSprite(90, shopY) });
-    addHot('crates', 86, shopY - 18, 24, 20, '物资箱');
+    addHot('bucket', 10, waterY - 20, 24, 24, b.filter ? '雨水过滤' : '水桶');
+    addHot('filter', 10, waterY - 20, 24, 24, b.filter ? '雨水收集' : '空桶架');
+    list.push({ y: shopY - 4, d: () => crateSprite(42, shopY) });
+    addHot('crates', 38, shopY - 18, 26, 20, '物资箱');
     if (!tech('tools')) {
-      list.push({ y: shopY, d: () => workbenchSprite(122, shopY) });
-      addHot('tools', 120, shopY - 24, 32, 26, '工作台');
+      list.push({ y: shopY, d: () => workbenchSprite(118, shopY) });
+      addHot('tools', 116, shopY - 24, 32, 26, '工作台');
     }
-    list.push({ y: shopY - 2, d: () => sparkCabinet(156, shopY - 2, (G.S.meta.sparks || []).length) });
-    addHot('sparks', 154, shopY - 24, 24, 24, '科技');
-    if (b.tower) list.push({ y: 150, d: () => tower(IN_W + 36, 150, b.tower, t) });
-    else list.push({ y: 150, d: () => { lift(IN_W + 36, 138, 14, 4, '#4a4030', '#14100c', '#7a6a50'); box(IN_W + 41, 140, 4, 16, '#3a3024'); } });
-    addHot('tower', IN_W + 34, 124, 18, 28, b.tower ? '瞭望塔' : '塔基');
+    list.push({ y: shopY - 2, d: () => sparkCabinet(164, shopY - 2, (G.S.meta.sparks || []).length) });
+    addHot('sparks', 160, shopY - 24, 26, 24, '科技');
+    if (b.tower) list.push({ y: 150, d: () => tower(IN_W + 40, 150, b.tower, t) });
+    else list.push({ y: 150, d: () => { lift(IN_W + 40, 138, 14, 4, '#4a4030', '#14100c', '#7a6a50'); box(IN_W + 45, 140, 4, 16, '#3a3024'); } });
+    addHot('tower', IN_W + 38, 124, 18, 28, b.tower ? '瞭望塔' : '塔基');
     const hp = run ? run.wallHp / G.Run.wallMax() : 1;
     list.push({ y: H - 6, d: () => campWall(hp, b.wall || 0, t) });
-    addHot('wall', IN_W - 16, FLOOR_Y, 48, H - FLOOR_Y - 4, '围墙');
+    addHot('wall', IN_W - 14, FLOOR_Y, 44, H - FLOOR_Y - 4, '围墙');
     addHot('door', 166, FLOOR_Y - 36, 26, 36, tech('door') ? '铁门' : '门');
     if (lights > 1) {
-      list.push({ y: WALL_TOP + 8, d: () => {
-        lift(44, WALL_TOP + 4, 5, 3, lights ? '#ffe070' : '#3a3a3a', '#1a1a14', '#fff8c0');
-        rect(46, WALL_TOP + 7, 1, 8, '#4a4a4a');
+      list.push({ y: WALL_TOP + 10, d: () => {
+        lift(48, WALL_TOP + 6, 5, 3, lights ? '#ffe070' : '#3a3a3a', '#1a1a14', '#fff8c0');
+        rect(50, WALL_TOP + 9, 1, 10, '#4a4a4a');
       } });
     }
     if (run && (run.guilt || 0) >= 2) {
-      list.push({ y: 999, d: () => { S.ctx.save(); S.ctx.globalAlpha = 0.1 + Math.min(0.12, run.guilt * 0.03); S.ctx.fillStyle = '#0a0610'; S.ctx.fillRect(0, WALL_TOP, IN_W, H - WALL_TOP); S.ctx.restore(); } });
+      list.push({ y: 999, d: () => { S.ctx.save(); S.ctx.globalAlpha = 0.1 + Math.min(0.12, run.guilt * 0.03); S.ctx.fillStyle = '#0a0610'; S.ctx.fillRect(0, CAM_TOP, IN_W, H - CAM_TOP); S.ctx.restore(); } });
     }
 
     const youLook = G.Run.youLook();
@@ -1945,9 +2354,11 @@
     if (S.pressure > 0 && !document.hidden) S.pressure = Math.max(0, S.pressure - dt / 45000);
     S.fit();
     const c = S.ctx;
-    c.setTransform(1, 0, 0, 1, 0, 0);
+    const dpr = S.dpr || 1;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.imageSmoothingEnabled = false;
     c.fillStyle = '#0a1018';
-    c.fillRect(0, 0, W, S.canvas.height);
+    c.fillRect(0, 0, W, S.viewH || H);
     c.save();
     if (S.shake > 0.2) { c.translate(U.ri(-1, 1) * Math.ceil(S.shake / 3), U.ri(-1, 1) * Math.ceil(S.shake / 3)); S.shake *= 0.86; }
     const house = S.mode === 'camp' || S.mode === 'focus' || S.mode === 'alarm' || S.mode === 'dawn';
@@ -1963,7 +2374,7 @@
     S.nums = S.nums.filter(n => { n.t += dt; const k = n.t / 800; c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; text(n.txt, n.x, n.y - k * 12, n.col, n.big ? 2 : 1); c.globalAlpha = 1; return k < 1; });
     if (house) c.restore();
     c.restore();
-    if (S.flash > 0) { c.globalAlpha = S.flash; c.fillStyle = '#fffbe0'; c.fillRect(0, 0, W, S.canvas.height); c.globalAlpha = 1; S.flash = Math.max(0, S.flash - dt / 500); }
+    if (S.flash > 0) { c.globalAlpha = S.flash; c.fillStyle = '#fffbe0'; c.fillRect(0, 0, W, S.viewH || H); c.globalAlpha = 1; S.flash = Math.max(0, S.flash - dt / 500); }
     requestAnimationFrame(loop);
   }
 
@@ -1986,7 +2397,8 @@
         if (Math.abs(dy) > 5) S.ptr.moved = true;
         if (S.ptr.moved) {
           const box = canvas.getBoundingClientRect();
-          S.camY = Math.max(CAM_TOP, Math.min(H - S.canvas.height, S.ptr.cam - dy * (S.canvas.height / box.height)));
+          const viewH = S.viewH || H;
+          S.camY = Math.max(CAM_TOP, Math.min(H - viewH, S.ptr.cam - dy * (viewH / box.height)));
           canvas.style.cursor = 'grabbing';
           showHotLabel(null);
           return;
@@ -1997,7 +2409,7 @@
       S.hover = h;
       showHotLabel(h, e.clientX, e.clientY);
       canvas.style.cursor = h ? 'pointer' : 'grab';
-      canvas.title = h ? '' : '上下拖动，看楼上';
+      canvas.title = h ? '' : '上下拖看楼层 · Ctrl+滚轮缩放';
     });
     const endDrag = e => {
       if (!S.ptr || (e && e.pointerId !== S.ptr.id)) return;
@@ -2026,8 +2438,26 @@
     canvas.addEventListener('wheel', e => {
       if (!houseMode()) return;
       e.preventDefault();
-      const step = Math.sign(e.deltaY) * 22;
-      S.camY = Math.max(CAM_TOP, Math.min(H - S.canvas.height, (S.camY || 0) + step));
+      if (e.ctrlKey || e.metaKey) {
+        const cur = zoomFactor();
+        let i = ZOOM_STEPS.indexOf(cur);
+        if (i < 0) i = 1;
+        i = Math.max(0, Math.min(ZOOM_STEPS.length - 1, i - Math.sign(e.deltaY)));
+        if (G.S.meta && G.S.meta.settings) {
+          G.S.meta.settings.zoom = ZOOM_STEPS[i];
+          G.S.save && G.S.save();
+        }
+        S.fit();
+        if (G.UI && G.UI.zoomBy) {
+          /* 只刷新缩放读数：直接改 DOM */
+          const lbl = document.querySelector('.zoom-lbl');
+          if (lbl) lbl.textContent = Math.round(ZOOM_STEPS[i] * 100) + '%';
+        }
+        return;
+      }
+      const step = Math.sign(e.deltaY) * 28;
+      const viewH = S.viewH || H;
+      S.camY = Math.max(CAM_TOP, Math.min(H - viewH, (S.camY || 0) + step));
     }, { passive: false });
     canvas.addEventListener('click', e => {
       if (S.suppressClick) { S.suppressClick = false; return; }
@@ -2039,26 +2469,35 @@
     requestAnimationFrame(loop);
   };
 
-  // 屋子占满画面。右边只留门边一条街，远处的空街裁在窗外。
+  // 屋子占满画面。右边只留门边一条街；缩放优先贴整数倍，少发糊。
   const HOUSE_W = 252;
   S.fit = function () {
     const c = S.canvas;
     if (!c) return;
     const vw = window.innerWidth, vh = window.innerHeight;
     const house = S.mode === 'camp' || S.mode === 'focus' || S.mode === 'alarm' || S.mode === 'dawn';
-    // 窄屏用整幅 320，避免画布 CSS 比窗口还宽又裁出横条
     const frameW = house ? (vw < 860 ? W : HOUSE_W) : W;
-    const s = vw / frameW;
+    const z = house ? zoomFactor() : 1;
+    const ideal = (vw / frameW) * z;
+    // 整数倍缩放最清晰；不足 1 时才用 0.75
+    let s = Math.max(1, Math.round(ideal));
+    if (ideal < 0.9) s = 0.75;
+    else if (ideal < 1.25) s = 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    S.dpr = dpr;
+    S.scale = s;
     const span = H - CAM_TOP;
     let viewH = Math.round(vh / s);
     if (viewH < H) viewH = H;
     if (house) viewH = Math.min(span, viewH);
     else viewH = H;
-    if (c.height !== viewH || c.width !== W) {
-      c.width = W;
-      c.height = viewH;
-      S.ctx.imageSmoothingEnabled = false;
+    const bw = Math.round(W * dpr), bh = Math.round(viewH * dpr);
+    if (c.width !== bw || c.height !== bh) {
+      c.width = bw;
+      c.height = bh;
     }
+    S.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    S.ctx.imageSmoothingEnabled = false;
     S.viewH = viewH;
     const w = Math.round(W * s), h = Math.round(viewH * s);
     const top = Math.round(vh - h);
@@ -2087,9 +2526,10 @@
 
   function canvasXY(e) {
     const r = S.canvas.getBoundingClientRect();
+    const viewH = S.viewH || H;
     return {
       x: (e.clientX - r.left) / r.width * W + (S.camX || 0),
-      y: (e.clientY - r.top) / r.height * S.canvas.height + (S.camY || 0),
+      y: (e.clientY - r.top) / r.height * viewH + (S.camY || 0),
     };
   }
   function hitHot(x, y) {

@@ -115,13 +115,14 @@
       const a = new Date(last + 'T12:00:00'), b = new Date(day + 'T12:00:00');
       since = Math.max(0, Math.round((b - a) / 86400000));
     }
-    if (since < 2) return false;
+    if (since < 1) return false;
     const roll = (U.hash(day + '|' + last + '|' + pulse.gap + '|' + pulse.yMin) % 100) / 100;
     if (pulse.gap >= 3) return true;
-    if (pulse.gap >= 2) return roll < 0.78;
-    if (pulse.gap <= 1 && pulse.yMin >= 40 && since >= 3) return roll < 0.58;
-    if (pulse.streak >= 3 && since >= 3) return roll < 0.42;
-    return false;
+    if (pulse.gap >= 2) return since >= 1 && roll < 0.88;
+    if (pulse.gap >= 1 && pulse.yMin < 20) return since >= 2 && roll < 0.55;
+    if (pulse.gap <= 1 && pulse.yMin >= 40 && since >= 2) return roll < 0.5;
+    if (pulse.streak >= 3 && since >= 2) return roll < 0.38;
+    return since >= 3 && roll < 0.22;
   };
 
   // 文明火种柜
