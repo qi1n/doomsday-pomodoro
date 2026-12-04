@@ -6,10 +6,10 @@
   const meta = () => G.S.meta;
   const ui = () => G.UI;
 
-  R.RES = { sp: 'SP', food: '食物', ammo: '子弹', scrap: '材料', meds: '药品', fuel: '燃料' };
+  R.RES = { sp: 'SP', food: '食物', ammo: '子弹', scrap: '材料', meds: '药品', fuel: '燃料', water: '水' };
   R.heroDef = id => D.HEROES.find(h => h.id === id);
   R.hasRelic = k => !!run() && run().relics.includes(k);
-  R.talent = k => meta().talents[k] || 0;
+  R.talent = () => 0;
   R.perk = key => {
     const r = run(); if (!r) return 0;
     return r.team.reduce((s, h) => { const d = R.heroDef(h.id); return d && d.perk.key === key ? s + d.perk.val : s; }, 0);
@@ -17,7 +17,7 @@
   R.capacity = () => 2 + (run().buildings.tent || 0) + R.perk('capacity');
   R.wallMax = () => 30 + 40 * (run().buildings.wall || 0) + R.perk('fortify') + (R.hasTech && R.hasTech('door') ? 12 : 0);
   R.skillPowerBonus = () => R.perk('skillPower') + (R.hasRelic('highlighter') ? 0.5 : 0);
-  R.hopeMax = () => 3 + R.talent('hope') + (R.hasRelic('photo') ? 1 : 0);
+  R.hopeMax = () => 3 + (R.hasRelic('photo') ? 1 : 0);
   R.lootMul = k => k === 'food' ? 1 + R.perk('searchFood') + (R.hasRelic('opener') ? 0.5 : 0)
     : k === 'scrap' ? 1 + R.perk('scrapBonus') + (R.hasRelic('toolbox') ? 0.5 : 0) : 1;
 
@@ -109,10 +109,20 @@
     if (r.meds == null) r.meds = 0;
     if (r.fuel == null) r.fuel = 0;
     if (r.guilt == null) r.guilt = 0;
+    if (r.water == null) r.water = 0;
     if (!r.buildings) r.buildings = {};
-    ['tent', 'bed', 'wall', 'stove', 'garden', 'filter', 'bench', 'clinic', 'tower', 'radio'].forEach(k => {
-      if (r.buildings[k] == null) r.buildings[k] = 0;
-    });
+    Object.keys(D.BUILDINGS).forEach(k => { if (r.buildings[k] == null) r.buildings[k] = 0; });
+    if (r.sp == null) r.sp = 0;
+    if (r.food == null) r.food = 0;
+    if (r.ammo == null) r.ammo = 0;
+    if (r.scrap == null) r.scrap = 0;
+    if (r.hope == null) r.hope = 0;
+    if (r.pomo == null) r.pomo = 0;
+    if (!r.phase) r.phase = 'camp';
+    if (!Array.isArray(r.team)) r.team = [];
+    if (!Array.isArray(r.log)) r.log = [];
+    if (!Array.isArray(r.relics)) r.relics = [];
+    if (!r.stats) r.stats = { kills: 0, battles: 0, waves: 0, focusMin: 0 };
   };
 
   // 愧疚会留在心里：当晚可能掉希望，也不会立刻消掉
@@ -141,16 +151,129 @@
     const have = meta().totalMin || 0;
     if (have < def.min) { ui().toast('还要再学 ' + (def.min - have) + ' 分钟'); return; }
     if (!R.canPay(def.cost)) { ui().toast('材料不够，先去搜刮'); return; }
+    const sparks = meta().sparks || [];
+    if (!sparks.length) { ui().toast('火种柜是空的。先学完一钟，才会有火种。'); return; }
     pay(def.cost);
+    meta().sparks = sparks.slice(1);
     if (!meta().shelterTech) meta().shelterTech = {};
     meta().shelterTech[id] = 1;
-    if (id === 'cabinet') r.food += 4;
-    if (id === 'hearth') r.fuel = (r.fuel || 0) + 2;
-    if (id === 'door') r.wallHp = Math.min(R.wallMax(), r.wallHp + 12);
-    R.log('收容所科技：' + def.name);
+    R.playFx(def.onInstall);
+    R.log('收容所科技：' + def.name + '（用掉 1 枚火种）');
     G.SFX.play('pick');
     G.S.save && G.S.save();
-    ui().toast(def.icon + ' ' + def.name + ' 装好了');
+    ui().toast(def.icon + ' ' + def.name + ' 点亮了');
+    ui().render();
+  };
+  // 学习时可以同时安排几件活。人手 = 小队人数，至少 2，最多 4。
+  R.choreSlots = function () {
+    const r = run();
+    const n = r && r.team ? r.team.length : 1;
+    return Math.min(4, Math.max(2, n));
+  };
+  R.playFx = function (fx) {
+    const o = { wall: 0, hope: 0, sp: 0, n: 0 };
+    (fx || []).forEach(step => {
+      const r = run();
+      if (step.wall) o.wall += mendWall(step.wall[0], step.wall[1]);
+      if (step.heal) R.healAll(step.heal);
+      if (step.give) give(step.give);
+      if (step.giveLv) {
+        o.n = step.giveLv.n * ((r.buildings && r.buildings[step.giveLv.build]) || 1);
+        give({ [step.giveLv.key]: o.n });
+      }
+      if (step.wallFlat) {
+        r.wallHp = Math.min(R.wallMax(), (r.wallHp || 0) + step.wallFlat);
+        o.wall += step.wallFlat;
+      }
+      if (step.clearInjury) r.team.forEach(h => { if (h.injured) h.injured = false; });
+      if (step.pressure && G.Scene) G.Scene.pressure = Math.max(0, (G.Scene.pressure || 0) + step.pressure);
+      if (step.hopeOrSp) {
+        if (r.hope < R.hopeMax()) { r.hope++; o.hope = step.hopeOrSp[0]; }
+        else { r.sp += step.hopeOrSp[1]; o.sp = step.hopeOrSp[1]; }
+      }
+    });
+    return o;
+  };
+  R.choreList = function () {
+    const list = D.CATALOG.filter(a => a.kind === 'chore').map(a => ({
+      id: a.id, icon: a.icon, name: a.name, desc: a.desc, hot: a.hot, cost: a.cost, give: a.give,
+      heal: a.heal, wall: a.wall, hope: a.hope, studyMin: a.studyMin,
+    }));
+    D.SHELTER_TECH.forEach(t => {
+      if (!t.craft || !R.hasTech(t.id)) return;
+      list.push({ id: 'tech:' + t.id, icon: t.icon, name: t.craft.name, desc: t.craft.text || t.desc, cost: t.craft.cost, give: t.craft.give, heal: t.craft.heal, wall: t.craft.wall, hope: t.craft.hope });
+    });
+    return list;
+  };
+  R.toggleChore = function (id) {
+    const tm = G.S.timer;
+    if (!tm || tm.mode !== 'focus') { ui().toast('这些活要在学习的时候安排'); return; }
+    if (!tm.chores) tm.chores = [];
+    const i = tm.chores.indexOf(id);
+    if (i >= 0) { tm.chores.splice(i, 1); G.S.save && G.S.save(); ui().render(); return; }
+    if (tm.chores.length >= R.choreSlots()) { ui().toast('这一钟的人手满了，先取消一件'); return; }
+    if (!R.choreList().some(c => c.id === id)) return;
+    tm.chores.push(id);
+    G.SFX.play('click');
+    G.S.save && G.S.save();
+    ui().render();
+  };
+  R.resolveChores = function (ids) {
+    const notes = [];
+    const items = (ids || []).map(id => R.choreList().find(c => c.id === id)).filter(Boolean);
+    items.sort((a, b) => ((a.cost && Object.keys(a.cost).length) ? 1 : 0) - ((b.cost && Object.keys(b.cost).length) ? 1 : 0));
+    items.forEach(c => {
+      if (c.cost && Object.keys(c.cost).length && !R.canPay(c.cost)) {
+        notes.push(c.icon + ' ' + c.name + '没做成：材料不够');
+        return;
+      }
+      if (c.cost) pay(c.cost);
+      const r = run();
+      const gift = Object.assign({}, c.give || {});
+      if (c.id === 'water' && (R.hasTech('filter') || (r.buildings && r.buildings.filter))) {
+        gift.water = (gift.water || 0) + 1;
+      }
+      const bits = [];
+      const got = give(gift);
+      if (got) bits.push(got);
+      if (c.heal) { R.healAll(c.heal); bits.push('全队回复 ' + Math.round(c.heal * 100) + '%'); }
+      if (c.wall) {
+        const before = r.wallHp;
+        r.wallHp = Math.min(R.wallMax(), r.wallHp + c.wall);
+        bits.push('围墙 +' + (r.wallHp - before));
+      }
+      if (c.hope) { r.hope = Math.min(R.hopeMax(), r.hope + c.hope); bits.push('希望 +' + c.hope); }
+      if (c.studyMin) {
+        meta().totalMin = (meta().totalMin || 0) + c.studyMin;
+        bits.push('科技进度 +' + c.studyMin + ' 分钟');
+      }
+      const detail = bits.length ? '（' + bits.join(' · ') + '）' : '';
+      notes.push(c.icon + ' ' + c.name + detail);
+      R.log('学习时：' + c.name + detail);
+    });
+    return notes;
+  };
+  R.craft = function (id) {
+    const def = D.SHELTER_TECH.find(t => t.id === id);
+    const c = def && def.craft;
+    const tm = G.S.timer;
+    const r = run();
+    if (!c || !r) return;
+    if (!tm || tm.mode !== 'focus') { ui().toast('做东西要在学习的时候'); return; }
+    if (tm.crafted) { ui().toast('这一钟已经做过一件了'); return; }
+    if (!R.hasTech(id)) { ui().toast('先把' + def.name + '装上'); return; }
+    const cost = c.cost || {};
+    if (!R.canPay(cost)) { ui().toast('材料不够'); return; }
+    pay(cost);
+    const got = give(c.give || {});
+    if (c.heal) R.healAll(c.heal);
+    if (c.wall) r.wallHp = Math.min(R.wallMax(), r.wallHp + c.wall);
+    if (c.hope) r.hope = Math.min(R.hopeMax(), r.hope + c.hope);
+    tm.crafted = id;
+    R.log('制作：' + c.name + (got ? '（' + got + '）' : ''));
+    G.SFX.play('pick');
+    G.S.save && G.S.save();
+    ui().toast(def.icon + ' 做成了' + c.name);
     ui().render();
   };
 
@@ -191,14 +314,16 @@
   // ---------- 开局 ----------
   R.setupPicks = () => U.shuffle(G.Meta.unlockedHeroes()).slice(0, 3).map(h => h.id);
 
-  R.startRun = function (length, starter, chapter) {
-    const t = meta().talents;
+  R.startRun = function (length, starter, chapter, shelter) {
     chapter = chapter && R.chapterUnlocked(chapter) ? chapter : 1;
+    const skins = (D.SHELTERS || []).map(s => s.id);
+    const skin = skins.indexOf(shelter) >= 0 ? shelter : (skins.indexOf(meta().settings.shelter) >= 0 ? meta().settings.shelter : 'city');
+    meta().settings.shelter = skin;
     const r = {
-      id: U.uid(), started: Date.now(), length, pomo: 0, phase: 'camp', chapter,
-      sp: 12, food: 12 + 8 * (t.food || 0), ammo: 8 + 6 * (t.ammo || 0), scrap: 4 + 5 * (t.scrap || 0), meds: 1,
-      fuel: 3 + 2 * (t.food || 0), guilt: 0,
-      hope: 0, team: [], relics: [], buildings: { tent: 0, bed: 0, wall: t.wall ? 1 : 0, stove: 0, garden: 0, filter: 0, bench: 0, clinic: 0, tower: 0, radio: 0 },
+      id: U.uid(), started: Date.now(), length, pomo: 0, phase: 'camp', chapter, shelter: skin,
+      sp: 12, food: 12, ammo: 8, scrap: 4, meds: 1,
+      fuel: 3, water: 2, guilt: 0,
+      hope: 0, team: [], relics: [], buildings: { tent: 0, bed: 0, wall: 0, stove: 0, garden: 0, filter: 0, bench: 0, clinic: 0, tower: 0, radio: 0 },
       wallHp: 0, atkBonus: 0, weaponBuys: 0, log: [], stats: { kills: 0, battles: 0, waves: 0, focusMin: 0 },
       morning: null, encounter: null, abducted: null,
       node: null, map: null, threat: null, reward: null, breakOver: false, seen: [], recruit: null,
@@ -212,7 +337,9 @@
     r.weather = U.weighted(D.WEATHER.map(w => ({ k: w, w: w.w }))).k;
     if (r.weather.pressure) G.Scene && G.Scene.addPressure && G.Scene.addPressure(r.weather.pressure);
     const ch = R.chapter();
+    const sh = (D.SHELTERS || []).find(s => s.id === skin);
     R.log(ch.sub + '「' + ch.name + '」开始：' + length + ' 个番茄钟的远征');
+    if (sh) R.log(sh.icon + ' 落脚处：' + sh.name);
     R.log(r.weather.icon + ' 今夜天气：' + r.weather.name + '——' + r.weather.flavor);
     G.Meta.ensureDaily();
     R.rollEncounter();
@@ -301,7 +428,7 @@
   R.GOAL_SP = [0, 4, 10];
   // 开始前给玩家看的奖励预估，以及还能再加的项目
   R.focusEstimate = function (min, hasGoal) {
-    const sure = Math.round(min * 1.2) + 4 + 3 * R.talent('sp') + R.perk('spBonus') + (R.hasRelic('tomato') ? 6 : 0) + (R.hasRelic('alarm') ? 8 : 0);
+    const sure = Math.round(min * 1.2) + 4 + R.perk('spBonus') + (R.hasRelic('tomato') ? 6 : 0) + (R.hasRelic('alarm') ? 8 : 0);
     const combo = G.Meta.comboBonus(G.Meta.combo() + 1);
     const more = [[hasGoal ? '完成小目标' : '写一个小目标并完成', R.GOAL_SP[2]], ['写笔记', 5 + (R.hasRelic('notebook') ? 8 : 0)], ['做知识卡', 3], ['心流', 4 + (R.hasRelic('coffee') ? 10 : 0)]];
     return { sure: sure + combo, combo, more };
@@ -323,7 +450,6 @@
     if (note) gains.push(['写下学习笔记', 5]);
     if (cq && ca) gains.push(['制作知识卡', 3]);
     if (info.aiCards) gains.push(['🤖 整理 AI 知识卡 ×' + info.aiCards, Math.min(10, info.aiCards * 2)]);
-    if (R.talent('sp')) gains.push(['天赋 · 系统亲和', 3 * R.talent('sp')]);
     if (R.perk('spBonus')) gains.push(['队员 · 快速学习', R.perk('spBonus')]);
     if (R.hasRelic('tomato')) gains.push(['🍅 番茄发条', 6]);
     if (R.hasRelic('notebook') && note) gains.push(['📓 学霸笔记本', 8]);
@@ -352,7 +478,9 @@
     const w = r.weather || D.WEATHER[0];
     if (w && w.id !== 'clear') upkeep.push(w.icon + ' ' + w.name + '：' + w.flavor);
     const b = r.buildings;
-    const eat = Math.max(1, r.team.length - R.perk('ration') - (b.filter || 0) - (R.hasTech('cabinet') ? 1 : 0));
+    let eat = Math.max(1, r.team.length - R.perk('ration') - (b.filter || 0) - (R.hasTech('cabinet') ? 1 : 0));
+    if ((r.water || 0) >= 1) { r.water -= 1; upkeep.push('💧 饮水 -1'); }
+    else { eat += 1; upkeep.push('💧 没水，多耗 1 份食物'); }
     if (r.food >= eat) { r.food -= eat; upkeep.push('口粮 -' + eat + ' 食物'); }
     else {
       r.food = 0;
@@ -481,7 +609,7 @@
 
   function rewardOptions(quality) {
     const r = run();
-    const n = 3 + R.talent('insight');
+    const n = 3;
     const coin = R.hasRelic('coin');
     const used = new Set(), out = [];
     const relicPool = Object.keys(D.RELICS).filter(k => !D.RELICS[k].noPool && !r.relics.includes(k));
@@ -602,24 +730,8 @@
       return;
     }
     if (act === 'fortify') {
-      const lines = [];
-      if (r.scrap >= 5 && r.wallHp < R.wallMax()) {
-        r.scrap -= 5;
-        const amt = Math.max(6, Math.round(R.wallMax() * 0.22));
-        const before = r.wallHp;
-        r.wallHp = Math.min(R.wallMax(), r.wallHp + amt);
-        lines.push('花 5 材料补墙 +' + (r.wallHp - before));
-      } else if (r.wallHp >= R.wallMax()) lines.push('围墙已满，大家检查了绳结与沙袋。');
-      else lines.push('材料不足 5，只加固了沙袋与拒马（无数值变化）。');
-      if ((r.buildings.bed || 0) > 0) { R.healAll(0.05 * r.buildings.bed); lines.push('通铺让留守的人多睡了一会儿'); }
-      else { R.healAll(0.05); lines.push('留守休整，全队回复 5%'); }
-      G.S.ui.sub = 'build';
-      r.node = {
-        type: 'result', title: '🧱 加固阵地',
-        text: '这一休息钟，小队没有出门。\n\n铁锤、沙袋、断木——战争里的家，是一点点钉出来的。\n\n' + lines.join('\n') + '\n\n（可在右侧「建设」继续升级科技树）',
-      };
-      r.phase = 'node';
-      R.log('休息行动：加固阵地');
+      r.phase = 'workshop';
+      R.log('休息行动：回屋里加固');
       ui().render();
       return;
     }
@@ -633,6 +745,57 @@
       R.log('休息行动：营地休整');
       ui().render();
     }
+  };
+
+  R.nextTech = function () {
+    const have = meta().totalMin || 0;
+    const left = D.SHELTER_TECH.filter(t => !R.hasTech(t.id)).slice().sort((a, b) => a.min - b.min);
+    if (!left.length) return null;
+    return { def: left[0], left: Math.max(0, left[0].min - have), mins: have };
+  };
+
+  function mendWall(frac, min) {
+    const r = run(), before = r.wallHp;
+    const amt = Math.max(min, Math.round(R.wallMax() * frac));
+    r.wallHp = Math.min(R.wallMax(), r.wallHp + amt);
+    return r.wallHp - before;
+  }
+
+  function actCost(a) { return typeof a.cost === 'function' ? (a.cost() || {}) : (a.cost || {}); }
+  function actOpen(a, r) {
+    if (a.tech && !R.hasTech(a.tech)) return false;
+    if (a.build && !((r.buildings && r.buildings[a.build]) > 0)) return false;
+    if (a.hideTech && R.hasTech(a.hideTech)) return false;
+    return true;
+  }
+
+  // 休息时只干一件：用已经学会、已经装上的器材把家撑过下一夜
+  R.workshopJobs = function () {
+    const r = run(); if (!r) return [];
+    return D.CATALOG.filter(a => a.kind === 'job' && actOpen(a, r)).map(a => {
+      const cost = actCost(a);
+      const wallFull = a.need === 'wall' && r.wallHp >= R.wallMax();
+      const paid = R.canPay(cost);
+      const ready = !wallFull && paid;
+      const why = wallFull ? '墙是满的' : (paid ? '' : (a.broke || '材料不够'));
+      return { id: a.id, icon: a.icon, name: a.name, desc: a.desc, hot: a.hot, cost, ready, why };
+    });
+  };
+
+  R.doWorkshop = function (id) {
+    const r = run(); if (!r || r.phase !== 'workshop') return;
+    const job = R.workshopJobs().find(j => j.id === id);
+    const entry = D.CATALOG.find(a => a.kind === 'job' && a.id === id);
+    if (!job || !entry || !job.ready) { ui().toast(job ? (job.why || '现在做不了') : '没有这项'); return; }
+    pay(job.cost || {});
+    const o = R.playFx(entry.fx);
+    const text = typeof entry.text === 'function' ? entry.text(o) : (entry.text || '干完了。');
+    r.node = { type: 'result', title: job.icon + ' ' + job.name, text: text || '干完了。' };
+    r.phase = 'node';
+    R.log('加固：' + job.name);
+    G.SFX.play('pick');
+    G.S.save && G.S.save();
+    ui().render();
   };
 
   // ---------- 敌人编组 ----------
@@ -1339,16 +1502,7 @@
     ui().render();
   };
 
-  R.buyTalent = function (k) {
-    const t = D.TALENTS[k], lv = R.talent(k);
-    if (!t || lv >= t.max) return;
-    const c = t.cost(lv);
-    if (meta().shards < c) return;
-    meta().shards -= c;
-    meta().talents[k] = lv + 1;
-    G.SFX.play('pick');
-    ui().render();
-  };
+  R.buyTalent = function () {};
 
   G.Run = R;
 })(window.G);

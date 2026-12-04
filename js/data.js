@@ -67,19 +67,19 @@
   D.ROLE_NAMES = { gunner: '枪手', hunter: '弓手', medic: '医疗', brawler: '格斗', tank: '坦克', engineer: '工程', support: '辅助', you: '主角' };
 
   D.ENEMIES = {
-    walker: { name: '游荡者', hp: 18, atk: 4, def: 0, spd: 7, cost: 8, from: 0 },
-    runner: { name: '奔跑者', hp: 12, atk: 5, def: 0, spd: 14, cost: 9, from: 1 },
-    spitter: { name: '吐酸者', hp: 14, atk: 5, def: 0, spd: 9, cost: 11, from: 2, ranged: true },
-    bloater: { name: '胖子', hp: 32, atk: 3, def: 0, spd: 5, cost: 12, from: 3, explode: 6 },
-    brute: { name: '屠夫', hp: 60, atk: 9, def: 2, spd: 6, cost: 22, from: 4 },
-    nurse: { name: '护士', hp: 16, atk: 3, def: 0, spd: 10, cost: 12, from: 1, healer: true },
-    riot: { name: '防暴丧尸', hp: 30, atk: 5, def: 4, spd: 6, cost: 16, from: 2 },
-    crow: { name: '乌鸦', hp: 9, atk: 4, def: 0, spd: 17, cost: 7, from: 0, fly: true },
-    diver: { name: '水鬼', hp: 38, atk: 7, def: 1, spd: 7, cost: 18, from: 3, drain: 0.4 },
-    soldier: { name: '败军残兵', hp: 28, atk: 6, def: 3, spd: 8, cost: 15, from: 1 },
-    wolf: { name: '野狼', hp: 20, atk: 7, def: 0, spd: 16, cost: 12, from: 1 },
-    plant: { name: '藤蔓尸', hp: 26, atk: 5, def: 1, spd: 6, cost: 14, from: 2, healer: true },
-    color: { name: '星之彩', hp: 22, atk: 6, def: 0, spd: 11, cost: 16, from: 2, ranged: true, fly: true, drain: 0.35 },
+    walker: { name: '游荡者', hp: 38, atk: 4, def: 1, spd: 7, cost: 8, from: 0 },
+    runner: { name: '奔跑者', hp: 28, atk: 5, def: 0, spd: 14, cost: 9, from: 1 },
+    spitter: { name: '吐酸者', hp: 30, atk: 5, def: 0, spd: 9, cost: 11, from: 2, ranged: true },
+    bloater: { name: '胖子', hp: 55, atk: 3, def: 1, spd: 5, cost: 12, from: 3, explode: 8 },
+    brute: { name: '屠夫', hp: 90, atk: 9, def: 3, spd: 6, cost: 22, from: 4 },
+    nurse: { name: '护士', hp: 34, atk: 3, def: 0, spd: 10, cost: 12, from: 1, healer: true },
+    riot: { name: '防暴丧尸', hp: 52, atk: 5, def: 5, spd: 6, cost: 16, from: 2 },
+    crow: { name: '乌鸦', hp: 22, atk: 4, def: 0, spd: 17, cost: 7, from: 0, fly: true },
+    diver: { name: '水鬼', hp: 58, atk: 7, def: 2, spd: 7, cost: 18, from: 3, drain: 0.4 },
+    soldier: { name: '败军残兵', hp: 48, atk: 6, def: 3, spd: 8, cost: 15, from: 1 },
+    wolf: { name: '野狼', hp: 36, atk: 7, def: 0, spd: 16, cost: 12, from: 1 },
+    plant: { name: '藤蔓尸', hp: 44, atk: 5, def: 2, spd: 6, cost: 14, from: 2, healer: true },
+    color: { name: '星之彩', hp: 40, atk: 6, def: 0, spd: 11, cost: 16, from: 2, ranged: true, fly: true, drain: 0.35 },
     boss: { name: '变异母体', hp: 380, atk: 13, def: 3, spd: 8, cost: 999, from: 99, boss: { every: 3, aoe: 0.55, summon: ['walker', 'runner'] } },
     doctor: { name: '白衣主任', hp: 360, atk: 12, def: 4, spd: 9, cost: 999, from: 99, boss: { every: 3, aoe: 0.45, selfHeal: 0.05, summon: ['nurse', 'nurse'] } },
     maw: { name: '深海巨口', hp: 420, atk: 14, def: 3, spd: 7, cost: 999, from: 99, boss: { every: 3, aoe: 0.6, summon: ['crow', 'crow', 'diver'] } },
@@ -113,31 +113,59 @@
   };
   D.RAR_NAMES = { c: '普通', r: '稀有', e: '史诗' };
 
-  // 阵地科技树：有 req 的建筑需先达到前置等级（This War of Mine 式加固）
-  D.BUILDINGS = {
-    tent: { name: '帐篷', icon: '⛺', desc: lv => '小队容量 +1（当前 +' + lv + '）', cost: [{ scrap: 12, food: 12 }, { scrap: 24, food: 18 }, { scrap: 40, food: 24 }] },
-    bed: { name: '通铺', icon: '🛏', desc: lv => '休息质量提升；每钟全队回复 ' + (3 * Math.max(1, lv)) + '%', cost: [{ scrap: 10, food: 6 }, { scrap: 18, food: 10 }, { scrap: 28, food: 14 }] },
-    wall: { name: '围墙', icon: '🧱', desc: lv => '围墙生命上限 +40（尸潮时先挡伤害）', cost: [{ scrap: 18 }, { scrap: 36 }, { scrap: 55 }] },
-    stove: { name: '铁皮炉', icon: '🔥', desc: lv => '每钟燃料需求 -' + Math.max(1, lv) + '；有火时减轻寒冷伤害', cost: [{ scrap: 10, fuel: 2 }, { scrap: 18, fuel: 4 }, { scrap: 28, fuel: 6 }], req: { tent: 1 } },
-    garden: { name: '菜园', icon: '🥬', desc: lv => '每完成一钟 +' + Math.max(1, lv) + ' 食物（靠土吃饭，很少）', cost: [{ scrap: 14, food: 4 }, { scrap: 28, food: 8 }, { scrap: 42, food: 12 }], req: { tent: 1 } },
-    filter: { name: '雨水收集', icon: '💧', desc: lv => '口粮消耗 -' + Math.max(1, lv) + '（至少吃 1）', cost: [{ scrap: 12 }, { scrap: 22 }, { scrap: 34 }], req: { tent: 1 } },
-    bench: { name: '工作台', icon: '🔧', desc: lv => '每完成一钟 +' + Math.max(1, lv) + ' 弹药（手工复装，很慢）', cost: [{ scrap: 20 }, { scrap: 34 }, { scrap: 50 }], req: { wall: 1 } },
-    clinic: { name: '医务室', icon: '🏥', desc: lv => '每完成一钟全队回复 ' + 6 * Math.max(1, lv) + '%（有药才稳）', cost: [{ scrap: 16, food: 8, meds: 1 }, { scrap: 28, food: 12, meds: 2 }, { scrap: 42, food: 16, meds: 3 }], req: { bed: 1 } },
-    tower: { name: '瞭望塔', icon: '🗼', desc: lv => '尸潮敌人生命 -' + 6 * Math.max(1, lv) + '%', cost: [{ scrap: 28 }, { scrap: 44 }, { scrap: 65 }], req: { wall: 2 } },
-    radio: { name: '短波电台', icon: '📡', desc: lv => '早晨坏消息略少；尸潮生命再 -' + (4 * Math.max(1, lv)) + '%', cost: [{ scrap: 22, ammo: 4 }, { scrap: 36, ammo: 6 }, { scrap: 52, ammo: 8 }], req: { bench: 1 } },
-  };
+  // 家务、当晚活、科技、建造。kind 与 id 写在同一行，方便 tools/check_catalog.py 核对。
+  // 数值与原先分表时相同。fx 由 run.js 按条目执行，不再按 id 写分支。
+  D.CATALOG = [
+    { kind: 'chore', id: 'scrap', icon: '🔩', name: '收集素材', hot: 'crates', desc: '翻箱子、拆木板。这一钟结束时材料 +2。', give: { scrap: 2 } },
+    { kind: 'chore', id: 'water', icon: '💧', name: '雨水过滤', hot: 'bucket', desc: '在水房接雨、滤一桶。结束时水 +2；有过滤装置再多 +1。夜里没水会多吃一份食物。', give: { water: 2 } },
+    { kind: 'chore', id: 'weapon', icon: '🗡', name: '制作武器', hot: 'tools', desc: '把材料改成能打的子弹。结束时消耗 1 材料，弹药 +3。', cost: { scrap: 1 }, give: { ammo: 3 } },
+    { kind: 'chore', id: 'study', icon: '📚', name: '攀科技', hot: 'desk', desc: '趴在书桌研读图纸。结束时庇护所学习进度 +8 分钟。', studyMin: 8 },
+    { kind: 'chore', id: 'wall', icon: '🧱', name: '维修围墙', hot: 'wall', desc: '钉板、堆沙袋。结束时围墙 +6。', wall: 6 },
+    { kind: 'chore', id: 'cook', icon: '🍲', name: '做简略食物', hot: 'stove', desc: '炉边凑合煮一锅。结束时食物 +2。', give: { food: 2 } },
+    { kind: 'chore', id: 'garden', icon: '🌱', name: '打理菜园', hot: 'garden', desc: '浇水拔草，顺手摘一点。结束时食物 +1。', give: { food: 1 } },
+    { kind: 'chore', id: 'clinic', icon: '🩹', name: '包扎护理', hot: 'clinic', desc: '换药、包扎。结束时全队回复 8%。', heal: 0.08 },
 
-  // 收容所科技：用累计学习分钟解锁，花一点材料装上。学得越久，屋子越能住人。
-  D.SHELTER_TECH = [
-    { id: 'boards', icon: '🪟', name: '封窗', min: 25, cost: { scrap: 4 }, desc: '木板钉上破窗。寒夜少烧 1 份燃料。' },
-    { id: 'cabinet', icon: '🗄', name: '木柜', min: 50, cost: { scrap: 6 }, desc: '口粮上锁。每钟少吃 1（至少仍吃 1），立刻食物 +4。' },
-    { id: 'door', icon: '🚪', name: '铁门', min: 90, cost: { scrap: 8 }, desc: '门能从里面闩死。每钟围墙多回一点，门外的东西更难贴上来。' },
-    { id: 'bunk', icon: '🛏', name: '床架', min: 140, cost: { scrap: 8 }, desc: '拆掉简陋帐篷，换成室内床。每钟全队额外回复 4%。' },
-    { id: 'hearth', icon: '🔥', name: '壁炉', min: 200, cost: { scrap: 10 }, desc: '墙里砌出炉膛。燃料需求再 -1，立刻燃料 +2。' },
-    { id: 'shelf', icon: '📚', name: '书架', min: 280, cost: { scrap: 6 }, desc: '笔记有地方放。每次专注额外 +3 SP。' },
-    { id: 'tools', icon: '🔧', name: '工具墙', min: 360, cost: { scrap: 12 }, desc: '锤子钉子挂上墙。每钟 +1 材料，修墙更省。' },
-    { id: 'watch', icon: '👁', name: '瞭望窗', min: 480, cost: { scrap: 10 }, desc: '留一条能观察的窗缝。尸群被挡在更外面。' },
+    { kind: 'job', id: 'bags', icon: '🛡', name: '徒手堆沙袋', hot: 'wall', desc: '不花材料。墙补一点，人歇一口气。', cost: {}, fx: [{ wall: [0.08, 4] }, { heal: 0.05 }], text: o => '大家用空手把沙袋垒高了一截。\n\n围墙 +' + o.wall + '。全队回复 5%。\n\n没有新物资。活下去有时就是把洞堵上。' },
+    { kind: 'job', id: 'patch', icon: '🧱', name: '钉补围墙', hot: 'wall', desc: '把缺口钉上。尸潮前最值的一件事。', need: 'wall', broke: '材料不够', cost: () => ({ scrap: (G.Run && G.Run.hasTech('tools')) ? 4 : 5 }), fx: [{ wall: [0.22, 8] }], text: o => '锤子声在屋里响了很久。\n\n围墙 +' + o.wall + '。' },
+    { kind: 'job', id: 'boards', icon: '🪟', name: '再钉一层窗板', hot: 'win', desc: '漏风的缝堵上，顺手劈一点柴。', tech: 'boards', broke: '材料不够', cost: { scrap: 2 }, fx: [{ give: { fuel: 1 } }, { wall: [0.06, 4] }], text: o => '窗缝不再灌风。剩下的板边劈成了柴。\n\n围墙 +' + o.wall + '。燃料 +1。' },
+    { kind: 'job', id: 'door', icon: '🚪', name: '闩死铁门', hot: 'door', desc: '门后的墙会稳很多。', tech: 'door', need: 'wall', broke: '材料不够', cost: { scrap: 3 }, fx: [{ wall: [0.28, 12] }], text: o => '门闩扣死，撞门声闷了一些。\n\n围墙 +' + o.wall + '。' },
+    { kind: 'job', id: 'hearth', icon: '🍲', name: '壁炉炖汤', hot: 'stove', desc: '一顿热的，比干啃罐头顶用。', tech: 'hearth', broke: '食物或燃料不够', cost: { food: 1, fuel: 1 }, fx: [{ give: { food: 5 } }], text: () => '炉上咕嘟了一锅。比冷罐头好咽。\n\n扣掉柴和一份食材后，食物净 +4。' },
+    { kind: 'job', id: 'cabinet', icon: '🗄', name: '柜里分装', hot: 'upcabinet', desc: '把散粮封起来，少烂掉一点。', tech: 'cabinet', broke: '没有能分装的食物', cost: { food: 1 }, fx: [{ give: { food: 3 } }], text: () => '散粮分进罐子。少浪费一点，就多活一夜。\n\n食物净 +2。' },
+    { kind: 'job', id: 'bunk', icon: '🛏', name: '上楼轮休', hot: 'bunk', desc: '床架比水泥地强。全队回一截血。', tech: 'bunk', cost: {}, fx: [{ heal: 0.12 }], text: () => '轮流上了二楼。毯子还是潮的，但人躺平了。\n\n全队回复 12%。' },
+    { kind: 'job', id: 'tools', icon: '🔧', name: '工作台压弹', hot: 'tools', desc: '钉子和弹壳一起收拾。墙也补一点。', tech: 'tools', broke: '材料不够', cost: { scrap: 2 }, fx: [{ give: { ammo: 5 } }, { wall: [0.08, 4] }], text: o => '工作台上慢慢压出几发，钉子也没浪费。\n\n弹药 +5。围墙 +' + o.wall + '。' },
+    { kind: 'job', id: 'shelf', icon: '📚', name: '把笔记订成册', hot: 'shelf', desc: '学过的东西，收到阁楼才算数。', tech: 'shelf', cost: {}, fx: [{ give: { sp: 10 } }], text: () => '笔记订成一册，搁上阁楼。下次学的时候用得上。\n\nSP +10。' },
+    { kind: 'job', id: 'watch', icon: '👁', name: '阁楼放哨', hot: 'watch', desc: '看清外面，人会稳一点，尸群也会退开。', tech: 'watch', cost: {}, fx: [{ pressure: -0.4 }, { hopeOrSp: [1, 6] }], text: o => o.hope ? '从阁楼看了一圈。外面的东西退远了一点。\n\n希望 +1。' : '从阁楼看了一圈。心里有数。\n\nSP +6。' },
+    { kind: 'job', id: 'garden', icon: '🥬', name: '给菜园浇水', hot: 'garden', desc: '土里能抠出一点吃的。', build: 'garden', cost: {}, fx: [{ giveLv: { key: 'food', n: 2, build: 'garden' } }], text: o => '叶子不多，但能吃。\n\n食物 +' + o.n + '。' },
+    { kind: 'job', id: 'bench', icon: '🔩', name: '工作台复装', hot: 'tools', desc: '手工压几发，很慢。', build: 'bench', hideTech: 'tools', broke: '材料不够', cost: { scrap: 2 }, fx: [{ giveLv: { key: 'ammo', n: 2, build: 'bench' } }], text: o => '一发一发压出来的。\n\n弹药 +' + o.n + '。' },
+    { kind: 'job', id: 'clinic', icon: '🏥', name: '医务室包扎', hot: 'clinic', desc: '花一瓶药，让伤员撑过下一夜。', build: 'clinic', broke: '没有药品', cost: { meds: 1 }, fx: [{ heal: 0.28 }, { clearInjury: 1 }], text: () => '药不多，先用在最撑不住的人身上。\n\n全队回复 28%，重伤归队。' },
+
+    { kind: 'tech', id: 'boards', icon: '🪟', name: '封窗', hot: 'win', floor: '一楼', min: 25, cost: { scrap: 4 }, desc: '木板钉上破窗。寒夜少烧 1 份燃料。', craft: { name: '木柴', cost: { scrap: 1 }, give: { fuel: 2 }, text: '把拆下的板边劈成柴。' } },
+    { kind: 'tech', id: 'cabinet', icon: '🗄', name: '木柜', hot: 'upcabinet', floor: '二楼', min: 50, cost: { scrap: 6 }, desc: '口粮上锁。每钟少吃 1（至少仍吃 1），立刻食物 +4。', onInstall: [{ give: { food: 4 } }], craft: { name: '密封口粮', cost: { food: 1 }, give: { food: 3 }, text: '柜里分装好，少浪费一点。' } },
+    { kind: 'tech', id: 'door', icon: '🚪', name: '铁门', hot: 'door', floor: '一楼', min: 90, cost: { scrap: 8 }, desc: '门能从里面闩死。每钟围墙多回一点，门外的东西更难贴上来。', onInstall: [{ wallFlat: 12 }], craft: { name: '门闩', cost: { scrap: 2 }, give: { scrap: 0 }, heal: 0, wall: 8, text: '把闩重新楔紧。' } },
+    { kind: 'tech', id: 'bunk', icon: '🛏', name: '床架', hot: 'bunk', floor: '二楼', min: 140, cost: { scrap: 8 }, desc: '二楼换成真正的床。每钟全队额外回复 4%。', craft: { name: '厚毯子', cost: { scrap: 1 }, give: {}, heal: 0.08, text: '学习间隙把毯子补好，人暖和一点。' } },
+    { kind: 'tech', id: 'hearth', icon: '🔥', name: '壁炉', hot: 'stove', floor: '一楼', min: 200, cost: { scrap: 10 }, desc: '一楼砌出炉膛。燃料需求再 -1，立刻燃料 +2。', onInstall: [{ give: { fuel: 2 } }], craft: { name: '一锅汤', cost: { food: 1, fuel: 1 }, give: { food: 4 }, text: '炉上炖着，比干啃强。' } },
+    { kind: 'tech', id: 'shelf', icon: '📚', name: '书架', hot: 'shelf', floor: '阁楼', min: 280, cost: { scrap: 6 }, desc: '阁楼放得下笔记。每次专注额外 +3 SP。', craft: { name: '手抄笔记', cost: {}, give: { sp: 8 }, text: '边学边抄一页，比只看记得住。' } },
+    { kind: 'tech', id: 'tools', icon: '🔧', name: '工具墙', hot: 'tools', floor: '一楼', min: 360, cost: { scrap: 12 }, desc: '锤子钉子挂上墙。每钟 +1 材料，修墙更省。', craft: { name: '复装弹', cost: { scrap: 2 }, give: { ammo: 4 }, text: '工作台上慢慢压了几发。' } },
+    { kind: 'tech', id: 'watch', icon: '👁', name: '瞭望窗', hot: 'watch', floor: '阁楼', min: 480, cost: { scrap: 10 }, desc: '阁楼留一条能观察的窗。尸群被挡在更外面。', craft: { name: '夜巡记录', cost: {}, give: { sp: 4 }, hope: 1, text: '从阁楼看了一圈，心里有数一点。' } },
+
+    { kind: 'build', id: 'tent', icon: '⛺', name: '帐篷', hot: 'tent', desc: lv => '小队容量 +1（当前 +' + lv + '）', levels: [{ scrap: 12, food: 12 }, { scrap: 24, food: 18 }, { scrap: 40, food: 24 }] },
+    { kind: 'build', id: 'bed', icon: '🛏', name: '通铺', hot: 'bed', desc: lv => '休息质量提升；每钟全队回复 ' + (3 * Math.max(1, lv)) + '%', levels: [{ scrap: 10, food: 6 }, { scrap: 18, food: 10 }, { scrap: 28, food: 14 }] },
+    { kind: 'build', id: 'wall', icon: '🧱', name: '围墙', hot: 'wall', desc: lv => '围墙生命上限 +40（尸潮时先挡伤害）', levels: [{ scrap: 18 }, { scrap: 36 }, { scrap: 55 }] },
+    { kind: 'build', id: 'stove', icon: '🔥', name: '铁皮炉', hot: 'stove', desc: lv => '每钟燃料需求 -' + Math.max(1, lv) + '；有火时减轻寒冷伤害', levels: [{ scrap: 10, fuel: 2 }, { scrap: 18, fuel: 4 }, { scrap: 28, fuel: 6 }], req: { tent: 1 } },
+    { kind: 'build', id: 'garden', icon: '🥬', name: '菜园', hot: 'garden', desc: lv => '每完成一钟 +' + Math.max(1, lv) + ' 食物（靠土吃饭，很少）', levels: [{ scrap: 14, food: 4 }, { scrap: 28, food: 8 }, { scrap: 42, food: 12 }], req: { tent: 1 } },
+    { kind: 'build', id: 'filter', icon: '💧', name: '雨水收集', hot: 'filter', desc: lv => '口粮消耗 -' + Math.max(1, lv) + '（至少吃 1）', levels: [{ scrap: 12 }, { scrap: 22 }, { scrap: 34 }], req: { tent: 1 } },
+    { kind: 'build', id: 'bench', icon: '🔧', name: '工作台', hot: 'tools', desc: lv => '每完成一钟 +' + Math.max(1, lv) + ' 弹药（手工复装，很慢）', levels: [{ scrap: 20 }, { scrap: 34 }, { scrap: 50 }], req: { wall: 1 } },
+    { kind: 'build', id: 'clinic', icon: '🏥', name: '医务室', hot: 'clinic', desc: lv => '每完成一钟全队回复 ' + 6 * Math.max(1, lv) + '%（有药才稳）', levels: [{ scrap: 16, food: 8, meds: 1 }, { scrap: 28, food: 12, meds: 2 }, { scrap: 42, food: 16, meds: 3 }], req: { bed: 1 } },
+    { kind: 'build', id: 'tower', icon: '🗼', name: '瞭望塔', hot: 'tower', desc: lv => '尸潮敌人生命 -' + 6 * Math.max(1, lv) + '%', levels: [{ scrap: 28 }, { scrap: 44 }, { scrap: 65 }], req: { wall: 2 } },
+    { kind: 'build', id: 'radio', icon: '📡', name: '短波电台', hot: 'radio', desc: lv => '早晨坏消息略少；尸潮生命再 -' + (4 * Math.max(1, lv)) + '%', levels: [{ scrap: 22, ammo: 4 }, { scrap: 36, ammo: 6 }, { scrap: 52, ammo: 8 }], req: { bench: 1 } },
   ];
+
+  D.BUILDINGS = {};
+  D.SHELTER_TECH = [];
+  D.CATALOG.forEach(a => {
+    if (a.kind === 'build') D.BUILDINGS[a.id] = { name: a.name, icon: a.icon, desc: a.desc, cost: a.levels, req: a.req, hot: a.hot };
+    if (a.kind === 'tech') D.SHELTER_TECH.push({ id: a.id, icon: a.icon, name: a.name, floor: a.floor, min: a.min, cost: a.cost, desc: a.desc, craft: a.craft, onInstall: a.onInstall, hot: a.hot });
+  });
 
   D.SHOP = [
     { key: 'food', name: '压缩食物包', desc: '食物 +8', price: 22 },
@@ -426,15 +454,15 @@
   ];
   D.SUBJ_COLORS = ['#8fd46f', '#6aa8d8', '#e8b860', '#e06a55', '#c080e0', '#60c0b0', '#f090b0', '#d0d060'];
 
-  D.TALENTS = {
-    food: { name: '储备粮', desc: '每局起始食物 +15', max: 3, cost: l => 8 * (l + 1) },
-    ammo: { name: '军火库', desc: '每局起始子弹 +15', max: 3, cost: l => 8 * (l + 1) },
-    scrap: { name: '拾荒本能', desc: '每局起始材料 +10', max: 3, cost: l => 8 * (l + 1) },
-    sp: { name: '系统亲和', desc: '每次专注 SP +3', max: 3, cost: l => 12 * (l + 1) },
-    hope: { name: '坚韧意志', desc: '希望上限 +1', max: 2, cost: l => 30 * (l + 1) },
-    insight: { name: '慧眼', desc: '系统奖励多 1 个选项', max: 1, cost: () => 40 },
-    wall: { name: '预制围墙', desc: '每局开局围墙 Lv.1', max: 1, cost: () => 30 },
-  };
+  D.TALENTS = {};
+
+  // 营地外观：与主线章节分开，开局或设置里可选
+  D.SHELTERS = [
+    { id: 'city', name: '大楼避难所', icon: '🏢', desc: '居民楼剖面，窗外是城市废墟。' },
+    { id: 'school', name: '废弃学校', icon: '🏫', desc: '教室改成营地，操场旗杆还在。' },
+    { id: 'factory', name: '破败工厂', icon: '🏭', desc: '锈蚀车间与烟囱，管道从墙上穿过。' },
+    { id: 'chapter', name: '跟随章节', icon: '📖', desc: '窗外景致跟当前主线章节走。' },
+  ];
 
   D.FOCUS_LINES = [
     '战争里没有主角光环。你能给营地的，只有这一段不被打断的认真。',

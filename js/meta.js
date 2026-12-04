@@ -82,8 +82,11 @@
     if (!m().shelterTech) m().shelterTech = {};
     r.scrap -= scrap;
     m().shelterTech[id] = 1;
+    (t.onInstall || []).forEach(step => {
+      if (step.give) Object.keys(step.give).forEach(k => { r[k] = (r[k] || 0) + step.give[k]; });
+      if (step.wallFlat && G.Run) r.wallHp = Math.min(G.Run.wallMax(), (r.wallHp || 0) + step.wallFlat);
+    });
     if (G.Run && G.Run.log) G.Run.log('🔧 收容所科技：' + t.name);
-    if (id === 'door' && G.Run) r.wallHp = Math.min(G.Run.wallMax(), r.wallHp + 12);
     G.S.save && G.S.save();
     return t;
   };

@@ -183,10 +183,12 @@
   C.skill = function (b, grade) {
     const mult = { good: 1, ok: 0.6, bad: 0.3 }[grade] || 0.3;
     const kp = G.Meta.knowledgePower();
-    const pow = (14 + kp * 1.5) * mult * (1 + G.Run.skillPowerBonus());
+    // 大招打群体，基础略收一点，避免小怪一发蒸发
+    const pow = (10 + kp * 1.2) * mult * (1 + G.Run.skillPowerBonus());
     const hits = [], heals = [];
     alive(b, 'E').forEach(e => {
-      const ev = hit(b, e, Math.max(1, Math.round(pow * U.rnd(0.9, 1.1))), grade === 'good');
+      const soft = e.isBoss ? 1 : 0.72;
+      const ev = hit(b, e, Math.max(1, Math.round(pow * soft * U.rnd(0.9, 1.1))), grade === 'good');
       hits.push(ev);
     });
     if (grade === 'good') alive(b, 'A').forEach(a => { const amt = Math.round(a.maxHp * 0.15); a.hp = Math.min(a.maxHp, a.hp + amt); heals.push({ uid: a.uid, amt, hp: a.hp }); });

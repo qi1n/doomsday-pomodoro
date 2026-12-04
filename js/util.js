@@ -76,6 +76,7 @@ window.G = window.G || {};
     shoot: c => { noise(c, 0.09, 0.14, 0, 2400); tone(c, 220, 0.06, 'square', 0.04, 0, -120); },
     arrow: c => tone(c, 900, 0.1, 'triangle', 0.05, 0, -500),
     hit: c => { noise(c, 0.07, 0.12, 0, 600); tone(c, 140, 0.08, 'square', 0.05, 0, -60); },
+    thud: c => { noise(c, 0.14, 0.2, 0, 160); tone(c, 62, 0.16, 'sine', 0.09, 0, -28); },
     crit: c => { noise(c, 0.12, 0.18, 0, 900); tone(c, 330, 0.12, 'sawtooth', 0.06, 0, -200); },
     heal: c => { tone(c, 660, 0.1, 'triangle', 0.06); tone(c, 880, 0.14, 'triangle', 0.06, 0.08); },
     hurt: c => tone(c, 200, 0.15, 'sawtooth', 0.06, 0, -120),

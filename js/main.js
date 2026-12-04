@@ -126,6 +126,7 @@
     info.nohit = !skipped && !t.pausedOnce && !t.distractions && !missed && !strictAway;
     G.S.meta.nohitN = info.nohit ? (G.S.meta.nohitN || 0) + 1 : 0;
     info.nohitN = G.S.meta.nohitN;
+    info.chores = G.Run.resolveChores(t.chores || []);
     G.S.timer = { mode: null };
     G.Ambient.stop();
     G.UI.presence();
@@ -200,6 +201,7 @@
   // ---------- 启动 ----------
   function boot() {
     G.S.load();
+    if (G.S.migrate) G.S.migrate();
     G.Scene.init(document.getElementById('stage'));
     G.UI.init();
     const r = run();

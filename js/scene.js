@@ -2,7 +2,7 @@
 (function (G) {
   const U = G.U, P = G.P;
   const W = 320, H = 168, HORIZON = 118, GY = 134;
-  const S = { mode: 'camp', ctx: null, canvas: null, t: 0, last: 0, nums: [], parts: [], projs: [], shake: 0, flash: 0, bt: null, campZ: [], bg: null, sparkT: 0, pressure: 0, ritual: null, hotspots: [], hover: null, tip: null };
+  const S = { mode: 'camp', ctx: null, canvas: null, t: 0, last: 0, nums: [], parts: [], projs: [], shake: 0, flash: 0, bt: null, campZ: [], bg: null, sparkT: 0, pressure: 0, ritual: null, hotspots: [], hover: null, tip: null, camX: 0, camY: 0 };
 
   // ---------- 像素数字 ----------
   const FONT = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111', '+': '000010111010000', '-': '000000111000000', '!': '010010010000010', 'z': '000111001010111', 'Z': '111001010100111' };
@@ -23,6 +23,19 @@
     S.ctx.fillStyle = col;
     glyphs(str, x, y, col, sc);
   }
+  // 中文徽记（像素字库只有数字符号）
+  function tag(str, x, y, col) {
+    const c = S.ctx;
+    c.save();
+    c.font = '10px sans-serif';
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillStyle = '#0a0f0b';
+    c.fillText(str, x + 1, y + 1);
+    c.fillStyle = col || '#e8d8a0';
+    c.fillText(str, x, y);
+    c.restore();
+  }
 
   // ---------- 预生成背景 ----------
   function precompute() {
@@ -39,16 +52,44 @@
   }
 
   function rect(x, y, w, h, col) { S.ctx.fillStyle = col; S.ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+  // 描边块 + 顶边高光，家具统一用这一套
+  function box(x, y, w, h, fill, edge) {
+    edge = edge || '#070a08';
+    rect(x, y, w, h, edge);
+    if (w > 2 && h > 2) rect(x + 1, y + 1, w - 2, h - 2, fill);
+  }
+  function lift(x, y, w, h, fill, edge, top) {
+    box(x, y, w, h, fill, edge);
+    if (w > 3 && h > 3) rect(x + 1, y + 1, w - 2, 1, top || '#c8b898');
+  }
+  function foot(x, y, w) { rect(x + 1, y, Math.max(2, w - 2), 1, '#050705'); }
 
-  function sky(t, mood) {
-    const bands = mood === 'alarm' ? ['#1a0e12', '#24121a', '#2e161c', '#3a1a1e', '#46201e']
+  function sky(t, mood, tall) {
+    // 夜色略提亮；落脚场景换天色，一眼能分出大楼/学校/工厂
+    const sc = tall ? shelterScene() : null;
+    let bands = mood === 'alarm' ? ['#1a0e12', '#24121a', '#2e161c', '#3a1a1e', '#46201e']
       : mood === 'dawn' ? ['#2a2a4a', '#4a3a5a', '#7a4a5a', '#c06a50', '#e8a060']
-        : ['#0a1018', '#0e1620', '#121c24', '#162226', '#1a2a26'];
-    const bh = Math.ceil(HORIZON / bands.length);
-    bands.forEach((c, i) => rect(0, i * bh, W, bh, c));
+      : ['#101820', '#141e28', '#182430', '#1c2a34', '#223038'];
+    if (mood !== 'alarm' && mood !== 'dawn' && sc === 'school') {
+      bands = ['#0c1a22', '#102430', '#143040', '#1a3848', '#204050'];
+    } else if (mood !== 'alarm' && mood !== 'dawn' && sc === 'factory') {
+      bands = ['#1a100c', '#221610', '#2a1c12', '#322218', '#3a2a1c'];
+    }
+    const y0 = tall ? CAM_TOP - 8 : 0;
+    const bh = Math.ceil((HORIZON - y0) / bands.length);
+    bands.forEach((c, i) => {
+      const y = y0 + i * bh;
+      const h = Math.min(bh, HORIZON - y);
+      if (h > 0) rect(0, y, W, h, c);
+    });
     if (mood !== 'dawn') {
       S.bg.stars.forEach(s => { const on = Math.sin(t / 700 + s.p) > -0.3; if (on) rect(s.x, s.y, 1, 1, Math.sin(t / 400 + s.p) > 0.6 ? '#f0f0d0' : '#8a9a90'); });
-      const mx = 262, my = 22;
+      if (tall) S.bg.stars.forEach(s => {
+        const sy = y0 + 8 + ((s.y * 5 + Math.floor(s.p * 20)) % Math.max(12, -y0 - 16));
+        const on = Math.sin(t / 700 + s.p + 1.7) > -0.15;
+        if (on) rect((s.x * 3 + 11) % W, sy, 1, 1, Math.sin(t / 400 + s.p) > 0.5 ? '#f0f0d0' : '#8a9a90');
+      });
+      const mx = 224, my = 18;
       for (let yy = -7; yy <= 7; yy++) for (let xx = -7; xx <= 7; xx++) if (xx * xx + yy * yy <= 49) rect(mx + xx, my + yy, 1, 1, xx * xx + yy * yy > 36 ? '#c8c4a8' : '#e8e4c8');
       rect(mx - 3, my - 2, 2, 2, '#c8c4a8'); rect(mx + 2, my + 2, 2, 1, '#c8c4a8');
     } else {
@@ -65,6 +106,14 @@
     });
   }
   const chapScene = () => { const c = G.Run.chapter && G.Run.chapter(); return c ? c.scene : 'city'; };
+  // 营地外观：优先本局/设置里选的避难所，选「跟随章节」则用章节场景
+  function shelterScene() {
+    const list = (G.D && G.D.SHELTERS) || [];
+    const pick = (G.S.run && G.S.run.shelter) || (G.S.meta && G.S.meta.settings && G.S.meta.settings.shelter);
+    if (pick === 'chapter' || !pick) return chapScene();
+    if (list.some(s => s.id === pick)) return pick;
+    return chapScene();
+  }
 
   // 第二章：医院（楼体 + 红十字 + 雨）
   function hospital(off, mood) {
@@ -184,6 +233,113 @@
       for (let k = 0; k < 5; k++) rect(x - 6 + k * 2, base - hh - 4 + (k % 3), 2, 8, i % 2 ? '#3a2060' : '#1a4050');
     });
   }
+  // 可选避难所：废弃学校（教学楼 + 操场旗杆）
+  // 学校远景：教学楼抬高，保证营地右上角能看见整排窗和旗杆
+  function school(off, mood) {
+    const base = HORIZON;
+    const x = IN_W + 4, w = W - IN_W - 6, h = 96;
+    rect(x, base - h, w, h, mood === 'dawn' ? '#5a5860' : '#2a3840');
+    rect(x, base - h, w, 5, '#8a4840');
+    rect(x + 2, base - h - 12, w - 4, 12, '#4a5048');
+    rect(x + w / 2 - 20, base - h - 26, 40, 14, '#3a4038');
+    rect(x + w / 2 - 2, base - h - 42, 4, 18, '#7a6048');
+    for (let row = 0; row < 5; row++) for (let col = 0; col < 3; col++) {
+      const wx = x + 6 + col * 20, wy = base - h + 10 + row * 16;
+      const lit = Math.sin(col * 2.2 + row + S.t / 2200) > 0.3;
+      rect(wx, wy, 14, 11, lit ? (mood === 'alarm' ? '#8a4030' : '#e8d888') : '#0a1418');
+      rect(wx + 6, wy, 1, 11, '#2a3a40');
+      rect(wx, wy + 5, 14, 1, '#2a3a40');
+    }
+    rect(x + w / 2 - 8, base - 18, 16, 18, '#0a1014');
+    rect(x + 6, base - h + 8, 12, 5, '#d03030');
+    rect(x + 9, base - h + 4, 6, 12, '#d03030');
+    tag('校', x + 8, base - h + 16, '#e0c070');
+  }
+  // 工厂远景：烟囱顶出楼顶，锈车间占满右侧天际
+  function factory(off, mood) {
+    const base = HORIZON;
+    const x = IN_W + 4, w = W - IN_W - 6, h = 70;
+    rect(IN_W + 8, base - 110, 14, 110, mood === 'dawn' ? '#6a6058' : '#2a2620');
+    rect(IN_W + 5, base - 116, 20, 8, '#4a4440');
+    for (let k = 0; k < 8; k++) {
+      const puff = IN_W + 10 + Math.round(Math.sin(S.t / 480 + k) * 4);
+      rect(puff, base - 120 - k * 7, 10 - Math.min(6, k), 5, '#6a6860');
+    }
+    rect(x + 22, base - h, w - 24, h, mood === 'dawn' ? '#5a4a40' : '#2e2218');
+    rect(x + 22, base - h, w - 24, 4, '#a05028');
+    for (let yy = 8; yy < h - 6; yy += 12) for (let xx = 28; xx < w - 8; xx += 14) {
+      rect(x + xx, base - h + yy, 10, 8, Math.sin(xx + yy + S.t / 1600) > 0.15 ? '#7a4020' : '#0a0c0c');
+    }
+    rect(x + 30, base - h - 20, 3, 20, '#5a5a50');
+    rect(x + 28, base - h - 22, 52, 3, '#b08840');
+    rect(x + 76, base - h - 20, 2, 28, '#6a6a60');
+    tag('厂', x + 36, base - h + 12, '#c08050');
+  }
+  // 营地门前街：地板盖住远景底部后，再补一层场景地标（旗杆/烟囱/废墟）
+  function yardSkin(sc, mood, t) {
+    const x0 = IN_W + 4;
+    const street = FLOOR_Y + 8;
+    if (sc === 'school') {
+      rect(x0, 8, W - x0 - 2, FLOOR_Y - 10, '#1a2830');
+      rect(x0 + 8, 14, 70, 48, mood === 'dawn' ? '#4a5058' : '#243038');
+      rect(x0 + 8, 14, 70, 3, '#8a4840');
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        const lit = Math.sin(c + r + t / 2000) > 0.25;
+        rect(x0 + 14 + c * 20, 22 + r * 12, 14, 8, lit ? '#e0d070' : '#0c1418');
+      }
+      rect(x0 + 12, 18, 8, 3, '#d03030');
+      rect(x0 + 14, 16, 4, 8, '#d03030');
+      const pole = x0 + 86;
+      rect(pole, 18, 2, street - 18, '#9a9a98');
+      const flap = Math.round(Math.sin(t / 480) * 2);
+      rect(pole + 2, 20 + flap, 20, 12, mood === 'alarm' ? '#6a2030' : '#3a5888');
+      rect(pole + 2, 24 + flap, 16, 1, '#e0c060');
+      rect(x0, street - 4, W - x0, 3, '#6a5040');
+      for (let i = 0; i < 6; i++) rect(x0 + 6 + i * 16, street - 5, 10, 1, '#d0b060');
+      rect(x0 + 4, street + 6, 28, 4, '#3a4a38');
+      tag('操', x0 + 88, 36, '#8ab0c0');
+    } else if (sc === 'factory') {
+      rect(x0, 6, W - x0 - 2, FLOOR_Y - 8, '#1a100c');
+      rect(x0 + 6, 4, 12, street - 6, mood === 'dawn' ? '#5a5048' : '#2a2620');
+      rect(x0 + 3, 2, 18, 6, '#4a4440');
+      for (let k = 0; k < 5; k++) {
+        const puff = x0 + 8 + Math.round(Math.sin(t / 500 + k) * 3);
+        rect(puff, -2 - k * 5, 8 - Math.min(4, k), 4, '#6a6860');
+      }
+      rect(x0 + 24, 28, W - x0 - 28, street - 30, '#2e2218');
+      rect(x0 + 24, 28, W - x0 - 28, 3, '#a05028');
+      for (let yy = 36; yy < street - 8; yy += 10) for (let xx = x0 + 30; xx < W - 10; xx += 14) {
+        rect(xx, yy, 10, 6, Math.sin(xx + yy + t / 1400) > 0.2 ? '#7a4020' : '#0a0c0c');
+      }
+      rect(x0 + 28, 18, 3, 12, '#5a5a50');
+      rect(x0 + 26, 16, 40, 3, '#b08840');
+      [[x0 + 30, 18], [x0 + 52, 14], [x0 + 74, 16]].forEach(([tx, th], i) => {
+        rect(tx, street - th, 14, th, i % 2 ? '#8a3a28' : '#3a4a4a');
+        rect(tx + 2, street - th + 3, 10, 1, '#2a2018');
+      });
+      rect(x0, street - 2, W - x0, 3, '#4a3020');
+      tag('烟', x0 + 4, 18, '#a09080');
+    } else {
+      // 大楼：碎墙与残骸
+      rect(x0 + 10, 20, 36, 40, '#1a221c');
+      rect(x0 + 12, 24, 8, 6, Math.sin(t / 1800) > 0 ? '#c09040' : '#0e1612');
+      rect(x0 + 28, 36, 8, 6, '#0e1612');
+      rect(x0 + 52, 32, 28, 28, '#16201a');
+      for (let k = 0; k < 8; k++) rect(x0 + 52 + k * 3, 28, 3, 4 + (k % 3) * 3, '#121a16');
+      rect(286, FLOOR_Y + 16, 28, 8, '#1a1412');
+      rect(292, FLOOR_Y + 10, 14, 6, '#100e0c');
+    }
+  }
+  function ash(t) {
+    S.ctx.save(); S.ctx.globalAlpha = 0.35;
+    for (let i = 0; i < 36; i++) {
+      const x = (i * 51 + Math.floor(t / 28) * (1 + i % 2)) % W;
+      const y = (i * 33 + t / 40) % (HORIZON + 8);
+      S.ctx.fillStyle = i % 3 ? '#8a8078' : '#c0b8b0';
+      S.ctx.fillRect(x, y, 1, 1);
+    }
+    S.ctx.restore();
+  }
   function spores(t) {
     S.ctx.save(); S.ctx.globalAlpha = 0.4;
     for (let i = 0; i < 40; i++) {
@@ -206,128 +362,167 @@
     S.ctx.restore();
   }
   function backdrop(off, mood) {
-    const sc = chapScene();
-    if (sc === 'forest' || sc === 'cosmic') { /* 远景不用城市剪影 */ }
+    const sc = shelterScene();
+    if (sc === 'forest' || sc === 'cosmic' || sc === 'school' || sc === 'factory') { /* 特色远景，不叠默认城市剪影 */ }
     else city(off * 0.2, mood);
     if (sc === 'hospital') hospital(off, mood);
     else if (sc === 'harbor') harbor(off, mood);
     else if (sc === 'war') war(off, mood);
     else if (sc === 'forest') forest(off, mood);
     else if (sc === 'cosmic') cosmic(off, mood);
+    else if (sc === 'school') school(off, mood);
+    else if (sc === 'factory') factory(off, mood);
   }
 
 
-  // 营地栖身之所：剖面庇护所（TWoM 式可居住空间）
+  // 营地栖身之所：剖面庇护所（按落脚场景换墙面与装饰）
   function campShelter(sc, mood, t) {
-    const base = HORIZON, lit = mood !== 'alarm';
+    const top = WALL_TOP, floor = FLOOR_Y, lit = mood !== 'alarm';
     const run = G.S.run, b = (run && run.buildings) || {};
-    const fuel = run ? (run.fuel || 0) : 0;
     const cold = run && run.weather ? (run.weather.cold || 0) : 0;
-    // 远景剪影仍由 backdrop 画；这里画「我们住的壳」——整面后墙 + 破窗
-    rect(0, base - 62, 188, 62, mood === 'dawn' ? '#2c2830' : '#161c1e');
-    // 墙皮剥落与裂缝
-    for (let i = 0; i < 18; i++) {
-      const x = 6 + (i * 37 + Math.floor(t / 8000)) % 240;
-      rect(x, base - 58 + (i % 5) * 9, 3 + (i % 3), 1, '#0e1212');
+    const school = sc === 'school', factory = sc === 'factory';
+    const wall = school ? (mood === 'dawn' ? '#4a5040' : '#2a3428')
+      : factory ? (mood === 'dawn' ? '#4a3a32' : '#2a1e18')
+      : (mood === 'dawn' ? '#322e36' : '#1a1e1c');
+    rect(0, top, IN_W, floor - top, wall);
+    // 学校：墙裙 + 黑板；工厂：铁皮瓦楞
+    if (school) {
+      // 教室墙裙 + 大黑板（别被家具挡住，靠中上）
+      rect(0, floor - 12, IN_W, 12, '#3a4a38');
+      for (let i = 0; i < 8; i++) rect(6 + i * 24, floor - 11, 14, 1, '#6a7a58');
+      rect(40, top + 4, 100, 36, '#14241c');
+      rect(44, top + 7, 92, 30, '#1e3228');
+      for (let i = 0; i < 6; i++) rect(50 + i * 14, top + 12, 10, 1, '#4a6a58');
+      for (let i = 0; i < 4; i++) rect(50 + i * 18, top + 20, 12, 1, '#3a5a48');
+      rect(78, top + 38, 18, 3, '#c0a060');
+      rect(42, top + 40, 8, 3, '#d0c8a0');
+      tag('教', 74, top + 22, '#8aba90');
+    } else if (factory) {
+      for (let y = top; y < floor; y += 5) {
+        rect(0, y, IN_W, 2, y % 10 ? '#241810' : '#32241c');
+        rect(0, y + 2, IN_W, 1, '#1a120e');
+      }
+      rect(0, top, IN_W, 4, '#5a4030');
+      rect(6, top + 8, IN_W - 18, 4, '#7a6a50');
+      rect(18, top + 8, 4, 28, '#5a4a3a');
+      rect(86, top + 6, 4, 32, '#5a4a3a');
+      rect(148, top + 10, 4, 24, '#5a4a3a');
+      rect(6, top + 28, 50, 4, '#8a4a28');
+      rect(60, top + 34, 70, 3, '#6a5a48');
+      // 墙上阀门
+      rect(100, top + 16, 10, 10, '#4a5058');
+      rect(103, top + 19, 4, 4, '#c0a060');
+      tag('厂', 26, top + 16, '#c89060');
     }
-    for (let i = 0; i < 7; i++) rect(10 + i * 34, base - 62, 28, 2, '#2a3234');
-    // 窗户（能看见外面天气颜色）
-    const wins = [[12, 26], [52, 26], [96, 26], [140, 22]];
+    const wins = school ? [[10, 40], [100, 40]] : factory ? [[14, 24], [70, 24], [126, 24]] : [[12, 32], [58, 36], [112, 30]];
     wins.forEach(([wx, ww], i) => {
+      const wy = top + (school ? 12 : 8);
+      const wh = school ? 26 : 22;
       const boarded = G.Run.hasTech && (G.Run.hasTech('boards') || G.Run.hasTech('watch'));
-      const board = boarded ? (i !== 2 || !G.Run.hasTech('watch')) : (i === 1 || (cold >= 2 && i === 3));
-      rect(wx, base - 48, ww, 22, '#0a1014');
+      const board = boarded ? (i !== wins.length - 1 || !G.Run.hasTech('watch')) : (!school && !factory && (i === 1 || (cold >= 2 && i === 0)));
+      rect(wx, wy, ww, wh, factory ? '#0a0806' : '#0a1014');
       if (board) {
-        for (let k = 0; k < 4; k++) rect(wx + 2 + k * 6, base - 46, 4, 18, '#3a2a18');
-        rect(wx + 4, base - 38, ww - 8, 1, '#5a4a28');
+        for (let k = 0; k < 4; k++) rect(wx + 2 + k * Math.max(4, (ww - 8) / 4), wy + 2, 4, wh - 4, '#3a2a18');
+        rect(wx + 4, wy + wh / 2, ww - 8, 1, '#5a4a28');
       } else {
         const glow = lit && Math.sin(t / 1600 + i) > 0.2;
-        rect(wx + 2, base - 46, ww - 4, 18, glow ? (mood === 'alarm' ? '#6a2820' : '#1a3040') : '#0e1820');
-        // 窗格
-        rect(wx + ww / 2 - 1, base - 46, 1, 18, '#2a3438');
-        rect(wx + 2, base - 37, ww - 4, 1, '#2a3438');
-        if (cold >= 1) {
-          // 霜
+        const glass = school ? (glow ? '#2a4a38' : '#102018') : factory ? (glow ? '#4a2818' : '#120e0a') : (glow ? (mood === 'alarm' ? '#6a2820' : '#1a3040') : '#0e1820');
+        rect(wx + 2, wy + 2, ww - 4, wh - 4, glass);
+        if (school) {
+          rect(wx + ww / 3, wy + 2, 1, wh - 4, '#2a3438');
+          rect(wx + (ww * 2) / 3, wy + 2, 1, wh - 4, '#2a3438');
+          rect(wx + 2, wy + wh / 2, ww - 4, 1, '#2a3438');
+        } else if (factory) {
+          for (let gx = 4; gx < ww - 4; gx += 6) rect(wx + gx, wy + 2, 1, wh - 4, '#2a2018');
+          for (let gy = 4; gy < wh - 4; gy += 6) rect(wx + 2, wy + gy, ww - 4, 1, '#2a2018');
+        } else {
+          rect(wx + ww / 2 - 1, wy + 2, 1, wh - 4, '#2a3438');
+          rect(wx + 2, wy + 11, ww - 4, 1, '#2a3438');
+        }
+        if (cold >= 1 && !factory) {
           S.ctx.save(); S.ctx.globalAlpha = 0.35 + cold * 0.1; S.ctx.fillStyle = '#d0e0e8';
-          for (let fy = 0; fy < 18; fy += 3) for (let fx = 0; fx < ww - 4; fx += 4) {
-            if ((fx + fy + i) % 5 < 2) S.ctx.fillRect(wx + 2 + fx, base - 46 + fy, 2, 2);
+          for (let fy = 0; fy < wh - 4; fy += 3) for (let fx = 0; fx < ww - 4; fx += 4) {
+            if ((fx + fy + i) % 5 < 2) S.ctx.fillRect(wx + 2 + fx, wy + 2 + fy, 2, 2);
           }
           S.ctx.restore();
         }
       }
     });
-    // 门：没科技是破门洞，装了铁门就是能闩上的门
     const iron = G.Run.hasTech && G.Run.hasTech('door');
+    const doorY = floor - 36;
+    const knock = (S.threat || 0) > 0.28 && ((t % 8000) < 420);
+    const dx = knock && (Math.floor(t / 45) % 2) ? 1 : 0;
     if (iron) {
-      rect(168, base - 40, 22, 40, '#3a4048');
-      rect(170, base - 38, 18, 36, '#2a3038');
-      rect(172, base - 28, 4, 6, '#8a9098');
-      rect(184, base - 22, 2, 3, '#c0a060');
-      for (let k = 0; k < 3; k++) rect(172, base - 36 + k * 10, 14, 1, '#1a2024');
+      rect(168 + dx, doorY, 22, 36, factory ? '#4a4038' : '#3a4048');
+      rect(170 + dx, doorY + 2, 18, 32, factory ? '#2a241c' : '#2a3038');
+      rect(172 + dx, doorY + 12, 4, 6, '#8a9098');
+      rect(184 + dx, doorY + 18, 2, 3, '#c0a060');
+      for (let k = 0; k < 3; k++) rect(172 + dx, doorY + 4 + k * 10, 14, 1, '#1a2024');
     } else {
-      rect(168, base - 36, 22, 36, '#0a0e0c');
-      rect(170, base - 34, 8, 16, '#1a2218');
-      rect(184, base - 20, 4, 3, '#c0a060');
+      rect(168 + dx, doorY + 4, 22, 32, '#0a0e0c');
+      rect(170 + dx, doorY + 6, 8, 14, school ? '#1a2818' : '#1a2218');
+      rect(184 + dx, doorY + 16, 4, 3, '#c0a060');
     }
-    // 顶梁 / 晾衣绳锚点
-    rect(0, base - 64, 190, 3, '#2a2218');
-    rect(4, base - 72, 2, 10, '#4a3a28'); rect(186, base - 72, 2, 10, '#4a3a28');
-    rect(4, base - 72, 184, 1, '#6a5a40');
-    // 章节特色小装饰
+    rect(0, top - 2, IN_W, 3, school ? '#4a5a40' : factory ? '#5a4030' : '#2a2218');
+    // 场景徽记（门外可见）
     if (sc === 'hospital') {
-      rect(200, base - 58, 10, 8, '#c03030'); rect(203, base - 61, 4, 14, '#c03030');
+      rect(IN_W + 8, top + 6, 10, 8, '#c03030'); rect(IN_W + 11, top + 3, 4, 14, '#c03030');
     } else if (sc === 'forest') {
-      rect(8, base - 70, 3, 8, '#2a1a10'); rect(5, base - 74, 10, 5, '#1a3020');
+      rect(8, top + 2, 3, 8, '#2a1a10'); rect(5, top - 2, 10, 5, '#1a3020');
     } else if (sc === 'war') {
-      rect(210, base - 58, 18, 4, '#8a3030');
+      rect(IN_W + 12, top + 8, 18, 4, '#8a3030');
     } else if (sc === 'cosmic') {
-      rect(200, base - 56, 4, 4, '#c060ff'); rect(210, base - 52, 3, 3, '#40e0c0');
+      rect(IN_W + 6, top + 10, 4, 4, '#c060ff'); rect(IN_W + 16, top + 16, 3, 3, '#40e0c0');
+    } else if (school) {
+      rect(4, top + 4, 22, 12, '#1a2820');
+      tag('校', 8, top + 6, '#8ab090');
+    } else if (factory) {
+      rect(4, top + 4, 28, 10, '#3a2a20');
+      tag('厂', 10, top + 5, '#c08050');
     }
-    // 墙上海报 / 地图残片
-    rect(150, base - 56, 16, 12, '#3a3428'); rect(152, base - 54, 12, 8, '#6a8a5a');
-    rect(154, base - 52, 3, 1, '#c0d0a0'); rect(158, base - 50, 4, 1, '#c0d0a0');
-    // 铁皮炉或火堆基座区域标记（实物由 campScene 画）
-    if (b.stove) {
-      rect(155, base - 4, 22, 4, '#3a3a40');
-    }
-    void fuel;
+    if (b.stove) rect(140, floor - 4, 22, 4, '#3a3a40');
+    void run;
   }
-  function campProps(sc, t) {
-    const y = GY + 18;
+  function yard(t) {
+    const threat = S.threat || 0;
+    const x0 = IN_W + 6;
+    rect(x0, 46, 16, 26, '#101412');
+    rect(x0 + 4, 52, 5, 7, Math.sin(t / 700) > 0.72 ? '#7a2818' : '#070a08');
+    rect(300, FLOOR_Y + 22, 6, 3, '#0a0a0a');
+    S.ctx.save();
+    S.ctx.globalAlpha = 0.14 + threat * 0.12;
+    S.ctx.fillStyle = '#1a2824';
+    S.ctx.fillRect(IN_W, FLOOR_Y - 8, W - IN_W, 16);
+    S.ctx.restore();
+  }
+  function campProps(sc, t, mood) {
     const run = G.S.run;
-    // 木地板条纹
-    for (let i = 0; i < 32; i++) {
-      rect(i * 8, HORIZON + 1, 7, H - HORIZON - 1, i % 2 ? '#2e261c' : '#282218');
-      rect(i * 8, HORIZON + 1, 7, 1, '#3a3228');
+    const school = sc === 'school', factory = sc === 'factory';
+    // 一楼地板：学校绿胶皮、工厂锈铁板、大楼木条
+    for (let y = FLOOR_Y; y < H; y += 7) {
+      const a = school ? (((y / 7) | 0) % 2 ? '#2a3428' : '#323c30')
+        : factory ? (((y / 7) | 0) % 2 ? '#2a1e16' : '#32261c')
+        : (((y / 7) | 0) % 2 ? '#241c16' : '#2a221c');
+      const line = school ? '#1a241c' : factory ? '#1a120e' : '#1a1612';
+      rect(0, y, IN_W, 6, a);
+      rect(0, y, IN_W, 1, line);
     }
-    // 生活痕迹：沙袋、箱笼、锅、碎玻璃
-    [[58, 0], [72, 1], [220, 0], [232, 1]].forEach(([x, k]) => {
-      rect(x, y - 4 - k, 10, 5, '#6a5a40'); rect(x + 1, y - 5 - k, 8, 2, '#7a6a48');
-    });
-    rect(88, y - 2, 12, 8, '#4a3a28'); rect(90, y - 6, 8, 4, '#5a4a30');
-    rect(200, y - 3, 10, 7, '#3a4a3a'); rect(202, y - 5, 6, 2, '#2a3a2a');
-    // 晾衣绳
-    rect(100, GY - 22, 1, 14, '#5a5a5a'); rect(180, GY - 22, 1, 14, '#5a5a5a');
-    rect(100, GY - 22, 80, 1, '#8a8a80');
-    for (let i = 0; i < 4; i++) {
-      const sx = 110 + i * 16, sway = Math.round(Math.sin(t / 600 + i) * 1);
-      rect(sx, GY - 20 + sway, 5, 7, i % 2 ? '#4a6a8a' : '#6a4a3a');
+    if (school) {
+      for (let x = 8; x < IN_W - 8; x += 36) rect(x, FLOOR_Y + 2, 22, 1, '#4a5a40');
+    } else if (factory) {
+      for (let x = 4; x < IN_W; x += 8) rect(x, FLOOR_Y + 1, 3, H - FLOOR_Y - 2, x % 16 ? '#241810' : '#1a120e');
     }
-    // 物资堆：食物/废料越多越乱
+    const yardFloor = school ? '#1e2420' : factory ? '#1a1410' : '#141210';
+    rect(IN_W, FLOOR_Y, W - IN_W, H - FLOOR_Y, yardFloor);
+    yard(t);
+    yardSkin(sc, mood || 'night', t);
     if (run) {
-      const foodN = Math.min(5, Math.floor((run.food || 0) / 4));
-      for (let i = 0; i < foodN; i++) rect(92 + i * 5, GY + 20, 4, 3, i % 2 ? '#8a6a3a' : '#6a8a4a');
-      const scrapN = Math.min(4, Math.floor((run.scrap || 0) / 4));
-      for (let i = 0; i < scrapN; i++) rect(210 + i * 4, GY + 18, 3, 4, '#5a6058');
-      const fuelN = Math.min(5, run.fuel || 0);
-      for (let i = 0; i < fuelN; i++) rect(148 + (i % 3) * 4, GY + 20 - Math.floor(i / 3) * 3, 5, 2, '#5a3a20');
+      fuelPileSprite(138, FLOOR_Y + 36, Math.min(3, run.fuel || 0));
+      if ((run.scrap || 0) >= 4) scrapPileSprite(92, 142, Math.min(2, Math.floor(run.scrap / 4)));
     }
-    // 角落水桶 / 拖把
-    rect(40, GY + 16, 6, 8, '#4a5a68'); rect(41, GY + 14, 4, 2, '#6a7a88');
-    rect(48, GY + 10, 1, 14, '#6a5a4a'); rect(47, GY + 8, 3, 2, '#8a7a5a');
     if (sc === 'forest') {
-      rect(40, GY + 20, 14, 3, '#3a2a18');
-      rect(42, GY + 16, 4, 4, '#5a4030');
+      lift(96, H - 12, 14, 5, '#3a2a18', '#120e0a', '#5a4030');
+      box(98, H - 16, 4, 4, '#5a4030');
     }
   }
   function clearHotspots() { S.hotspots = []; }
@@ -335,35 +530,44 @@
     S.hotspots.push({ id, x, y, w, h, label });
   }
   function stoveSprite(x, y, t, on) {
-    rect(x, y - 14, 18, 14, '#3a3a42'); rect(x + 1, y - 13, 16, 8, '#1a1a20');
-    rect(x + 4, y - 5, 10, 4, '#2a2a30'); rect(x + 7, y - 18, 4, 5, '#4a4a52');
-    if (on) {
-      for (let i = 0; i < 10; i++) {
-        const h = Math.abs(Math.sin(t / 100 + i)) * 5;
-        rect(x + 4 + (i % 6), y - 8 - h, 1, 1, h > 3 ? '#ffe070' : '#f07030');
-      }
-      S.ctx.save(); S.ctx.globalAlpha = 0.1; S.ctx.fillStyle = '#ffb040';
-      S.ctx.beginPath(); S.ctx.arc(x + 9, y - 10, 16, 0, Math.PI * 2); S.ctx.fill(); S.ctx.restore();
+    const boost = fireBoost();
+    foot(x, y, 22);
+    lift(x, y - 18, 22, 18, '#4a5058', '#121418', '#8a949c');
+    box(x + 2, y - 16, 18, 10, '#14181c');
+    box(x + 4, y - 6, 14, 4, '#2a3038');
+    box(x + 9, y - 23, 4, 6, '#5a646c');
+    rect(x + 8, y - 24, 6, 2, '#8a949c');
+    rect(x + 3, y - 14, 2, 2, '#1a1e22');
+    rect(x + 17, y - 14, 2, 2, '#1a1e22');
+    if (on || boost > 0) {
+      const h = 4 + Math.round(Math.abs(Math.sin(t / 150)) * 3 + boost * 5);
+      box(x + 7, y - 8 - h, 8, h + 2, '#e07030', '#5a1808');
+      rect(x + 9, y - 9 - h, 4, 2, '#ffe070');
+      rect(x + 8, y - 7 - h, 2, 2, '#ff9040');
+      if (boost > 0.35) rect(x + 10, y - h - 10, 2, 2, '#fff8d0');
     } else {
-      rect(x + 5, y - 10, 8, 3, '#0e0e12');
+      box(x + 7, y - 14, 8, 5, '#0a0c0e');
     }
   }
-  function clinicKit(x, y) {
-    rect(x, y - 10, 14, 10, '#d0d0d8'); rect(x + 1, y - 9, 12, 8, '#f0f0f4');
-    rect(x + 6, y - 8, 2, 6, '#c03030'); rect(x + 4, y - 6, 6, 2, '#c03030');
-  }
-  function filterBarrel(x, y) {
-    rect(x, y - 12, 10, 12, '#4a6a7a'); rect(x, y - 8, 10, 1, '#2a4a5a');
-    rect(x + 3, y - 14, 4, 2, '#8a9aa0');
+  function clinicKit(x, y) { clinicSprite(x, y - 12, true); }
+  function filterBarrel(x, y, on) {
+    foot(x, y, 14);
+    lift(x, y - 16, 14, 16, on ? '#4a6a7a' : '#3a4448', '#0e1214', on ? '#9ab0b8' : '#6a7478');
+    rect(x + 1, y - 10, 12, 1, on ? '#2a4a5a' : '#242c30');
+    rect(x + 1, y - 6, 12, 1, on ? '#2a4a5a' : '#242c30');
+    lift(x + 3, y - 19, 8, 4, on ? '#8a9aa0' : '#5a6468', '#101418', '#c0ccd0');
+    if (on) rect(x + 5, y - 12, 4, 2, '#7ec0d8');
   }
 
   function weather(t) {
-    const sc = chapScene();
+    const sc = shelterScene();
     if (sc === 'hospital') rain(t, 70);
     else if (sc === 'harbor') fog(t);
     else if (sc === 'war') rain(t, 35);
     else if (sc === 'forest') spores(t);
     else if (sc === 'cosmic') colorDust(t);
+    else if (sc === 'factory') ash(t);
+    else if (sc === 'school') rain(t, 18);
   }
 
   function ruins(off) {
@@ -376,10 +580,11 @@
     });
   }
   function ground(off, mood) {
-    const sc = chapScene();
+    const sc = shelterScene();
     const gc = mood === 'dawn' ? '#3a3024'
       : sc === 'hospital' ? '#22272a' : sc === 'harbor' ? '#2a2a28'
-      : sc === 'war' ? '#2a2418' : sc === 'forest' ? '#1e2a18' : sc === 'cosmic' ? '#1a1428' : '#2a2418';
+      : sc === 'war' ? '#2a2418' : sc === 'forest' ? '#1e2a18' : sc === 'cosmic' ? '#1a1428'
+      : sc === 'school' ? '#2a2c28' : sc === 'factory' ? '#2a221c' : '#2a2418';
     if (S.ground !== gc) { S.ground = gc; document.documentElement.style.setProperty('--ground', gc); }
     rect(0, HORIZON, W, H - HORIZON, gc);
     rect(0, HORIZON, W, 1, '#3a3022');
@@ -443,35 +648,164 @@
     }
   }
   function sparkCabinet(x, y, n) {
-    // 营地角落的铁皮火种柜
-    rect(x, y - 14, 16, 14, '#3a4240'); rect(x + 1, y - 13, 14, 12, '#1a201c');
-    rect(x + 6, y - 8, 4, 2, '#5a6058');
+    foot(x, y, 20);
+    lift(x, y - 20, 20, 20, '#2e3836', '#0a0e0c', '#6a7874');
+    box(x + 2, y - 18, 16, 7, '#141a18');
+    box(x + 2, y - 10, 16, 8, '#141a18');
+    rect(x + 2, y - 11, 16, 1, '#3a4440');
+    rect(x + 9, y - 7, 3, 2, '#8a9890');
     const show = Math.min(6, n || 0);
     for (let i = 0; i < show; i++) {
-      const px = x + 2 + (i % 3) * 4, py = y - 11 + Math.floor(i / 3) * 4;
-      rect(px, py, 3, 2, i % 2 ? '#c0a060' : '#6aa8d8');
+      const px = x + 4 + (i % 3) * 5, py = y - 17 + Math.floor(i / 3) * 5;
+      lift(px, py, 4, 3, i % 2 ? '#d0b060' : '#6aa8d8', '#1a1810', i % 2 ? '#f0e0a0' : '#a8d8f0');
     }
   }
+  function fireBoost() {
+    const left = S.stoked != null ? (S.stoked + 6000) - (S.t || 0) : 0;
+    return left > 0 ? Math.min(1, left / 6000) : 0;
+  }
   function fire(x, y, t, big) {
-    rect(x - 6, y, 12, 2, '#5a3a20'); rect(x - 4, y - 1, 8, 2, '#6a4a2a');
-    const n = big ? 22 : 14;
-    for (let i = 0; i < n; i++) {
-      const s = Math.sin(t / 90 + i * 1.7), h = Math.abs(Math.sin(t / 130 + i)) * (big ? 9 : 7);
-      const fx = x - 4 + (i % 8) + Math.round(s), fy = y - 1 - Math.round(h * Math.random());
-      rect(fx, fy, 1, 1, h > 5 ? '#ffe070' : h > 3 ? '#f0a030' : '#d05020');
+    const boost = fireBoost();
+    const roar = big || boost > 0.15;
+    foot(x - 9, y, 18);
+    lift(x - 9, y - 4, 18, 4, '#4a3018', '#1a1008', '#7a5030');
+    box(x - 7, y - 6, 6, 3, '#5a3a20');
+    box(x + 1, y - 6, 6, 3, '#6a4a28');
+    const h = 6 + Math.round(Math.abs(Math.sin(t / 160)) * (roar ? 5 : 3) + boost * 5);
+    box(x - 3, y - h - 2, 5, h, '#e06028', '#5a1808');
+    box(x, y - h, 4, h - 1, '#ff9040', '#8a2810');
+    rect(x - 1, y - h - 3, 3, 2, '#ffe070');
+    if (roar) {
+      rect(x + 2, y - h - 1, 2, 2, '#fff0a0');
+      box(x - 5, y - Math.max(3, h - 2), 3, Math.max(3, h - 2), '#ff8040', '#8a2010');
+      if (boost > 0.4) rect(x - 1, y - h - 5, 2, 2, '#fff8d0');
     }
-    S.ctx.save(); S.ctx.globalAlpha = 0.08 + Math.sin(t / 150) * 0.02; S.ctx.fillStyle = '#ffb040';
-    S.ctx.beginPath(); S.ctx.arc(x, y - 3, big ? 34 : 26, 0, Math.PI * 2); S.ctx.fill(); S.ctx.restore();
+    // 火光粒子：添柴后更密
+    if (roar && Math.floor(t / 90) % 2 === 0 && U.chance(0.35 + boost * 0.4)) {
+      S.parts.push({
+        x: x + U.rnd(-3, 3), y: y - h - 2, vx: U.rnd(-0.05, 0.05), vy: U.rnd(-0.18, -0.06),
+        life: 500 + boost * 400, max: 700, col: U.pick(['#ffb060', '#ffe070', '#ff8040', '#fff0a0']),
+      });
+    }
   }
   function desk(x, y, t, lamp) {
     lamp = lamp == null ? 1 : lamp;
-    rect(x, y - 9, 22, 2, '#7a5430'); rect(x + 1, y - 7, 2, 7, '#5a3a20'); rect(x + 19, y - 7, 2, 7, '#5a3a20');
-    rect(x + 4, y - 11, 8, 2, '#e8dcb0'); rect(x + 8, y - 11, 1, 2, '#a09070');
-    rect(x + 16, y - 20, 1, 11, '#3a3a3a'); rect(x + 13, y - 21, 5, 2, '#5a6a5a');
-    if (lamp <= 0) return;
-    rect(x + 14, y - 19, 3, 1, '#fff0b0');
-    S.ctx.save(); S.ctx.globalAlpha = (0.12 + Math.sin(t / 500) * 0.02) * lamp; S.ctx.fillStyle = '#ffe8a0';
-    S.ctx.beginPath(); S.ctx.moveTo(x + 13, y - 19); S.ctx.lineTo(x + 18, y - 19); S.ctx.lineTo(x + 24, y - 8); S.ctx.lineTo(x + 2, y - 8); S.ctx.fill(); S.ctx.restore();
+    foot(x, y, 28);
+    box(x + 2, y - 8, 3, 8, '#4a3018');
+    box(x + 23, y - 8, 3, 8, '#4a3018');
+    lift(x, y - 11, 28, 4, '#8a5a30', '#2a1810', '#c89858');
+    box(x + 1, y - 8, 26, 1, '#5a3820');
+    // 书本
+    lift(x + 4, y - 14, 10, 4, '#e8dcb0', '#4a3a28', '#fff8e0');
+    rect(x + 9, y - 13, 1, 3, '#a09070');
+    rect(x + 5, y - 13, 3, 1, '#8a3030');
+    // 台灯
+    box(x + 18, y - 24, 3, 13, '#3a3a40');
+    lift(x + 15, y - 27, 9, 4, '#5a6a5a', '#1a2018', '#9aaab0');
+    if (lamp > 0) {
+      rect(x + 16, y - 24, 7, 1, '#fff0b0');
+      S.ctx.save();
+      S.ctx.globalAlpha = (0.12 + Math.sin(t / 500) * 0.02) * lamp;
+      S.ctx.fillStyle = '#ffe8a0';
+      S.ctx.beginPath();
+      S.ctx.moveTo(x + 16, y - 23); S.ctx.lineTo(x + 22, y - 23);
+      S.ctx.lineTo(x + 28, y - 8); S.ctx.lineTo(x + 2, y - 8);
+      S.ctx.fill(); S.ctx.restore();
+    }
+  }
+  function bedSprite(x, y, wide) {
+    const w = wide ? 40 : 30;
+    foot(x, y, w);
+    box(x + 1, y - 4, 3, 4, '#3a2a1c');
+    box(x + w - 4, y - 4, 3, 4, '#3a2a1c');
+    lift(x, y - 7, w, 5, '#4a3424', '#1a120c', '#6a5040');
+    const half = Math.floor((w - 4) / 2);
+    lift(x + 2, y - 11, half, 5, '#7a6a58', '#2a2218', '#b0a090');
+    lift(x + 2 + half, y - 11, half, 5, '#6a5a48', '#2a2218', '#a09080');
+    lift(x + 3, y - 14, 10, 4, '#d0c0a0', '#5a4a38', '#f0e8d0');
+    if (wide) box(x + w - 8, y - 13, 5, 3, '#5a4a38');
+  }
+  function cabinetSprite(x, y, foodN) {
+    foot(x, y, 20);
+    lift(x, y - 22, 20, 22, '#5a4430', '#1a120c', '#8a6a48');
+    box(x + 2, y - 20, 16, 8, '#2a2018');
+    box(x + 2, y - 11, 16, 9, '#322418');
+    rect(x + 2, y - 12, 16, 1, '#4a3828');
+    rect(x + 9, y - 17, 2, 2, '#c0a060');
+    rect(x + 9, y - 7, 2, 2, '#c0a060');
+    const n = Math.min(4, foodN || 0);
+    for (let i = 0; i < n; i++) {
+      const px = x + 4 + (i % 2) * 7, py = y - 19 + Math.floor(i / 2) * 5;
+      lift(px, py, 6, 4, i % 2 ? '#c4a060' : '#8aaa58', '#2a2010', i % 2 ? '#e8c880' : '#b0d070');
+    }
+  }
+  function workbenchSprite(x, y) {
+    foot(x, y, 28);
+    box(x + 2, y - 10, 4, 10, '#3a2a1c');
+    box(x + 22, y - 10, 4, 10, '#3a2a1c');
+    lift(x, y - 13, 28, 5, '#6a4a30', '#1a1008', '#a07848');
+    // 台面上的零件与锤子
+    lift(x + 6, y - 18, 12, 6, '#6a7078', '#1a1c20', '#a8b0b8');
+    rect(x + 8, y - 16, 3, 2, '#8a9098');
+    rect(x + 14, y - 17, 2, 4, '#5a4030');
+    box(x + 20, y - 17, 5, 3, '#4a5058');
+  }
+  function bucketSprite(x, y, water) {
+    foot(x, y, 14);
+    lift(x, y - 12, 14, 12, '#3a4e58', '#0e1418', '#7a9aa8');
+    box(x + 1, y - 14, 12, 3, '#2a3a44');
+    rect(x + 4, y - 15, 6, 2, '#5a6a74');
+    if (water <= 0) box(x + 2, y - 10, 10, 8, '#101418');
+    else {
+      const wh = water >= 2 ? 7 : 3;
+      box(x + 2, y - 2 - wh, 10, wh, water >= 2 ? '#3a88b0' : '#2a5a72');
+      rect(x + 2, y - 2 - wh, 10, 1, '#a0d8f0');
+    }
+  }
+  function radioSprite(x, y, on) {
+    lift(x, y, 16, 10, on ? '#3a4048' : '#2a2824', '#0a0c0e', on ? '#7a848c' : '#4a4840');
+    box(x + 6, y - 8, 3, 8, on ? '#8a9098' : '#4a4840');
+    rect(x + 5, y - 9, 5, 2, on ? '#b0b8c0' : '#5a5850');
+    box(x + 2, y + 3, 4, 3, on ? '#6a9a58' : '#2a2820');
+    box(x + 10, y + 2, 4, 4, '#121416');
+    if (on) rect(x + 3, y + 4, 2, 1, '#b0e080');
+  }
+  function clinicSprite(x, y, ready) {
+    lift(x, y, 18, 12, ready ? '#e0e0e8' : '#4a4038', '#121014', ready ? '#ffffff' : '#7a6a58');
+    box(x + 1, y + 1, 16, 3, ready ? '#f4f4f8' : '#5a4a40');
+    rect(x + 8, y + 4, 2, 6, '#c03030');
+    rect(x + 5, y + 6, 8, 2, '#c03030');
+    if (!ready) rect(x + 2, y + 9, 6, 1, '#2a2018');
+  }
+  function gardenBox(x, y, lv, t) {
+    lift(x, y, 22, 10, '#5a4030', '#1a120c', '#8a6848');
+    box(x + 2, y + 2, 18, 6, '#2a2010');
+    if (lv) garden(x + 3, y + 3, lv, t);
+    else {
+      rect(x + 5, y + 3, 2, 4, '#4a6030');
+      rect(x + 10, y + 2, 2, 5, '#3a5028');
+      rect(x + 15, y + 4, 2, 3, '#4a6030');
+    }
+  }
+  function fuelPileSprite(x, y, n) {
+    if (n <= 0) {
+      lift(x, y - 4, 14, 4, '#3a2a18', '#120e0a', '#5a4030');
+      return;
+    }
+    for (let i = 0; i < n; i++) {
+      lift(x + (i % 2), y - 4 - i * 4, 14 - (i % 2) * 2, 4, i % 2 ? '#6a4a28' : '#5a3a20', '#1a1008', '#8a6a40');
+    }
+  }
+  function scrapPileSprite(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      lift(x + i * 7, y - 5, 6, 5, i % 2 ? '#6a7068' : '#5a6058', '#121410', '#9aa098');
+    }
+  }
+  function crateSprite(x, y) {
+    foot(x, y, 14);
+    lift(x, y - 10, 14, 10, '#6a5038', '#1a120c', '#9a7850');
+    rect(x + 1, y - 5, 12, 1, '#3a2a18');
+    rect(x + 6, y - 9, 1, 8, '#3a2a18');
   }
   function wallSprite(x, y, lv, hpPct) {
     const hgt = [12, 18, 24, 30][lv] || 12;
@@ -490,6 +824,69 @@
     }
     if (hpPct != null && hpPct < 0.5) { rect(x + 3, y - hgt + 4, 1, 4, '#1a1a1a'); rect(x + 4, y - hgt + 8, 1, 3, '#1a1a1a'); if (hpPct <= 0) rect(x, y - 4, 13, 4, '#3a3030'); }
     return hgt;
+  }
+  // 旧料拼成的厚路障。血量掉了缺的是上沿的板，柱、铁皮和沙袋还撑着。
+  function campWall(hpPct, lv, t) {
+    const kick = S.wallKick && t - S.wallKick < 180;
+    const x = IN_W - 12 + (kick ? 1 : 0);
+    const top = FLOOR_Y + 2;
+    const bot = H - 2;
+    const solid = Math.max(0, Math.min(1, hpPct == null ? 1 : hpPct));
+    const h = bot - top;
+    const woods = ['#5a3c24', '#6a4a2c', '#3e2c1c', '#7a5840', '#4a3420', '#2e2418'];
+    rect(x, top, 4, h, '#3a2a1c');
+    rect(x + 1, top, 1, h, '#6a5040');
+    rect(x + 18, top, 4, h, '#24180f');
+    rect(x + 18, top, 1, h, '#4a3424');
+    rect(x - 7, top + 24, 3, h - 32, '#3a2a18');
+    rect(x - 8, bot - 7, 10, 4, '#4a3420');
+    const rows = 12;
+    const lost = solid >= 1 ? 0 : Math.min(rows - 4, Math.round((1 - solid) * (rows - 2)));
+    for (let i = 0; i < rows; i++) {
+      const y = top + Math.round(i * (h / rows));
+      const bh = Math.ceil(h / rows) + 1;
+      const wood = woods[i % woods.length];
+      const slip = (i % 5) - 2;
+      if (i < lost) {
+        rect(x + 3, y + 1, 5, Math.max(2, bh - 2), wood);
+        rect(x + 4, y + 2, 1, 1, '#c8b090');
+        continue;
+      }
+      const len = 20 + (i % 3);
+      rect(x + slip, y, len, bh, wood);
+      rect(x + slip, y, len, 1, '#1a120c');
+      rect(x + 3, y + 2, 1, 1, '#c8b090');
+      rect(x + 15 + (i % 2), y + 1, 1, 1, '#a09070');
+      if (i % 4 === 2) rect(x + 8, y + 2, 3, 1, '#2a1c12');
+    }
+    const plateY = top + Math.round(h * 0.42);
+    rect(x - 2, plateY, 26, 18, '#3a4044');
+    rect(x - 2, plateY, 26, 2, '#7a848c');
+    rect(x - 2, plateY + 8, 26, 1, '#23282c');
+    rect(x - 2, plateY + 16, 26, 2, '#5a646c');
+    rect(x + 4, plateY + 5, 2, 2, '#121416');
+    rect(x + 16, plateY + 11, 2, 2, '#121416');
+    rect(x + 9, plateY + 3, 5, 3, '#6a4030');
+    rect(x + 2, plateY + 12, 4, 2, '#5a3424');
+    if (lv >= 2) {
+      rect(x - 1, top + 8, 24, 10, '#4a5458');
+      rect(x - 1, top + 8, 24, 1, '#9aa4a8');
+      rect(x + 6, top + 12, 2, 2, '#1c2226');
+      rect(x + 8, top + 10, 4, 2, '#6a4030');
+    }
+    rect(x + 1, top - 1, 20, 1, '#5a5850');
+    rect(x + 5, top, 1, 3, '#5a5850');
+    rect(x + 11, top + 1, 1, 2, '#5a5850');
+    rect(x + 16, top, 1, 2, '#5a5850');
+    if (lv >= 3 && solid > 0.4) {
+      for (let i = 0; i < 4; i++) rect(x + 3 + i * 5, top - 4, 1, 4, '#b0b4b0');
+    }
+    rect(x + 20, bot - 26, 16, 8, '#5a4a38');
+    rect(x + 22, bot - 19, 16, 8, '#6a5842');
+    rect(x + 19, bot - 12, 18, 8, '#7a684c');
+    rect(x + 21, bot - 25, 13, 1, '#8a7858');
+    rect(x + 23, bot - 18, 13, 1, '#8a7858');
+    rect(x + 20, bot - 11, 15, 1, '#8a7858');
   }
   function tower(x, y, lv, t) {
     const h = 30 + lv * 8;
@@ -521,6 +918,13 @@
   function spr(s, x, y, o) {
     o = o || {};
     const c = S.ctx, sc = o.scale || 1;
+    if (!o.noshadow && !o.rot) {
+      c.save();
+      c.globalAlpha = 0.45;
+      c.fillStyle = '#050403';
+      c.fillRect(Math.round(x) - 6, Math.round(y) - 1, 12, 2);
+      c.restore();
+    }
     c.save();
     c.globalAlpha = o.alpha == null ? 1 : o.alpha;
     c.translate(Math.round(x), Math.round(y));
@@ -573,270 +977,682 @@
     if (z.x < minX) { z.x = minX; z.dir = press ? 0 : 1; if (press) { z.state = 'pause'; z.pose = U.chance(0.5) ? 'attack' : 'idle'; z.until = t + U.ri(400, 1200); } }
     if (z.x > 338) { z.x = 338; z.dir = -1; z.tx = U.ri(minX + 10, 300); }
   }
+  // 从街右边走进来，贴到墙/门再撞，撞完沿原路离开。
+  function streetZombie(z, t, minX) {
+    const spd = Math.max(0.045, (z.spd || 0.1) * 0.38);
+    if (z.lane == null) z.lane = z.y;
+    if (Math.abs(z.y - z.lane) > 0.3) z.y += Math.sign(z.lane - z.y) * 0.03;
+    if (z.street === 'bump') {
+      z.dir = -1;
+      if (z.x > minX + 0.5) {
+        z.pose = 'walk';
+        z.x = Math.max(minX, z.x - spd * 1.55);
+        return;
+      }
+      z.x = minX;
+      z.pose = 'attack';
+      if (!z.hitAt || t - z.hitAt > 520) {
+        z.hitAt = t;
+        z.hits = (z.hits || 0) + 1;
+        S.wallKick = t;
+        S.shake = Math.max(S.shake || 0, 1.8);
+        if (!S.scareBeat || t - S.scareBeat > 9000) {
+          S.scareBeat = t;
+          S.startleUntil = t + 700;
+          if (G.SFX) G.SFX.play('thud');
+        }
+        for (let n = 0; n < 3; n++) S.parts.push({ x: IN_W - 1, y: 112 + n * 10, vx: U.rnd(-0.05, 0.01), vy: U.rnd(-0.04, 0.02), life: 420, max: 420, col: '#6a5030' });
+      }
+      if ((z.hits || 0) >= 3 || t > (z.until || 0)) z.street = 'leave';
+      return;
+    }
+    if (z.street === 'leave') {
+      z.pose = 'walk'; z.dir = 1;
+      z.x += spd;
+      if (z.x > 310) z.gone = true;
+      return;
+    }
+    if (z.street === 'watch') {
+      z.pose = 'idle'; z.dir = -1;
+      if (t > (z.until || 0)) {
+        if (z.bump && !z.bumped) {
+          z.bumped = 1; z.street = 'bump'; z.hits = 0; z.until = t + 2200;
+        }
+        else z.street = 'leave';
+      }
+      return;
+    }
+    z.pose = 'walk'; z.dir = -1;
+    // 先走到墙外一两步，再决定要不要贴上去撞门
+    const stop = minX + 6;
+    if (z.x > stop + 1) z.x -= spd;
+    else {
+      z.x = stop;
+      z.street = 'watch';
+      z.pose = 'idle';
+      z.until = t + U.ri(1800, 4200);
+    }
+  }
+  function livingThreat(run, mood) {
+    if (mood === 'alarm') return 1;
+    if (!run) return 0.15;
+    let v = 0.1;
+    const max = G.Run.wallMax ? G.Run.wallMax() : 1;
+    const hp = max ? (run.wallHp || 0) / max : 1;
+    if (hp < 0.85) v += (0.85 - hp) * 0.8;
+    if ((run.fuel || 0) <= 0) v += 0.2;
+    v += Math.min(0.3, (S.pressure || 0) * 0.45);
+    if (S.mode === 'focus') v += 0.1 + focusPct() * 0.22;
+    return Math.max(0, Math.min(1, v));
+  }
   const FOLK_LOOKS = [
     { skin: '#e8c0a0', hair: '#4a3020', cloth: '#5a6a48', pants: '#3a3a32' },
     { skin: '#d8a888', hair: '#2a2a2a', cloth: '#6a4a3a', pants: '#2a3038' },
     { skin: '#c89878', hair: '#c0a060', cloth: '#3a4a6a', pants: '#2a2a28' },
     { skin: '#e0b090', hair: '#6a3030', cloth: '#4a5a3a', pants: '#3a3028' },
   ];
-  const FOLK_SPOTS = [
-    { x: 26, y: GY + 8, pose: 'read' }, { x: 72, y: GY + 14, pose: 'work' },
-    { x: 104, y: GY + 16, pose: 'idle' }, { x: 148, y: GY + 10, pose: 'sip' },
-    { x: 186, y: GY + 14, pose: 'work' }, { x: 40, y: GY + 18, pose: 'idle' },
+  // 屋子中间是空的。人在这块地板上走，不挤在一条线上。
+  const ROOM_SPOTS = [
+    { x: 112, y: 140, pose: 'read' }, { x: 100, y: 156, pose: 'idle' },
+    { x: 48, y: 120, pose: 'idle' }, { x: 132, y: 152, pose: 'sip' },
   ];
   function ensureFolk(n) {
     if (!S.folk) S.folk = [];
     while (S.folk.length < n) {
-      const i = S.folk.length, spot = FOLK_SPOTS[i % FOLK_SPOTS.length];
-      S.folk.push({ look: FOLK_LOOKS[i % FOLK_LOOKS.length], x: spot.x, y: spot.y, tx: spot.x, ty: spot.y, pose: spot.pose, flip: false, spd: 0.1 + U.rnd(0, 0.22), anim: U.ri(200, 520), ph: Math.random() * 5, state: 'stay', until: U.ri(400, 3000) });
+      const i = S.folk.length, spot = ROOM_SPOTS[i % ROOM_SPOTS.length];
+      S.folk.push({ look: FOLK_LOOKS[i % FOLK_LOOKS.length], x: spot.x, y: spot.y, tx: spot.x, ty: spot.y, pose: spot.pose, flip: false, spd: 0.12 + U.rnd(0, 0.28), anim: U.ri(200, 520), ph: Math.random() * 5, state: 'stay', until: U.ri(400, 2400) });
     }
     if (S.folk.length > n) S.folk.length = n;
   }
-  function stepFolk(p, t) {
+  const STAND = {
+    desk: { x: 68, y: 118, pose: 'study' },
+    crates: { x: 92, y: 148, pose: 'work' },
+    bucket: { x: 16, y: 132, pose: 'sip' },
+    filter: { x: 42, y: 132, pose: 'sip' },
+    tools: { x: 136, y: 146, pose: 'work' },
+    stove: { x: 126, y: 118, pose: 'work' },
+    fire: { x: 126, y: 118, pose: 'work' },
+    fuelpile: { x: 144, y: 124, pose: 'work' },
+    bed: { x: 22, y: 116, pose: 'idle' },
+    tent: { x: 22, y: 116, pose: 'idle' },
+    door: { x: 168, y: 120, pose: 'idle' },
+    wall: { x: 170, y: 142, pose: 'work' },
+    shelf: { x: 48, y: 110, pose: 'read' },
+    garden: { x: 78, y: 64, pose: 'work' },
+    clinic: { x: 18, y: 64, pose: 'sip' },
+    sparks: { x: 162, y: 148, pose: 'read' },
+  };
+  const DUTY_LOOP = {
+    study: ['study', 'write', 'think', 'flip'],
+    read: ['read', 'think', 'flip', 'read'],
+    work: ['work', 'work', 'stretch', 'idle'],
+    sip: ['sip', 'idle', 'sip', 'stretch'],
+  };
+  function dutyLoopPose(base, t, ph) {
+    const arr = DUTY_LOOP[base];
+    if (!arr) return base || 'idle';
+    return arr[Math.floor((t + (ph || 0) * 180) / 700) % arr.length];
+  }
+  function standFor(choreId) {
+    if (!G.D || !G.D.CATALOG) return null;
+    let hot = null;
+    const chore = G.D.CATALOG.find(a => a.kind === 'chore' && a.id === choreId);
+    if (chore) hot = chore.hot;
+    else if (String(choreId).indexOf('tech:') === 0) {
+      const tech = G.D.CATALOG.find(a => a.kind === 'tech' && ('tech:' + a.id) === choreId);
+      if (tech) hot = tech.hot;
+    }
+    return STAND[hot] || null;
+  }
+  function syncDuties() {
+    const run = G.S.run;
+    const crewAll = [];
+    if (S.hero) crewAll.push(S.hero);
+    Object.keys(S.walkers || {}).forEach(k => crewAll.push(S.walkers[k]));
+    (S.folk || []).forEach(p => crewAll.push(p));
+    if (!(run && run.phase === 'resting')) crewAll.forEach(p => { if (p.duty === 'rest') p.duty = null; });
+    if (run && run.phase === 'resting') {
+      const seats = [{ x: 40, y: 132, pose: 'doze' }, { x: 86, y: 150, pose: 'doze' }, { x: 128, y: 136, pose: 'idle' }, { x: 156, y: 154, pose: 'doze' }];
+      crewAll.forEach((p, i) => {
+        const s = seats[i % seats.length];
+        p.duty = 'rest'; p.tx = s.x; p.ty = s.y; p.dutyPose = s.pose || 'doze';
+        p.dutyUntil = (S.t || 0) + 999999;
+      });
+      return;
+    }
+    const focusing = S.mode === 'focus';
+    const chores = (focusing && G.S.timer && G.S.timer.chores) || [];
+    const posts = chores.map(standFor).filter(Boolean);
+    const crew = [];
+    if (focusing && S.hero) crew.push(S.hero);
+    Object.keys(S.walkers || {}).forEach(k => crew.push(S.walkers[k]));
+    (S.folk || []).forEach(p => crew.push(p));
+    const used = new Set();
+    posts.forEach(st => {
+      const p = crew.find(x => !used.has(x));
+      if (!p) return;
+      used.add(p);
+      p.duty = 'job'; p.tx = st.x; p.ty = st.y; p.dutyPose = st.pose;
+      p.dutyUntil = (S.t || 0) + 999999;
+    });
+    crew.forEach(p => { if (!used.has(p) && p.duty === 'job') p.duty = null; });
+  }
+  function sendHero(standId) {
+    if (!S.hero || !STAND[standId]) return;
+    const s = STAND[standId];
+    if (S.mode === 'focus') {
+      S.hero.duty = 'job';
+      S.hero.tx = s.x; S.hero.ty = s.y; S.hero.dutyPose = s.pose;
+      S.hero.dutyUntil = (S.t || 0) + 999999;
+      return;
+    }
+    S.hero.duty = standId;
+    S.hero.tx = s.x; S.hero.ty = s.y; S.hero.dutyPose = s.pose;
+    S.hero.dutyUntil = (S.t || 0) + 3600;
+  }
+  function closeMenu() {
+    const el = document.getElementById('propMenu');
+    if (el) el.classList.add('hidden');
+  }
+  function openMenu(title, rows, ev) {
+    if (!rows || !rows.length) return;
+    let el = document.getElementById('propMenu');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'propMenu';
+      el.className = 'prop-menu';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<div class="pm-title">' + title + '</div>' + rows.map((row, i) => '<button type="button" data-i="' + i + '">' + row.t + '</button>').join('');
+    el.classList.remove('hidden');
+    const x = Math.max(8, Math.min(window.innerWidth - 188, (ev && ev.clientX) || 24));
+    const y = Math.max(8, Math.min(window.innerHeight - 40 - rows.length * 32, (ev && ev.clientY) || 24));
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.onclick = e2 => {
+      const b = e2.target.closest('button');
+      if (!b) return;
+      const row = rows[Number(b.dataset.i)];
+      closeMenu();
+      if (row && row.go) row.go();
+    };
+  }
+  document.addEventListener('pointerdown', e => {
+    const el = document.getElementById('propMenu');
+    if (!el || el.classList.contains('hidden')) return;
+    if (!el.contains(e.target)) closeMenu();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+  function roomWalk(p, t, spots) {
+    if (p.duty) {
+      const dx = p.tx - p.x, dy = p.ty - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (dist > 2) {
+        p.state = 'walk'; p.pose = 'walk'; p.flip = dx < -0.4;
+        const step = Math.min(dist, (p.spd || 0.2) * (p.duty === 'post' ? 0.42 : 1.15));
+        p.x += dx / dist * step; p.y += dy / dist * step;
+      } else {
+        p.x = p.tx; p.y = p.ty; p.state = 'stay';
+        if (p.duty === 'job' || p.duty === 'rest') p.pose = dutyLoopPose(p.dutyPose || 'work', t, p.ph || 0);
+        else p.pose = p.dutyPose || 'work';
+        if (p.duty !== 'job' && p.duty !== 'rest' && t > (p.dutyUntil || 0)) p.duty = null;
+      }
+      return;
+    }
     if (t >= p.until) {
       if (p.state === 'walk') {
-        const spot = U.pick(FOLK_SPOTS);
-        p.tx = spot.x + U.ri(-3, 3); p.ty = spot.y; p.pose = spot.pose; p.state = 'stay'; p.until = t + U.ri(2200, 7000);
+        const spot = spots[(p.spotI || 0) % spots.length];
+        p.pose = spot.pose; p.state = 'stay'; p.until = t + U.ri(1400, 4600);
       } else {
-        const spot = U.pick(FOLK_SPOTS);
-        if (Math.abs(spot.x - p.x) < 8) { p.until = t + U.ri(800, 2000); return; }
-        p.tx = spot.x; p.ty = spot.y; p.state = 'walk'; p.pose = 'walk'; p.until = t + 8000;
+        const spot = U.pick(spots);
+        if (Math.hypot(spot.x - p.x, spot.y - p.y) < 12) { p.until = t + U.ri(500, 1400); return; }
+        p.tx = Math.max(36, Math.min(172, spot.x + U.ri(-6, 6)));
+        p.ty = Math.max(102, Math.min(160, spot.y + U.ri(-4, 4)));
+        p.state = 'walk'; p.pose = 'walk'; p.until = t + 9000;
       }
     }
     if (p.state === 'walk') {
-      const dx = p.tx - p.x;
+      const dx = p.tx - p.x, dy = p.ty - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const step = Math.min(dist, p.spd * (0.65 + 0.35 * Math.abs(Math.sin(t / p.anim + p.ph))));
       p.flip = dx < 0;
-      const step = Math.min(Math.abs(dx), p.spd * (0.7 + 0.3 * Math.abs(Math.sin(t / p.anim + p.ph))));
-      p.x += Math.sign(dx) * step;
-      if (Math.abs(p.tx - p.x) < 1) { p.x = p.tx; p.state = 'stay'; p.until = t + U.ri(1800, 6400); }
+      p.x += dx / dist * step;
+      p.y += dy / dist * step;
+      if (dist < 1.5) { p.x = p.tx; p.y = p.ty; p.state = 'stay'; p.until = t + U.ri(1200, 4200); }
     }
   }
 
+  // 两层带阁楼。画面只容一截，上下拖才能看全。和一楼后墙同宽。
+  const CAM_TOP = -196;
+  const FLOOR2 = 12;
+  const ATTIC = -68;
+  const WALL_TOP = 16;
+  const FLOOR_Y = 72;
+  const IN_W = 198;
+  function dollhouse(t) {
+    const tech = id => G.Run.hasTech && G.Run.hasTech(id);
+    const sc = shelterScene();
+    const school = sc === 'school', factory = sc === 'factory';
+    const L = 0, Rw = IN_W;
+    const skyCut = school ? '#0c1820' : factory ? '#120e0a' : '#0a1018';
+    rect(-4, CAM_TOP - 8, IN_W + 8, -CAM_TOP + 20, skyCut);
+    for (let i = 0; i < 28; i++) {
+      const sx = (i * 47) % (W - 4), sy = CAM_TOP + 8 + (i * 23) % 90;
+      if ((i + Math.floor(t / 700)) % 4 !== 0) rect(sx, sy, 1, 1, i % 3 ? '#8a9a90' : '#f0f0d0');
+    }
+    // 屋顶：学校平顶旗杆、工厂锯齿铁皮、大楼破瓦
+    if (school) {
+      rect(0, -168, Rw, 10, '#3a4038');
+      rect(0, -170, Rw, 3, '#5a4840');
+      rect(8, -178, 3, 12, '#8a8a80');
+      rect(11, -176, 14, 8, '#3a5088');
+      rect(0, -158, Rw, 8, '#2a342c');
+    } else if (factory) {
+      [[0, 40], [36, 40], [72, 40], [108, 40], [144, 40]].forEach(([sx, sw], i) => {
+        rect(sx, -170 + (i % 2) * 6, sw, 8, i % 2 ? '#4a3a30' : '#3a2e28');
+        rect(sx, -162 + (i % 2) * 6, sw, 3, '#6a4a30');
+      });
+      rect(170, -190, 10, 40, '#2e2a26');
+      rect(168, -194, 14, 5, '#4a4440');
+    } else {
+      [[0, -158, 50, 5, '#3a3026'], [18, -162, 46, 5, '#2c241c'], [36, -166, 42, 5, '#3e3428'], [54, -170, 38, 5, '#322820'], [70, -174, 34, 5, '#4a3c30'], [86, -178, 24, 4, '#5a4838'], [108, -174, 26, 5, '#3a342c'], [122, -170, 28, 5, '#2e2822'], [138, -166, 30, 5, '#342c24'], [154, -162, 28, 5, '#2a241e'], [170, -158, 28, 5, '#322820']].forEach(b => rect(b[0], b[1], b[2], b[3], b[4]));
+      rect(116, -172, 20, 12, '#0a1018');
+      rect(132, -170, 28, 6, '#3a403c');
+      rect(136, -169, 10, 1, '#6a4030');
+      rect(148, -168, 6, 1, '#4a3830');
+      rect(8, -160, 34, 7, '#243038');
+      rect(16, -159, 10, 4, '#0a1018');
+      rect(10, -156, 2, 2, '#6a6860');
+      rect(36, -158, 2, 2, '#6a6860');
+      rect(92, -176, 6, 2, '#1a1612');
+      rect(84, -178, 2, 26, '#241c14');
+      rect(24, -158, 2, 10, '#241c16');
+    }
+    const shell = school ? '#1a2420' : factory ? '#1a1410' : '#141816';
+    rect(L, -150, Rw, ATTIC + 150, shell);
+    rect(0, -152, 64, 3, school ? '#3a4a38' : factory ? '#4a3020' : '#241c16');
+    rect(86, -149, 36, 2, '#1c1814');
+    rect(140, -152, 58, 3, school ? '#3a4a38' : factory ? '#4a3020' : '#241c16');
+    rect(0, ATTIC, 64, 3, school ? '#4a5a40' : factory ? '#5a4030' : '#3a3228');
+    rect(74, ATTIC + 2, 36, 2, '#2a241c');
+    rect(118, ATTIC, 80, 3, school ? '#4a5a40' : factory ? '#5a4030' : '#342c24');
+    rect(64, ATTIC, 10, 4, '#0e1210');
+    rect(86, -150, 2, 22, '#241c14');
+    rect(190, -150, 3, 18, factory ? '#4a3a30' : '#3a3028');
+    rect(8, -150, 6, 10, school ? '#2a4038' : '#243038');
+    rect(L + 10, -136, 26, 16, tech('boards') ? '#3a2a18' : (school ? '#183028' : factory ? '#1a1008' : '#102028'));
+    if (tech('boards')) { for (let k = 0; k < 4; k++) rect(L + 12 + k * 6, -134, 4, 12, '#4a3820'); }
+    else { rect(L + 22, -136, 1, 16, '#2a3438'); rect(L + 10, -128, 26, 1, '#2a3438'); }
+    rect(128, -140, 40, 22, tech('watch') ? '#163040' : (factory ? '#181410' : '#101418'));
+    rect(147, -140, 1, 22, '#2a3438'); rect(128, -129, 40, 1, '#2a3438');
+    if (tech('watch')) { rect(136, -136, 6, 4, '#c0d8e8'); rect(156, -134, 4, 3, '#e8b860'); }
+    if (tech('shelf')) {
+      lift(40, ATTIC - 30, 30, 30, '#4a3420', '#1a120c', '#7a5a38');
+      for (let i = 0; i < 6; i++) lift(43 + (i % 3) * 8, ATTIC - 27 + Math.floor(i / 3) * 12, 7, 10, ['#8a3030', '#2a4a6a', '#6a5a30'][i % 3], '#101008', '#c0a060');
+    } else {
+      lift(44, ATTIC - 8, 18, 5, school ? '#3a4a38' : '#2a2824', '#0e0c0a', '#4a4840');
+    }
+    // 二楼墙色随场景
+    rect(L, ATTIC + 4, Rw, FLOOR2 - ATTIC - 4, school ? '#1e2a22' : factory ? '#1c1612' : '#121614');
+    if (school) {
+      rect(36, -52, 40, 18, '#243830');
+      for (let i = 0; i < 3; i++) rect(40 + i * 10, -46, 7, 1, '#4a6a58');
+    } else if (factory) {
+      rect(30, -54, 50, 3, '#6a5a48');
+      rect(40, -54, 3, 20, '#5a4a3a');
+      rect(70, -54, 3, 16, '#5a4a3a');
+    } else {
+      rect(40, -48, 28, 14, '#2a2420');
+      rect(42, -46, 24, 2, '#1a1614');
+      rect(44, -42, 20, 1, '#1a1614');
+    }
+    rect(L, FLOOR2, 78, 3, school ? '#4a5a40' : factory ? '#4a3a28' : '#3e3428');
+    rect(86, FLOOR2 + 1, 48, 2, '#2a241c');
+    rect(142, FLOOR2, 56, 3, school ? '#4a5a40' : factory ? '#4a3a28' : '#3a3228');
+    rect(78, FLOOR2 - 2, 8, 3, '#241c16');
+    rect(18, ATTIC + 18, 22, 14, tech('boards') ? '#3a2a18' : (school ? '#183028' : '#102028'));
+    rect(150, ATTIC + 18, 22, 14, tech('boards') ? '#3a2a18' : (factory ? '#1a1008' : '#102028'));
+    if (tech('bunk')) {
+      bedSprite(14, FLOOR2, true);
+      box(14, FLOOR2 - 30, 3, 24, '#5a4030');
+      box(50, FLOOR2 - 30, 3, 24, '#5a4030');
+      text('z', 34, FLOOR2 - 34, '#c0d0e0');
+    } else {
+      bedSprite(16, FLOOR2, false);
+    }
+    {
+      const locked = tech('cabinet') ? Math.min(4, Math.floor(((G.S.run && G.S.run.food) || 0) / 3)) : 0;
+      cabinetSprite(112, FLOOR2, locked);
+    }
+    lift(78, FLOOR2 - 8, 12, 4, '#5a4030', '#1a120c', '#8a6848');
+    box(80, FLOOR2 - 14, 2, 6, '#3a2a1c');
+    box(86, FLOOR2 - 14, 2, 6, '#3a2a1c');
+    if (school) {
+      // 二楼课桌排
+      lift(94, ATTIC + 30, 14, 6, '#6a5a40', '#1a140c', '#9a8060');
+      box(96, ATTIC + 36, 2, 6, '#3a2a1c');
+      box(104, ATTIC + 36, 2, 6, '#3a2a1c');
+    } else if (factory) {
+      lift(94, ATTIC + 28, 12, 8, '#4a5058', '#101418', '#7a848c');
+      rect(98, ATTIC + 26, 1, 16, '#5a5a50');
+    } else {
+      lift(94, ATTIC + 28, 10, 10, '#3a4a5a', '#101418', '#6a7a88');
+      rect(98, ATTIC + 26, 1, 14, '#3a3a3a');
+    }
+    box(157, FLOOR2 - 54, 3, 52, factory ? '#4a4038' : '#3a3024');
+    [0, 1, 2, 4, 5, 7].forEach(i => lift(158, FLOOR2 - 3 - i * 8, i === 2 ? 8 : 12, 3, i % 2 ? '#5a4634' : '#3a3024', '#140e0a', '#8a6a48'));
+    rect(0, ATTIC + 8, 3, FLOOR2 - ATTIC - 12, school ? '#2a3a30' : factory ? '#3a2a20' : '#2a2420');
+    rect(IN_W, -150, 3, FLOOR2 + 162, factory ? '#3a3028' : '#2a3330');
+    rect(IN_W - 2, -156, 7, 2, '#3a3028');
+    rect(IN_W + 3, -154, 2, 9, '#2a241c');
+  }
+  function dollhouseHot() {
+    const tech = id => G.Run.hasTech && G.Run.hasTech(id);
+    addHot('bunk', 14, FLOOR2 - 34, 44, 32, tech('bunk') ? '床架 · 每钟回复' : '垫子 · 点亮后每钟回复');
+    addHot('upcabinet', 110, FLOOR2 - 26, 22, 24, tech('cabinet') ? '木柜 · 粮食锁在楼上' : '空柜 · 点亮后少吃一份');
+    addHot('shelf', 38, ATTIC - 32, 32, 32, tech('shelf') ? '书架 · 每钟多一点战力' : '阁楼 · 点亮后多记笔记');
+    addHot('watch', 124, -142, 48, 26, tech('watch') ? '瞭望 · 尸群离门更远' : '阁楼窗 · 点亮后看得更远');
+  }
+
   // ---------- 营地 ----------
+  function roomLight(t, fuelOn, fireX, fireY) {
+    const threat = S.threat || 0;
+    const boost = fireBoost();
+    const c = S.ctx;
+    const fx = fireX == null ? 128 : fireX;
+    const fy = fireY == null ? FLOOR_Y + 30 : fireY;
+    c.save();
+    // 整体压暗减轻；没柴才明显发闷
+    const veil = 0.06 + threat * 0.12 + (fuelOn ? 0 : 0.12) - boost * 0.04;
+    c.fillStyle = 'rgba(4,6,8,' + Math.max(0.03, veil) + ')';
+    c.fillRect(0, WALL_TOP, IN_W, H - WALL_TOP);
+    if (fuelOn) {
+      const rad = 36 + boost * 28;
+      const g = c.createRadialGradient(fx, fy - 8, 2, fx, fy - 4, rad);
+      g.addColorStop(0, 'rgba(255,170,70,' + (0.42 + boost * 0.28) + ')');
+      g.addColorStop(0.35, 'rgba(220,100,30,' + (0.22 + boost * 0.18) + ')');
+      g.addColorStop(1, 'rgba(80,30,16,0)');
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = g;
+      c.fillRect(fx - rad - 4, fy - rad - 12, rad * 2 + 8, rad * 2 + 8);
+      c.globalCompositeOperation = 'source-over';
+    }
+    if (S.mode === 'focus') {
+      // 书桌台灯只作辅光，主光仍在篝火
+      const dx = 72, dy = FLOOR_Y + 22;
+      const g2 = c.createRadialGradient(dx + 18, dy - 20, 1, dx + 14, dy - 8, 22);
+      g2.addColorStop(0, 'rgba(255,220,150,0.22)');
+      g2.addColorStop(1, 'rgba(255,214,140,0)');
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = g2;
+      c.fillRect(dx - 4, dy - 36, 48, 48);
+      c.globalCompositeOperation = 'source-over';
+    }
+    const beat = Math.floor(t / 8000);
+    if (threat > 0.28 && beat !== S.knockBeat && (t % 8000) < 90) {
+      S.knockBeat = beat;
+      S.shake = Math.max(S.shake || 0, 2);
+    }
+    if (threat > 0.28 && (t % 8000) < 420 && !(G.Run.hasTech && G.Run.hasTech('boards'))) {
+      c.fillStyle = 'rgba(24,4,4,0.35)';
+      c.fillRect(14, WALL_TOP + 10, 28, 16);
+    }
+    c.restore();
+  }
+  function pinPost(p, post, t) {
+    if (!p || (p.duty && p.duty !== 'post')) return;
+    p.duty = 'post';
+    p.tx = post.x; p.ty = post.y; p.dutyPose = post.pose; p.face = post.face;
+    p.dutyUntil = t + 999999;
+  }
   function campScene(t, mood) {
     const run = G.S.run;
+    S.threat = livingThreat(run, mood);
+    const hop = (S.startleUntil && t < S.startleUntil) ? -3 : 0;
     const b = run ? run.buildings : { tent: 0, wall: 0, garden: 0, tower: 0 };
     const focusing = S.mode === 'focus';
-    const sc = chapScene();
-    sky(t, mood);
+    const sc = shelterScene();
+    S.ctx.save();
+    S.ctx.translate(-(S.camX || 0), -(S.camY || 0));
+    sky(t, mood, true);
     if (focusing) dawn(focusPct());
     backdrop(0, mood);
+    dollhouse(t);
     campShelter(sc, mood, t);
     ground(0, mood);
-    campProps(sc, t);
+    campProps(sc, t, mood);
     clearHotspots();
+    dollhouseHot();
     const list = [];
     const lights = run ? (run.lights || 0) : 0;
     const fuelOn = !run || (run.fuel || 0) > 0;
     const tech = id => G.Run.hasTech && G.Run.hasTech(id);
-    // 窗、柜、书架：屋子里能点的东西
-    addHot('win', 12, HORIZON - 50, 26, 24, tech('boards') ? '封好的窗' : '窗户');
-    addHot('win2', 140, HORIZON - 50, 22, 24, tech('watch') ? '瞭望窗' : '窗户');
-    // 通铺 / 床架 / 否则一张简陋行军床（不再铺一排小帐篷）
-    if (b.bed || tech('bunk')) {
-      list.push({ y: GY + 16, d: () => {
-        rect(12, GY + 14, 40, 5, '#3a2a1c');
-        rect(14, GY + 11, 16, 4, '#6a5a48'); rect(32, GY + 11, 16, 4, '#5a4a38');
-        rect(16, GY + 9, 6, 3, '#c0b090'); rect(34, GY + 9, 6, 3, '#b0a080');
-      } });
-      addHot('bed', 12, GY + 4, 42, 22, tech('bunk') ? '床架' : '通铺');
-    } else {
-      list.push({ y: GY + 12, d: () => {
-        rect(14, GY + 16, 28, 4, '#4a3a28');
-        rect(16, GY + 13, 22, 3, '#6a5a40');
-        rect(18, GY + 11, 8, 2, '#c8b898');
-        rect(14, GY + 8, 2, 12, '#5a4a30'); rect(40, GY + 8, 2, 12, '#5a4a30');
-      } });
-      addHot('tent', 12, GY + 4, 32, 20, '行军床');
-    }
-    // 木柜
-    list.push({ y: GY + 8, d: () => {
-      const on = tech('cabinet');
-      rect(96, GY + 6, 16, 18, on ? '#6a4a28' : '#3a342c');
-      rect(97, GY + 7, 14, 7, on ? '#5a3a20' : '#2a2824');
-      rect(97, GY + 15, 14, 8, on ? '#7a5a30' : '#322e28');
-      rect(102, GY + 10, 2, 2, on ? '#c0a060' : '#5a5048');
-      rect(102, GY + 18, 2, 2, on ? '#c0a060' : '#5a5048');
+    // 一楼：后排床→书桌→炉；左窗下水房；右侧火种/工作台/材料；中间留走路空地
+    const back = FLOOR_Y + 34;
+    const hasStove = !!(b.stove || tech('hearth'));
+    const fireX = hasStove ? 129 : 128;
+    const fireY = back - (hasStove ? 4 : 2);
+    const waterY = FLOOR_Y + 56;
+    const shopY = H - 14;
+    addHot('win', 12, WALL_TOP + 8, 32, 22, tech('boards') ? '封好的窗' : '窗户');
+    addHot('win2', 112, WALL_TOP + 8, 30, 22, tech('watch') ? '瞭望窗' : '窗户');
+    // 通铺改薄垫，少占左下；完整床在二楼
+    list.push({ y: back, d: () => {
+      const w = b.bed ? 36 : 28;
+      foot(8, back, w);
+      lift(8, back - 5, w, 5, '#4a3a2c', '#1a120c', '#6a5648');
+      lift(10, back - 8, w - 4, 4, b.bed ? '#8a7a68' : '#6a5a48', '#2a2218', '#b0a090');
+      lift(12, back - 11, 10, 4, '#d0c0a0', '#5a4a38', '#f0e8d0');
     } });
-    addHot('cabinet', 94, GY + 4, 20, 22, tech('cabinet') ? '木柜' : '空柜子');
-    if (tech('shelf')) {
-      list.push({ y: GY - 8, d: () => {
-        rect(128, HORIZON - 58, 22, 16, '#4a3420');
-        for (let i = 0; i < 3; i++) rect(130, HORIZON - 56 + i * 5, 18, 1, '#3a2a18');
-        const colsB = ['#8a3030', '#2a4a6a', '#6a5a30', '#3a5a3a', '#5a3a2a'];
-        for (let i = 0; i < 8; i++) rect(131 + (i % 4) * 4, HORIZON - 55 + Math.floor(i / 4) * 5, 3, 4, colsB[i % colsB.length]);
-      } });
-      addHot('shelf', 126, HORIZON - 60, 26, 20, '书架');
-    }
+    addHot(b.bed ? 'bed' : 'tent', 6, back - 14, b.bed ? 40 : 32, 16, b.bed ? '通铺' : '行军床');
+    list.push({ y: WALL_TOP + 44, d: () => clinicSprite(12, WALL_TOP + 32, !!b.clinic) });
+    addHot('clinic', 10, WALL_TOP + 28, 22, 16, b.clinic ? '医务室' : '药箱');
+    const gx = 78;
+    list.push({ y: WALL_TOP + 42, d: () => gardenBox(gx, WALL_TOP + 32, b.garden || 0, t) });
+    addHot('garden', gx - 2, WALL_TOP + 28, 26, 18, b.garden ? '菜园' : '窗台菜箱');
+    list.push({ y: WALL_TOP + 26, d: () => radioSprite(172, WALL_TOP + 14, !!b.radio) });
+    addHot('radio', 170, WALL_TOP + 4, 20, 22, b.radio ? '短波电台' : '坏电台');
     if (tech('tools')) {
-      list.push({ y: GY - 6, d: () => {
-        rect(206, HORIZON - 54, 18, 12, '#2a2824');
-        rect(208, HORIZON - 50, 8, 1, '#8a8a90');
-        rect(210, HORIZON - 52, 1, 6, '#6a5a40');
-        rect(216, HORIZON - 48, 5, 2, '#4a4a48');
+      list.push({ y: WALL_TOP + 12, d: () => {
+        lift(146, WALL_TOP + 8, 22, 16, '#2a2824', '#0a0c0e', '#5a5850');
+        rect(149, WALL_TOP + 14, 12, 1, '#8a8a90');
+        rect(152, WALL_TOP + 11, 1, 10, '#6a5a40');
+        rect(158, WALL_TOP + 12, 1, 8, '#8a8a90');
+        rect(162, WALL_TOP + 15, 4, 2, '#4a5058');
       } });
-      addHot('tools', 204, HORIZON - 56, 22, 16, '工具墙');
+      addHot('tools', 144, WALL_TOP + 6, 26, 20, '工具墙');
     }
-    if (b.garden) {
-      list.push({ y: GY + 22, d: () => garden(8, GY + 22, b.garden, t) });
-      addHot('garden', 6, GY + 12, 8 + b.garden * 10, 16, '菜园');
-    }
-    if (b.filter) {
-      list.push({ y: GY + 18, d: () => filterBarrel(56, GY + 22) });
-      addHot('filter', 54, GY + 8, 14, 18, '雨水收集');
-    }
-    if (b.clinic) {
-      list.push({ y: GY + 10, d: () => clinicKit(74, GY + 18) });
-      addHot('clinic', 72, GY + 6, 18, 16, '医务箱');
-    }
-    // 书桌（非专注时也摆着，可点）
+    const deskX = 58, deskY = back;
     if (!focusing && !(S.ritual && t - S.ritual >= 0)) {
-      list.push({ y: GY + 1, d: () => desk(116, GY + 2, t, lights ? 0.55 : 0.25) });
+      list.push({ y: deskY, d: () => desk(deskX, deskY, t, lights ? 0.55 : 0.25) });
     }
-    addHot('desk', 112, GY - 22, 30, 30, '书桌');
-    // 炉火 / 铁皮炉
-    if (b.stove || tech('hearth')) {
-      list.push({ y: GY + 8, d: () => stoveSprite(158, GY + 10, t, fuelOn || mood === 'alarm') });
-      addHot('stove', 156, GY - 10, 24, 28, tech('hearth') ? '壁炉' : '铁皮炉');
+    addHot('desk', deskX - 2, deskY - 28, 32, 30, '书桌');
+    if (hasStove) {
+      list.push({ y: back, d: () => stoveSprite(118, back, t, fuelOn || mood === 'alarm' || fireBoost() > 0.2) });
+      addHot('stove', 116, back - 24, 26, 26, tech('hearth') ? '壁炉' : '铁皮炉');
     } else {
-      if (fuelOn || mood === 'alarm') list.push({ y: GY + 8, d: () => fire(168, GY + 8, t, mood === 'alarm') });
-      else list.push({ y: GY + 8, d: () => {
-        rect(162, GY + 8, 12, 2, '#5a3a20'); rect(164, GY + 6, 8, 2, '#3a2a18');
-        rect(166, GY + 4, 3, 1, '#2a1a10');
-      } });
-      addHot('fire', 158, GY - 6, 22, 22, '篝火');
+      if (fuelOn || mood === 'alarm' || fireBoost() > 0) list.push({ y: back, d: () => fire(fireX, fireY, t, mood === 'alarm') });
+      else list.push({ y: back, d: () => { foot(119, back, 18); lift(119, back - 4, 18, 4, '#3a2818', '#120e0a', '#5a4030'); box(122, back - 6, 5, 3, '#2a1c10'); box(129, back - 6, 5, 3, '#2a1c10'); } });
+      addHot('fire', 116, back - 18, 26, 22, '篝火');
     }
-    addHot('fuelpile', 146, GY + 14, 22, 12, '柴堆');
-    if (b.radio) {
-      list.push({ y: GY - 4, d: () => { rect(214, GY - 8, 10, 6, '#3a3a40'); rect(216, GY - 14, 1, 6, '#8a8a90'); rect(215, GY - 15, 3, 2, '#c0c0a0'); } });
-      addHot('radio', 212, GY - 18, 14, 20, '短波电台');
-    }
-    if (b.tower) list.push({ y: GY - 2, d: () => tower(248, GY, b.tower, t) });
-    const hp = run ? run.wallHp / G.Run.wallMax() : 1;
-    list.push({ y: GY + 1, d: () => wallSprite(198, GY + 4, Math.max(1, b.wall || 0), hp) });
-    addHot('wall', 194, GY - 28, 22, 40, '围墙');
-    addHot('door', 166, HORIZON - 40, 26, 42, tech('door') ? '铁门' : '门');
-    addHot('cabinet', 46, GY + 6, 20, 20, '火种柜');
-    addHot('crates', 84, GY + 10, 24, 18, '物资箱');
-    list.push({ y: GY + 8, d: () => {
-      rect(248, GY + 4, 22, 7, '#3a3030');
-      rect(252, GY - 1, 12, 6, '#2a2424');
-      rect(278, GY + 6, 7, 9, '#6a3a2a');
-      rect(230, GY + 8, 10, 4, '#4a4a48');
-      rect(300, GY + 2, 3, 16, '#5a5040');
-      rect(296, GY + 1, 11, 2, '#8a3030');
+    addHot('fuelpile', 138, FLOOR_Y + 26, 22, 22, '柴堆');
+    // 水房：一处滤水站，桶与滤桶合成一件，避免左下堆叠
+    list.push({ y: waterY, d: () => {
+      if (b.filter) filterBarrel(12, waterY, true);
+      else bucketSprite(14, waterY, run ? (run.water || 0) : 0);
     } });
-    // 文明火种柜 + 额外应急灯（学得越多营地越亮）
-    list.push({ y: GY + 20, d: () => sparkCabinet(48, GY + 22, (G.S.meta.sparks || []).length) });
-    for (let i = 0; i < Math.min(4, Math.max(0, lights - 1)); i++) {
-      list.push({ y: GY + 6, d: () => {
-        const lx = 90 + i * 18;
-        rect(lx, GY - 16, 1, 10, '#4a4a4a'); rect(lx - 1, GY - 17, 3, 2, lights ? '#ffe070' : '#3a3a3a');
-        if (lights) { S.ctx.save(); S.ctx.globalAlpha = 0.1; S.ctx.fillStyle = '#ffe070'; S.ctx.beginPath(); S.ctx.arc(lx, GY - 16, 8, 0, Math.PI * 2); S.ctx.fill(); S.ctx.restore(); }
+    addHot('bucket', 10, waterY - 20, 22, 24, b.filter ? '雨水过滤' : '水桶');
+    addHot('filter', 10, waterY - 20, 22, 24, b.filter ? '雨水收集' : '空桶架');
+    list.push({ y: shopY - 4, d: () => crateSprite(90, shopY) });
+    addHot('crates', 86, shopY - 18, 24, 20, '物资箱');
+    if (!tech('tools')) {
+      list.push({ y: shopY, d: () => workbenchSprite(122, shopY) });
+      addHot('tools', 120, shopY - 24, 32, 26, '工作台');
+    }
+    list.push({ y: shopY - 2, d: () => sparkCabinet(156, shopY - 2, (G.S.meta.sparks || []).length) });
+    addHot('sparks', 154, shopY - 24, 24, 24, '科技');
+    if (b.tower) list.push({ y: 150, d: () => tower(IN_W + 36, 150, b.tower, t) });
+    else list.push({ y: 150, d: () => { lift(IN_W + 36, 138, 14, 4, '#4a4030', '#14100c', '#7a6a50'); box(IN_W + 41, 140, 4, 16, '#3a3024'); } });
+    addHot('tower', IN_W + 34, 124, 18, 28, b.tower ? '瞭望塔' : '塔基');
+    const hp = run ? run.wallHp / G.Run.wallMax() : 1;
+    list.push({ y: H - 6, d: () => campWall(hp, b.wall || 0, t) });
+    addHot('wall', IN_W - 16, FLOOR_Y, 48, H - FLOOR_Y - 4, '围墙');
+    addHot('door', 166, FLOOR_Y - 36, 26, 36, tech('door') ? '铁门' : '门');
+    if (lights > 1) {
+      list.push({ y: WALL_TOP + 8, d: () => {
+        lift(44, WALL_TOP + 4, 5, 3, lights ? '#ffe070' : '#3a3a3a', '#1a1a14', '#fff8c0');
+        rect(46, WALL_TOP + 7, 1, 8, '#4a4a4a');
       } });
     }
-    // 愧疚时室内略暗
     if (run && (run.guilt || 0) >= 2) {
-      list.push({ y: 999, d: () => { S.ctx.save(); S.ctx.globalAlpha = 0.1 + Math.min(0.12, run.guilt * 0.03); S.ctx.fillStyle = '#0a0610'; S.ctx.fillRect(0, HORIZON - 62, 255, 62 + (H - HORIZON)); S.ctx.restore(); } });
+      list.push({ y: 999, d: () => { S.ctx.save(); S.ctx.globalAlpha = 0.1 + Math.min(0.12, run.guilt * 0.03); S.ctx.fillStyle = '#0a0610'; S.ctx.fillRect(0, WALL_TOP, IN_W, H - WALL_TOP); S.ctx.restore(); } });
     }
 
     const youLook = G.Run.youLook();
     const rit = S.ritual ? t - S.ritual : -1;
+    if (!S.hero) S.hero = { x: 120, y: 136, tx: 120, ty: 136, pose: 'idle', flip: false, spd: 0.14, anim: 380, ph: 1, state: 'stay', until: 0 };
     if (rit >= 0 && !focusing) {
-      // 进入仪式：走到书桌前 → 坐下 → 点灯
       const walk = Math.min(1, rit / 1300);
       const lamp = rit < 2650 ? 0 : Math.min(1, (rit - 2650) / 400);
-      list.push({ y: GY + 1, d: () => desk(116, GY + 2, t, lamp) });
-      if (walk < 1) list.push({ y: GY + 4, d: () => spr(P.char(youLook, 'walk', frame(t, 140, 4)), 140 - 30 * walk, GY + 4 - 2 * walk, { flip: true }) });
-      else list.push({ y: GY, d: () => spr(P.char(youLook, rit < 2200 ? 'stretch' : 'study', 0), 110, GY + 2) });
-      if (rit > 2650 && !S.litOnce) { S.litOnce = true; for (let i = 0; i < 10; i++) S.parts.push({ x: 131 + U.ri(-2, 2), y: GY - 17, vx: U.rnd(-0.06, 0.06), vy: U.rnd(-0.08, -0.02), life: 700, max: 700, col: U.pick(['#fff0b0', '#ffe070']) }); }
+      list.push({ y: deskY, d: () => desk(deskX, deskY, t, lamp) });
+      if (walk < 1) list.push({ y: deskY + 8, d: () => spr(P.char(youLook, 'walk', frame(t, 140, 4)), 130 - 40 * walk, deskY + 16 - 12 * walk, { flip: true }) });
+      else list.push({ y: deskY, d: () => spr(P.char(youLook, rit < 2200 ? 'stretch' : 'study', 0), deskX + 4, deskY) });
+      if (rit > 2650 && !S.litOnce) { S.litOnce = true; for (let i = 0; i < 10; i++) S.parts.push({ x: deskX + 16, y: deskY - 18, vx: U.rnd(-0.06, 0.06), vy: U.rnd(-0.08, -0.02), life: 700, max: 700, col: U.pick(['#fff0b0', '#ffe070']) }); }
     } else if (focusing) {
       const paused = G.S.timer.paused;
       const st = paused ? { pose: (Date.now() - (G.S.timer.pausedAt || Date.now())) > 120000 ? 'doze' : 'sip' } : studyPose(t);
-      list.push({ y: GY + 1, d: () => {
-        desk(116, GY + 2, t, paused ? 0.4 : 1);
-        radioSignal(138, GY - 2, paused ? 0 : focusPct(), t);
+      syncDuties();
+      if (!S.hero.duty) {
+        S.hero.duty = 'job';
+        S.hero.tx = STAND.desk.x; S.hero.ty = STAND.desk.y;
+        S.hero.dutyPose = paused ? st.pose : 'study';
+        S.hero.dutyUntil = t + 999999;
+      }
+      roomWalk(S.hero, t, ROOM_SPOTS);
+      if (paused && S.hero.state === 'stay') S.hero.pose = st.pose;
+      const atDesk = Math.hypot((S.hero.x || 0) - STAND.desk.x, (S.hero.y || 0) - STAND.desk.y) < 10;
+      list.push({ y: deskY, d: () => {
+        desk(deskX, deskY, t, paused ? 0.4 : (atDesk ? 1 : 0.55));
+        radioSignal(deskX + 24, deskY - 4, paused ? 0 : focusPct(), t);
       } });
-      list.push({ y: GY, d: () => {
-        spr(P.char(youLook, st.pose, frame(t, st.pose === 'write' ? 180 : 420, 2)), 110, GY + 2);
-        if (st.icon) bubble(116, GY - 26, st.icon, t);
-        if (st.pose === 'doze') text('z', 122, GY - 22 - frame(t, 600, 3) * 3, '#c0d0e0');
+      list.push({ y: S.hero.y, d: () => {
+        const pose = hop ? 'hurt' : S.hero.pose;
+        spr(P.char(youLook, pose, frame(t, pose === 'write' || pose === 'work' ? 180 : 420, pose === 'walk' ? 4 : 2)), S.hero.x, S.hero.y + hop, { flip: S.hero.flip });
+        if (hop) text('!', S.hero.x + 8, S.hero.y - 28, '#f0d8a0');
+        if (atDesk && st.icon && !paused) bubble(S.hero.x + 10, S.hero.y - 28, st.icon, t);
+        if (pose === 'doze') text('z', S.hero.x + 16, S.hero.y - 24 - frame(t, 600, 3) * 3, '#c0d0e0');
       } });
       S.sparkT -= 16;
-      if (!paused && S.sparkT <= 0) { S.sparkT = 900; S.parts.push({ x: 124 + U.ri(0, 4), y: GY - 12, vx: U.rnd(-0.05, 0.05), vy: -0.12, life: 1400, max: 1400, col: U.pick(['#8fd46f', '#e8b860', '#6aa8d8']) }); }
+      if (!paused && S.sparkT <= 0) {
+        S.sparkT = 900;
+        const sx = atDesk ? deskX + 12 : S.hero.x + 6, sy = atDesk ? deskY - 14 : S.hero.y - 18;
+        S.parts.push({ x: sx, y: sy, vx: U.rnd(-0.05, 0.05), vy: -0.12, life: 1400, max: 1400, col: U.pick(['#8fd46f', '#e8b860', '#6aa8d8']) });
+      }
+    } else if (mood === 'alarm') {
+      list.push({ y: 118, d: () => spr(P.char(youLook, 'attack', frame(t, 180, 2)), 160, 118, { flip: false }) });
     } else {
-      list.push({ y: GY + 4, d: () => spr(P.char(youLook, mood === 'alarm' ? 'attack' : 'idle', frame(t, 500, 2)), 140, GY + 4) });
+      syncDuties();
+      pinPost(S.hero, { x: 98, y: 130, pose: 'read', face: true }, t);
+      roomWalk(S.hero, t, ROOM_SPOTS);
+      if (S.hero.duty === 'post' && S.hero.state !== 'walk') S.hero.flip = !!S.hero.face;
+      list.push({ y: S.hero.y, d: () => {
+        const pose = hop ? 'hurt' : S.hero.pose;
+        spr(P.char(youLook, pose, frame(t, 420, pose === 'walk' ? 4 : 2)), S.hero.x, S.hero.y + hop, { flip: S.hero.flip });
+        if (hop) text('!', S.hero.x + 4, S.hero.y - 26, '#f0d8a0');
+        if (S.hero.pose === 'doze') text('z', S.hero.x + 12, S.hero.y - 22 - frame(t, 600, 3) * 2, '#c0d0e0');
+      } });
     }
-    const spots = [[186, GY + 2], [152, GY + 14], [202, GY + 12], [184, GY + 20], [128, GY + 16], [218, GY + 4], [166, GY + 22], [100, GY + 20]];
+    if (!S.walkers) S.walkers = {};
     const mates = run ? run.team.filter(h => h.id !== 'you') : [];
     mates.forEach((h, i) => {
-      const [sx, sy] = spots[i % spots.length];
       if (h.injured) {
-        list.push({ y: sy, d: () => { spr(heroSprite(h, 'idle', 0), 20 + i * 18, GY + 22, { rot: -Math.PI / 2 }); text('z', 30 + i * 18, GY + 4 - (frame(t, 600, 3)) * 2, '#c0d0e0'); } });
+        if (G.Run.hasTech && G.Run.hasTech('bunk')) {
+          list.push({ y: FLOOR2, d: () => { spr(heroSprite(h, 'idle', 0), 24 + i * 10, FLOOR2 - 2, { rot: -Math.PI / 2 }); text('z', 32, FLOOR2 - 34 - frame(t, 600, 3) * 2, '#c0d0e0'); } });
+        } else {
+          const lx = 18 + i * 16;
+          list.push({ y: 158, d: () => { spr(heroSprite(h, 'idle', 0), lx, 158, { rot: -Math.PI / 2 }); text('z', lx + 8, 140 - frame(t, 600, 3) * 2, '#c0d0e0'); } });
+        }
         return;
       }
       const seed = ((h.uid || 'm') + i).split('').reduce((a, c) => a + c.charCodeAt(0), 11);
-      const anim = 180 + (seed % 340);
-      const beat = (t / (3800 + (seed % 3200)) + seed) % 1;
-      let pose = 'idle';
-      if (mood === 'alarm') pose = 'attack';
-      else if (focusing) pose = beat < 0.45 ? 'work' : beat < 0.8 ? 'read' : 'idle';
-      else if (beat < 0.22) pose = 'walk';
-      else if (beat < 0.48) pose = 'work';
-      else if (beat < 0.7) pose = 'read';
-      else if (beat < 0.84) pose = 'idle';
-      else pose = 'sip';
-      const pace = pose === 'walk' ? Math.sin(t / (500 + seed % 400)) * (5 + seed % 7) : 0;
-      const em = !focusing && mood !== 'alarm' && beat > 0.9 ? EMOTES[seed % EMOTES.length] : null;
-      list.push({ y: sy, d: () => {
-        spr(heroSprite(h, em ? em.pose : pose, frame(t, anim, pose === 'walk' ? 4 : 2, seed)), sx + pace, sy, { flip: pace < 0 });
-        if (em) bubble(sx + pace, sy - 28, em.icon, t);
+      let p = S.walkers[h.uid];
+      if (!p) {
+        const spot = ROOM_SPOTS[(seed + i) % ROOM_SPOTS.length];
+        p = S.walkers[h.uid] = { x: spot.x, y: spot.y, tx: spot.x, ty: spot.y, pose: 'idle', flip: false, spd: 0.1 + (seed % 20) / 80, anim: 180 + (seed % 340), ph: seed, state: 'stay', until: t + i * 400 };
+      }
+      syncDuties();
+      const watchPose = mood === 'alarm' ? 'attack' : (hop ? 'hurt' : 'idle');
+      const posts = [
+        { x: 164, y: 120, pose: watchPose, face: false },
+        { x: 108, y: 152, pose: S.threat > 0.55 ? 'idle' : 'sip', face: true },
+        { x: 28, y: 124, pose: S.threat > 0.55 ? 'idle' : 'doze', face: false },
+      ];
+      pinPost(p, posts[i % posts.length], t);
+      roomWalk(p, t, ROOM_SPOTS);
+      if (p.duty === 'post' && p.state !== 'walk') p.flip = !!p.face;
+      list.push({ y: p.y, d: () => {
+        spr(heroSprite(h, p.pose, frame(t, p.anim, p.pose === 'walk' ? 4 : 2, seed)), p.x, p.y + hop, { flip: p.flip });
+        if (hop) text('!', p.x + 4, p.y - 26, '#f0d8a0');
+        if (p.pose === 'doze') text('z', p.x + 10, p.y - 22 - frame(t, 600, 3) * 2, '#c0d0e0');
       } });
     });
-    // 收容所里的其他人：各自找地方做事，速度和停留都不一样
-    const dwellN = Math.min(4, 3 + Math.floor((G.S.meta.totalMin || 0) / 160));
+    const restingNow = run && run.phase === 'resting';
+    const dwellN = 0;
     ensureFolk(dwellN);
-    S.folk.forEach(p => stepFolk(p, t));
+    syncDuties();
+    S.folk.forEach(p => roomWalk(p, t, ROOM_SPOTS));
     S.folk.forEach(p => {
       list.push({ y: p.y, d: () => spr(P.char(p.look, p.pose, frame(t, p.anim, p.pose === 'walk' ? 4 : 2, p.ph)), p.x, p.y, { flip: p.flip }) });
     });
     if (G.Run.hasRelic && run && G.Run.hasRelic('dog')) {
-      if (!S.dog || t >= S.dog.until) {
-        const nx = U.ri(90, 210);
-        S.dog = { x: S.dog ? S.dog.x : 150, tx: nx, spd: U.rnd(0.2, 0.55), until: t + U.ri(1600, 5000), pose: U.pick(['idle', 'idle', 'walk']) };
-      }
-      const d = S.dog;
-      if (Math.abs(d.tx - d.x) > 1) { d.x += Math.sign(d.tx - d.x) * d.spd; d.pose = 'walk'; }
-      else d.pose = 'idle';
-      list.push({ y: GY + 18, d: () => spr(P.dog(frame(t, d.spd > 0.4 ? 120 : 220, 2), d.pose), d.x, GY + 18, { flip: d.tx < d.x }) });
+      if (!S.dog) S.dog = { x: 100, y: 150, tx: 100, ty: 150, pose: 'idle', flip: false, spd: 0.35, anim: 140, ph: 2, state: 'stay', until: 0 };
+      if (restingNow) { S.dog.duty = 'rest'; S.dog.tx = 108; S.dog.ty = 156; S.dog.dutyPose = 'idle'; S.dog.dutyUntil = t + 999999; }
+      else pinPost(S.dog, { x: 132, y: 154, pose: 'idle', face: false }, t);
+      roomWalk(S.dog, t, ROOM_SPOTS);
+      list.push({ y: S.dog.y + 6, d: () => spr(P.dog(frame(t, S.dog.spd > 0.3 ? 120 : 220, 2), S.dog.pose === 'walk' ? 'walk' : 'idle'), S.dog.x, S.dog.y + 6, { flip: S.dog.flip }) });
     }
-    // 围墙外的丧尸
     const pr = S.pressure;
     const watch = G.Run.hasTech && G.Run.hasTech('watch');
-    const want = mood === 'alarm' ? 9 : 4 + Math.round(pr * 4);
+    const want = restingNow ? 0 : (mood === 'alarm' ? 4 : (S.threat > 0.55 ? 3 : 2));
     const ch = G.Run.chapter && G.Run.chapter();
     const zpool = ch ? ch.pool.filter(k => k !== 'spitter') : ['walker', 'runner', 'bloater'];
     const kinds = ['walker', 'walker', 'runner', 'bloater'].concat(zpool);
+    // 贴着围墙/门线，瞭望科技只让它们稍远一点
+    let minX = mood === 'alarm' ? IN_W - 2 : (watch ? IN_W + 10 : IN_W + 2);
+    if (S.mode === 'focus') minX -= Math.round(focusPct() * 3);
+    S.campZ = S.campZ.filter(z => !z.gone);
     while (S.campZ.length < want) {
       const kind = U.pick(kinds);
       const g = gaitFor(kind);
+      const bump = mood !== 'alarm' && U.chance(0.4);
+      const lane = 130 + (S.campZ.length % 2) * 18;
       S.campZ.push(Object.assign({
-        x: U.ri(240, 340), y: GY + U.ri(-2, 16), dir: -1, kind, zi: U.ri(0, 3), ph: Math.random() * 8,
-        state: 'pause', until: t + U.ri(100, 1600), tx: 280,
+        x: U.ri(270, 318), y: lane, lane, dir: -1, kind, zi: U.ri(0, 3), ph: Math.random() * 8,
+        street: 'in', bump: bump ? 1 : 0, tx: minX + 8, ty: lane,
       }, g));
     }
     if (S.campZ.length > want) S.campZ.length = want;
-    const minX = mood === 'alarm' ? 214 : (watch ? 236 : 220) - Math.round(pr * 8);
     S.campZ.forEach(z => {
       if (!z.gait) Object.assign(z, gaitFor(z.kind));
-      stepZombie(z, t, minX, mood === 'alarm' || pr > 0.25);
+      if (mood === 'alarm') {
+        stepZombie(z, t, minX, true);
+        if (z.ty == null) z.ty = U.ri(108, 158);
+        if (t > (z.yUntil || 0)) { z.ty = U.ri(108, 158); z.yUntil = t + U.ri(1800, 5000); }
+        z.y += Math.sign(z.ty - z.y) * Math.min(0.12, Math.abs(z.ty - z.y));
+      } else streetZombie(z, t, minX);
       const pose = z.pose || 'idle';
       const fy = (z.kind === 'crow' || z.kind === 'color') ? 18 + Math.round(Math.sin(t / (180 + z.anim) + z.ph) * (4 + z.ph)) : (z.gait === 'drag' ? -2 : 0);
       const bob = z.gait === 'lumber' ? Math.round(Math.sin(t / z.anim + z.ph) * 1) : 0;
       list.push({ y: z.y, d: () => spr(P.enemy(z.kind, pose, frame(t, z.anim, pose === 'walk' ? 4 : 2, z.ph), z.zi), z.x, z.y - fy + bob, { flip: z.dir <= 0, scale: z.scale }) });
     });
+    if (S.mode === 'focus' && G.S.timer && G.S.timer.chores) {
+      G.S.timer.chores.forEach(cid => {
+        const st = standFor(cid);
+        if (st) list.push({ y: st.y - 4, d: () => rect(st.x, st.y - 18, 3, 3, (Math.floor(t / 280) % 2) ? '#e8b860' : '#8fd46f') });
+      });
+    }
     list.sort((a, c) => a.y - c.y).forEach(o => o.d());
-    if (S.hover && S.mode === 'camp') {
+    roomLight(t, fuelOn, fireX, fireY);
+    if (S.hover && (S.mode === 'camp' || S.mode === 'focus')) {
       const h = S.hover;
       S.ctx.save();
       S.ctx.strokeStyle = 'rgba(232, 184, 96, 0.7)';
@@ -844,19 +1660,8 @@
       S.ctx.setLineDash([2, 2]);
       S.ctx.strokeRect(h.x + 0.5, h.y + 0.5, h.w - 1, h.h - 1);
       S.ctx.restore();
-      // 小标签
-      const label = h.label || '';
-      if (label) {
-        const tw = label.length * 6 + 6;
-        const lx = Math.max(2, Math.min(W - tw - 2, h.x + h.w / 2 - tw / 2));
-        const ly = Math.max(10, h.y - 10);
-        rect(lx, ly - 7, tw, 9, '#0a0f0b');
-        rect(lx + 1, ly - 6, tw - 2, 7, '#1a2018');
-        S.ctx.fillStyle = '#e8b860';
-        S.ctx.font = '8px monospace';
-        S.ctx.fillText(label, lx + 3, ly);
-      }
     }
+    S.ctx.restore();
     weatherFX(t, run && run.weather);
     if (pr > 0.02) {
       const g = S.ctx.createLinearGradient(W, 0, W * 0.55, 0);
@@ -1138,9 +1943,14 @@
     const dt = Math.min(64, now - (S.last || now));
     S.last = now; S.t = now;
     if (S.pressure > 0 && !document.hidden) S.pressure = Math.max(0, S.pressure - dt / 45000);
+    S.fit();
     const c = S.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#0a1018';
+    c.fillRect(0, 0, W, S.canvas.height);
     c.save();
     if (S.shake > 0.2) { c.translate(U.ri(-1, 1) * Math.ceil(S.shake / 3), U.ri(-1, 1) * Math.ceil(S.shake / 3)); S.shake *= 0.86; }
+    const house = S.mode === 'camp' || S.mode === 'focus' || S.mode === 'alarm' || S.mode === 'dawn';
     try {
       if (S.mode === 'battle' && S.bt) { battleUpdate(dt); battleScene(now); }
       else if (S.mode === 'walk') walkScene(now);
@@ -1148,10 +1958,12 @@
       else campScene(now, S.mode === 'alarm' ? 'alarm' : S.mode === 'dawn' ? 'dawn' : 'night');
       weather(now);
     } catch (e) { console.error(e); }
+    if (house) { c.save(); c.translate(0, -(S.camY || 0)); }
     S.parts = S.parts.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; c.globalAlpha = Math.max(0, p.life / p.max); rect(p.x, p.y, 1, 1, p.col); c.globalAlpha = 1; return p.life > 0; });
     S.nums = S.nums.filter(n => { n.t += dt; const k = n.t / 800; c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; text(n.txt, n.x, n.y - k * 12, n.col, n.big ? 2 : 1); c.globalAlpha = 1; return k < 1; });
+    if (house) c.restore();
     c.restore();
-    if (S.flash > 0) { c.globalAlpha = S.flash; c.fillStyle = '#fffbe0'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; S.flash = Math.max(0, S.flash - dt / 500); }
+    if (S.flash > 0) { c.globalAlpha = S.flash; c.fillStyle = '#fffbe0'; c.fillRect(0, 0, W, S.canvas.height); c.globalAlpha = 1; S.flash = Math.max(0, S.flash - dt / 500); }
     requestAnimationFrame(loop);
   }
 
@@ -1162,38 +1974,102 @@
     precompute();
     S.fit();
     window.addEventListener('resize', S.fit);
-    canvas.addEventListener('mousemove', e => {
-      if (S.mode !== 'camp') { S.hover = null; canvas.style.cursor = ''; return; }
+    const houseMode = () => S.mode === 'camp' || S.mode === 'focus' || S.mode === 'alarm' || S.mode === 'dawn';
+    canvas.addEventListener('pointerdown', e => {
+      if (!houseMode()) return;
+      S.ptr = { x: e.clientX, y: e.clientY, cam: S.camY || 0, moved: false, id: e.pointerId };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 旧浏览器没有 */ }
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (S.ptr && e.pointerId === S.ptr.id) {
+        const dy = e.clientY - S.ptr.y;
+        if (Math.abs(dy) > 5) S.ptr.moved = true;
+        if (S.ptr.moved) {
+          const box = canvas.getBoundingClientRect();
+          S.camY = Math.max(CAM_TOP, Math.min(H - S.canvas.height, S.ptr.cam - dy * (S.canvas.height / box.height)));
+          canvas.style.cursor = 'grabbing';
+          showHotLabel(null);
+          return;
+        }
+      }
+      if (!houseMode()) { S.hover = null; showHotLabel(null); canvas.style.cursor = ''; return; }
       const p = canvasXY(e), h = hitHot(p.x, p.y);
       S.hover = h;
-      canvas.style.cursor = h ? 'pointer' : '';
-      canvas.title = h ? ('查看：' + h.label) : '';
+      showHotLabel(h, e.clientX, e.clientY);
+      canvas.style.cursor = h ? 'pointer' : 'grab';
+      canvas.title = h ? '' : '上下拖动，看楼上';
     });
-    canvas.addEventListener('mouseleave', () => { S.hover = null; canvas.style.cursor = ''; canvas.title = ''; });
+    const endDrag = e => {
+      if (!S.ptr || (e && e.pointerId !== S.ptr.id)) return;
+      if (S.ptr.moved) S.suppressClick = true;
+      S.ptr = null;
+      canvas.style.cursor = 'grab';
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('mouseleave', () => { if (!S.ptr) { S.hover = null; showHotLabel(null); canvas.title = ''; } });
+    function showHotLabel(h, x, y) {
+      let el = document.getElementById('hotLabel');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'hotLabel';
+        el.className = 'hot-label hidden';
+        document.body.appendChild(el);
+      }
+      if (!h || !h.label) { el.classList.add('hidden'); return; }
+      el.textContent = h.label;
+      el.classList.remove('hidden');
+      const w = el.offsetWidth;
+      el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x + 14)) + 'px';
+      el.style.top = Math.max(8, y - 36) + 'px';
+    }
+    canvas.addEventListener('wheel', e => {
+      if (!houseMode()) return;
+      e.preventDefault();
+      const step = Math.sign(e.deltaY) * 22;
+      S.camY = Math.max(CAM_TOP, Math.min(H - S.canvas.height, (S.camY || 0) + step));
+    }, { passive: false });
     canvas.addEventListener('click', e => {
-      if (S.mode !== 'camp') return;
-      // 勿抢走 UI 按钮
+      if (S.suppressClick) { S.suppressClick = false; return; }
+      if (S.mode !== 'camp' && S.mode !== 'focus') return;
       if (e.target !== canvas) return;
       const p = canvasXY(e), h = hitHot(p.x, p.y);
-      if (h) S.interact(h.id);
+      if (h) S.interact(h.id, e);
     });
     requestAnimationFrame(loop);
   };
 
-  // 画面铺满屏幕：优先填满，但左右最多裁掉 14%，剩下的高度交给下方地面延伸
+  // 屋子占满画面。右边只留门边一条街，远处的空街裁在窗外。
+  const HOUSE_W = 252;
   S.fit = function () {
-    const c = S.canvas, fill = document.getElementById('groundFill');
+    const c = S.canvas;
+    if (!c) return;
     const vw = window.innerWidth, vh = window.innerHeight;
-    if (vw <= 860) { c.removeAttribute('style'); if (fill) fill.removeAttribute('style'); return; }
-    const s = Math.min(Math.max(vw / W, vh / H), vw / (W * 0.86));
-    const w = Math.round(W * s), h = Math.round(H * s);
-    // 矮屏把画面上移（裁掉一点天空），给底部操作栏让出地面，别挡住人物和篝火
-    const dock = document.getElementById('main'), dh = dock && dock.offsetHeight ? dock.offsetHeight + 16 : 150;
-    const k = Math.max(0, Math.min(Math.round((GY + 10) * s - (vh - dh - 10)), Math.round(h * 0.2)));
-    Object.assign(c.style, { width: w + 'px', height: h + 'px', left: Math.round((vw - w) / 2) + 'px', top: -k + 'px' });
-    if (fill) fill.style.top = (h - k) + 'px';
-    // 日记框的底边要停在人物头顶（含气泡）之上
-    const headY = Math.round((GY - 34) * s - k);
+    const house = S.mode === 'camp' || S.mode === 'focus' || S.mode === 'alarm' || S.mode === 'dawn';
+    // 窄屏用整幅 320，避免画布 CSS 比窗口还宽又裁出横条
+    const frameW = house ? (vw < 860 ? W : HOUSE_W) : W;
+    const s = vw / frameW;
+    const span = H - CAM_TOP;
+    let viewH = Math.round(vh / s);
+    if (viewH < H) viewH = H;
+    if (house) viewH = Math.min(span, viewH);
+    else viewH = H;
+    if (c.height !== viewH || c.width !== W) {
+      c.width = W;
+      c.height = viewH;
+      S.ctx.imageSmoothingEnabled = false;
+    }
+    S.viewH = viewH;
+    const w = Math.round(W * s), h = Math.round(viewH * s);
+    const top = Math.round(vh - h);
+    if (S._cssW !== w || S._cssH !== h || S._cssTop !== top) {
+      Object.assign(c.style, { width: w + 'px', height: h + 'px', left: '0px', top: top + 'px' });
+      S._cssW = w; S._cssH = h; S._cssTop = top;
+    }
+    const camMax = H - viewH;
+    if ((S.camY || 0) > camMax) S.camY = camMax;
+    if ((S.camY || 0) < CAM_TOP) S.camY = CAM_TOP;
+    const headY = Math.round((GY - (S.camY || 0)) * s + top);
     document.documentElement.style.setProperty('--story-max', Math.max(120, headY - 64 - 10) + 'px');
   };
 
@@ -1205,13 +2081,16 @@
     if (S.bt && r && r.phase === 'battle') { S.mode = 'battle'; return; }
     if (S.bt && (!r || r.phase !== 'battle')) S.bt = null;
     if (!r) { S.mode = 'camp'; return; }
-    S.mode = ({ focus: 'focus', map: 'walk', node: 'walk', resting: 'rest', threat: 'alarm', over: r.result && r.result.win ? 'dawn' : 'camp' })[r.phase] || 'camp';
+    S.mode = ({ focus: 'focus', map: 'walk', node: 'walk', resting: 'camp', threat: 'alarm', over: r.result && r.result.win ? 'dawn' : 'camp' })[r.phase] || 'camp';
   };
 
 
   function canvasXY(e) {
     const r = S.canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+    return {
+      x: (e.clientX - r.left) / r.width * W + (S.camX || 0),
+      y: (e.clientY - r.top) / r.height * S.canvas.height + (S.camY || 0),
+    };
   }
   function hitHot(x, y) {
     for (let i = S.hotspots.length - 1; i >= 0; i--) {
@@ -1220,18 +2099,141 @@
     }
     return null;
   }
-  S.interact = function (id) {
+  function upgradeRows(ids) {
+    const R = G.Run;
+    const hots = [];
+    ids.forEach(id => {
+      if (id === 'bucket') hots.push('filter');
+      else if (id === 'fire' || id === 'fuelpile') hots.push('stove');
+      else if (id === 'tent') hots.push('tent', 'bed');
+      else if (id === 'win2') hots.push('watch');
+      else if (id === 'cabinet') hots.push('cabinet', 'upcabinet');
+      else hots.push(id);
+    });
+    const rows = [];
+    Object.keys(G.D.BUILDINGS || {}).forEach(k => {
+      const b = G.D.BUILDINGS[k];
+      if (hots.indexOf(b.hot) < 0 && hots.indexOf(k) < 0) return;
+      const lv = (G.S.run.buildings && G.S.run.buildings[k]) || 0;
+      const cost = R.buildCost(k);
+      if (!cost) { rows.push({ t: b.icon + ' ' + b.name + ' Lv.' + lv + ' · 到顶了', go: () => {} }); return; }
+      const req = !R.buildReqOk(k) ? ('先要有 ' + R.buildReqText(k)) : (!R.canPay(cost) ? '材料不够' : '可以升级');
+      const use = typeof b.desc === 'function' ? b.desc(Math.max(1, lv + 1)) : '';
+      rows.push({
+        t: b.icon + ' ' + b.name + ' → Lv.' + (lv + 1) + '<span class="pm-sub">' + use + '</span><span class="pm-sub">' + req + ' · ' + R.costText(cost) + '</span>',
+        go: () => {
+          if (!R.buildReqOk(k)) G.UI.toast('先要有 ' + R.buildReqText(k));
+          else if (!R.canPay(cost)) G.UI.toast('不够。学习时翻材料堆，或出门搜刮。');
+          else R.build(k);
+        },
+      });
+    });
+    (G.D.SHELTER_TECH || []).forEach(tech => {
+      if (hots.indexOf(tech.hot) < 0 || R.hasTech(tech.id)) return;
+      const left = Math.max(0, tech.min - (G.S.meta.totalMin || 0));
+      const use = typeof tech.desc === 'string' ? tech.desc : '';
+      rows.push({
+        t: tech.icon + ' 点亮' + tech.name + '<span class="pm-sub">' + use + '</span><span class="pm-sub">' + (left ? ('再学 ' + left + ' 分钟') : (R.costText(tech.cost) + ' · 1 火种')) + '</span>',
+        go: () => { if (left) G.UI.toast('再学 ' + left + ' 分钟，才能点亮' + tech.name); else R.unlockTech(tech.id); },
+      });
+    });
+    return rows;
+  }
+  S.interact = function (id, ev) {
     const r = G.S.run, R = G.Run, UI = G.UI;
-    if (!r || S.mode !== 'camp') return;
+    if (!r || (S.mode !== 'camp' && S.mode !== 'focus')) return;
+    if (id === 'upcabinet') id = 'cabinet';
     if (!r.shelterUsed) r.shelterUsed = {};
     const key = id + ':' + (r.pomo || 0);
     const notice = (t, b) => UI && UI.notice ? UI.notice(t, b) : (UI && UI.toast && UI.toast(t));
     const toast = m => UI && UI.toast && UI.toast(m);
+    const ui = G.S.ui || {};
     G.SFX && G.SFX.play && G.SFX.play('click');
+    if (S.mode === 'focus') {
+      const chore = {
+        bucket: 'water', filter: 'water', crates: 'scrap', tools: 'weapon',
+        desk: 'study', wall: 'wall', stove: 'cook', fire: 'cook',
+        garden: 'garden', clinic: 'clinic',
+      }[id];
+      if (chore) {
+        R.toggleChore(chore);
+        const stand = id === 'filter' ? 'bucket' : id === 'fire' ? 'stove' : id;
+        sendHero(stand);
+        return;
+      }
+      const tech = G.D.CATALOG && G.D.CATALOG.find(a => a.kind === 'tech' && a.hot === id && a.craft && R.hasTech(a.id));
+      if (tech) { R.toggleChore('tech:' + tech.id); sendHero(tech.hot || id); return; }
+      toast('学习时点岗位：水房、书桌、围墙、炉子、菜园、药箱、材料堆或工作台');
+      return;
+    }
     if (id === 'desk') {
-      if (r.phase === 'camp') notice('书桌', '书本摊开，墨水快干了。\n\n在下方写下小目标，点「开始专注」——这是这座庇护所里最重要的工作。');
-      else if (r.phase === 'focus') toast('你已经在学了');
-      else notice('书桌', '现在没空坐下。先处理眼前的事。');
+      if (r.phase === 'camp') { ui.studyOpen = !ui.studyOpen; UI.render(); sendHero('desk'); }
+      else toast('现在先把眼前的事做完');
+      return;
+    }
+    if (id === 'shelf') {
+      const skey = r.chapter + ':' + r.pomo;
+      ui.storyOpen = ui.storyOpen === skey ? '' : skey;
+      UI.render();
+      return;
+    }
+    if (id === 'door' && r.phase === 'plan') {
+      sendHero('door');
+      openMenu('门', [
+        { t: '外出搜刮', go: () => R.choosePlan('scavenge') },
+        { t: '留下加固', go: () => R.choosePlan('fortify') },
+        { t: '上床休息', go: () => R.choosePlan('rest') },
+      ], ev);
+      return;
+    }
+    if ((id === 'bed' || id === 'tent') && r.phase === 'plan') { sendHero(id); R.choosePlan('rest'); return; }
+    if (id === 'wall' && (r.phase === 'plan' || r.phase === 'workshop')) {
+      sendHero('wall');
+      if (r.phase === 'plan') R.choosePlan('fortify');
+      const jobs = R.workshopJobs();
+      openMenu('今晚只做一件', jobs.map(j => ({
+        t: j.icon + ' ' + j.name + (j.ready ? '' : ' · ' + (j.why || '现在做不了')),
+        go: () => { if (j.ready) R.doWorkshop(j.id); else toast(j.why || '现在做不了'); },
+      })), ev);
+      return;
+    }
+    if (id === 'fire' || id === 'stove' || id === 'fuelpile') {
+      sendHero(id === 'fuelpile' ? 'fuelpile' : 'stove');
+      const rows = [
+        { t: '学习时做简略食物 · 结束食物 +2' },
+        { t: '看看火（燃料 ' + (r.fuel || 0) + '）', go: () => toast('今晚大约烧掉 ' + (R.fuelNeed ? R.fuelNeed() : 1) + ' 份') },
+        { t: '添柴拨旺', go: () => {
+          S.stoked = S.t || 0;
+          const fx = (r.buildings && (r.buildings.stove || R.hasTech('hearth'))) ? 129 : 128;
+          const fy = FLOOR_Y + 30;
+          for (let i = 0; i < 18; i++) S.parts.push({
+            x: fx + U.rnd(-4, 4), y: fy - 6 + U.rnd(-2, 2),
+            vx: U.rnd(-0.06, 0.06), vy: U.rnd(-0.22, -0.08),
+            life: 800, max: 900, col: U.pick(['#ffb060', '#ffe070', '#ff8040', '#fff0a0', '#e07030']),
+          });
+          toast('火旺起来了');
+        } },
+      ];
+      if (r.phase === 'workshop' && R.hasTech('hearth')) {
+        rows.push({ t: '炖一锅汤', go: () => R.doWorkshop('hearth') });
+      }
+      upgradeRows([id]).forEach(row => rows.push(row));
+      openMenu(id === 'stove' ? '炉子' : '火', rows, ev);
+      return;
+    }
+    if (id === 'bucket' || id === 'filter') {
+      sendHero('bucket');
+      openMenu('水 ' + (r.water || 0), [{ t: '学习时雨水过滤 · 结束水 +2' }].concat(upgradeRows([id])), ev);
+      return;
+    }
+    if (id === 'crates') {
+      sendHero('crates');
+      openMenu('材料 ' + r.scrap, [{ t: '学习时来翻 · 结束 +2' }, { t: '出门才能搜到更多', go: () => toast('休息时选外出。一次只去一处。') }], ev);
+      return;
+    }
+    if (id === 'tools') {
+      sendHero('tools');
+      openMenu('弹药 ' + r.ammo, [{ t: '学习时来做武器' }].concat(upgradeRows(['tools'])), ev);
       return;
     }
     if (id === 'fire' || id === 'stove' || id === 'fuelpile') {
@@ -1240,6 +2242,29 @@
       if (fuel <= 0) notice('火快灭了', '没有燃料。寒夜里人会掉血、掉希望。\n\n去工地捡柴，或用 SP 换一捆柴火。');
       else notice(id === 'stove' ? '铁皮炉' : '篝火', '燃料还剩 ' + fuel + '。今晚大约要烧掉 ' + need + '。\n\n「火不能灭。」');
       return;
+    }
+    if (id === 'wall' && r.phase === 'camp') {
+      const cost = R.hasTech('tools') ? 8 : 10;
+      const rows = upgradeRows(['wall']);
+      rows.unshift({ t: '学习时来维修 · 结束围墙 +6' });
+      if (r.wallHp < R.wallMax()) rows.unshift({
+        t: '补满围墙 · ' + cost + ' 材料',
+        go: () => { if (r.scrap < cost) toast('材料不够。先去翻材料堆。'); else R.repairWall(); },
+      });
+      openMenu('围墙 ' + r.wallHp + '/' + R.wallMax(), rows, ev);
+      return;
+    }
+    const station = ['garden', 'radio', 'clinic', 'door', 'win', 'win2', 'bunk', 'watch', 'shelf', 'cabinet', 'tower', 'bed', 'tent'];
+    if (station.indexOf(id) >= 0 && r.phase === 'camp') {
+      const rows = upgradeRows([id]);
+      if (id === 'bed' || id === 'tent') {
+        rows.unshift({ t: '眯一会儿', go: () => {
+          if (r.shelterUsed[key]) { toast('已经眯过一会儿了'); return; }
+          r.shelterUsed[key] = 1; R.healAll(0.03); G.S.save && G.S.save();
+          toast('眯了一会儿。全队回复 3%');
+        } });
+      }
+      if (rows.length) { openMenu('升级', rows, ev); return; }
     }
     if (id === 'bed' || id === 'tent') {
       if (r.phase !== 'camp' && r.phase !== 'plan') { notice('通铺', '现在不是睡觉的时候。'); return; }
@@ -1279,7 +2304,21 @@
       notice(on ? '上锁木柜' : '木柜', on ? ('干粮锁在里面，每钟少吃 1 份。\n\n食物 ' + r.food) : '空柜子，盖子盖不严。学够分钟可以装锁。');
       return;
     }
-    if (id === 'shelf') { notice('书架', '笔记和残页码在一起。每次专注额外 +3 SP。'); return; }
+    if (id === 'bunk') {
+      const on = R.hasTech && R.hasTech('bunk');
+      notice(on ? '二楼床架' : '二楼空位', on ? '床架钉在二楼。每钟全队额外回复 4%。\n\n学习的时候可以在这里缝一条毯子。' : '楼板是空的。学够 140 分钟，在「科技·学习」里装上床架。');
+      return;
+    }
+    if (id === 'watch') {
+      const on = R.hasTech && R.hasTech('watch');
+      notice(on ? '阁楼瞭望窗' : '阁楼窗', on ? '从阁楼能看见尸群被挡在更外面。\n\n学习时可以记一页夜巡。' : '窗还钉死着。学够很久，才能留一条缝往外看。');
+      return;
+    }
+    if (id === 'shelf') {
+      const on = R.hasTech && R.hasTech('shelf');
+      notice(on ? '阁楼书架' : '阁楼空墙', on ? '笔记码在阁楼上。每次专注额外 +3 SP。\n\n学习时可以手抄一页。' : '墙还是空的。学够 280 分钟可以做书架。');
+      return;
+    }
     if (id === 'tools') { notice('工具墙', '锤子和钉子挂着。修墙更省材料，每钟多 1 材料。'); return; }
     if (id === 'radio') {
       const w = r.weather;
@@ -1294,15 +2333,26 @@
       notice('雨水收集', '浑水煮开也能喝。每级减少 1 口粮消耗（至少吃 1）。');
       return;
     }
-    if (id === 'cabinet') {
-      const n = (G.S.meta.sparks || []).length;
-      notice('火种柜', '柜子里躺着 ' + n + ' 枚记忆碎片。\n\n学过的东西，不会完全消失。');
+    if (id === 'sparks') {
+      const tech = G.D.SHELTER_TECH || [];
+      const have = G.S.meta.totalMin || 0;
+      const sparks = (G.S.meta.sparks || []).length;
+      const owned = tech.filter(t => R.hasTech(t.id)).length;
+      const rows = tech.filter(t => !R.hasTech(t.id)).slice(0, 4).map(t => {
+        const left = Math.max(0, t.min - have);
+        return {
+          t: t.icon + ' ' + t.name + (left ? (' · 再学 ' + left + ' 分钟') : (' · ' + R.costText(t.cost) + ' · 1 火种')),
+          go: () => { if (left) toast('再学 ' + left + ' 分钟，才能在火种柜点亮' + t.name); else R.unlockTech(t.id); },
+        };
+      });
+      if (!rows.length) rows.push({ t: '器材都点亮了', go: () => {} });
+      openMenu('火种柜 · 科技 ' + owned + '/' + tech.length + ' · 火种 ' + sparks, rows, ev);
       return;
     }
     if (id === 'cabinet') {
       notice(G.Run.hasTech('cabinet') ? '木柜' : '空柜子', G.Run.hasTech('cabinet')
         ? '锁上了。口粮没那么容易被翻走，每钟少吃 1 份。\n\n食物 ' + r.food + '。'
-        : '柜门关不严。侧栏「科技·学习」里，学够 50 分钟可以装一把锁。');
+        : '柜门关不严。学够 50 分钟，到右侧火种柜花 1 枚火种装锁。');
       return;
     }
     if (id === 'win' || id === 'win2') {
